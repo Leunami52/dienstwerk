@@ -4,7 +4,7 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v0.9** (2026-11-24). M1–M4 + launcher implemented, release candidate for 1.0; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
+Status: **v1.0** (released 2026-11-24, schema version 3). M1–M4 + launcher implemented; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
 
 ---
 
@@ -690,7 +690,7 @@ dienstbuch import services.csv [--venues venues.csv] [--dry-run]
 | M2 ✅ | Web UI: quick entry, edit mode, service list with filters, venues/payers, basic dashboard | Daily use replaces paper |
 | M3 ✅ | Request form generation + request lifecycle + bulk payment flow | Forms generated automatically |
 | M4 ✅ | Check-outs (PDF with embedded data + QR codes; delta/full/reconstruction), restore from PDF/JSON/scans/QR texts | Archival printouts, restorable from paper |
-| M5 | Desktop launcher ✅ (`dienstbuch launcher install`, "Beenden" button); compatibility fixtures ✅. **Version 1.0** = this state after testing. Later: bank-CSV payment matching | Ready for daily use |
+| M5 | Desktop launcher ✅ (`dienstbuch launcher install`, "Beenden" button); compatibility fixtures ✅. **Version 1.0 released.** Later: bank-CSV payment matching | Ready for daily use |
 
 You can start transcribing paper records into CSV now, using the guide. M1 will import them.
 

@@ -2,8 +2,11 @@
 
 Personal tracking of paid church services, payment requests and payments. Design: [DESIGN.md](DESIGN.md).
 
-Status: **0.9 – release candidate for 1.0**: services, safe sync, CSV import, request forms, (bulk) payments,
-cash without the form, archival check-outs (PDF, restorable even from the paper printout), desktop launcher.
+Status: **1.0** (schema version 3): services, safe sync, CSV import, request forms, (bulk) payments, cash without
+the form, archival check-outs (PDF, restorable even from the paper printout), desktop launcher.
+
+From 1.0 on, every later version reads and migrates the data of all earlier versions automatically. This is
+enforced by the frozen sample data in `tests/fixtures/` (see DESIGN.md §9).
 
 Before generating the first form, enter your personal data once per device under
 *Einstellungen → Persönliche Daten*. It is stored only on that device.

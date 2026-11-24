@@ -1,4 +1,4 @@
-# Things to try – version 0.9 (release candidate for 1.0)
+# Things to try – version 1.0
 
 Please note anything that is wrong, confusing or badly worded. For errors, copy the terminal output.
 You've tried parts already – sections J and K are new in 0.9. **First reinstall once** (new libraries): `uv tool install --editable --reinstall .`
