@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, error_for with context %}
+{% block title %}Zahlung erfassen{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('payments.index') }}">← Zahlungen</a></p>
+<h2>Zahlung erfassen</h2>
+<p class="muted">Eine Überweisung deckt meist mehrere Dienste ab: alle bezahlten Dienste ankreuzen. Ein Häkchen bei einer
+  Anforderung kreuzt all ihre Dienste an.</p>
+
+<form method="get" class="filters">
+  <select name="zahler" aria-label="Zahler">
+    <option value="">Alle Zahler</option>
+    {% for p in payers %}<option value="{{ p.id }}"{% if args.get('zahler') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+  </select>
+  <label class="inline-check"><input type="checkbox" name="alle" value="1"{% if include_open %} checked{% endif %}> auch noch nicht angeforderte Dienste</label>
+  <button type="submit" class="secondary">Anzeigen</button>
+</form>
+
+<form method="post" action="{{ url_for('payments.create') }}" data-select-groups data-sum-target="amount">
+  {{ csrf() }}
+  {% if e.services %}<div class="banner banner-error">{{ e.services }}</div>{% endif %}
+  {% for key, grp in groups.items() %}
+    <article class="select-group">
+      <header>
+        <label><input type="checkbox" data-group-toggle{% if grp.rows and grp.rows|map(attribute='id')|select('in', checked)|list|length == grp.rows|length %} checked{% endif %}>
+          <strong>{{ grp.label }}</strong></label>
+        <span class="muted">{{ grp.rows|length }} Dienst{{ "e" if grp.rows|length != 1 }} · {{ grp.rows|sum(attribute='fee_cents')|cents }}</span>
+      </header>
+      <table>
+        <colgroup><col class="c-check"><col class="c-nr"><col class="c-date"><col class="c-venue"><col><col class="c-fee"><col class="c-badge"></colgroup>
+        <tbody>
+      {% for r in grp.rows %}
+        <tr>
+          <td><input type="checkbox" name="service_id" value="{{ r.id }}" data-cents="{{ r.fee_cents }}" aria-label="Nr. {{ r.number }}"{% if r.id in checked %} checked{% endif %}></td>
+          <td class="num">{{ r.number }}</td><td class="nowrap">{{ r.date|date_de }}</td><td>{{ r.venue_name }}</td>
+          <td>{{ r.note or "" }}</td><td class="num">{{ r.fee_cents|cents }}</td>
+          <td><span class="badge {{ status_classes[r.status] }}">{{ status_labels[r.status] }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody></table>
+    </article>
+  {% else %}
+    <p class="muted">Keine unbezahlten Dienste{% if not include_open %} mit eingereichter Anforderung{% endif %}.</p>
+  {% endfor %}
+
+  <article>
+    <p>Ausgewählt: <strong data-sum-display>–</strong></p>
+    <div class="grid">
+      <label>Erhalten am
+        <input type="date" name="received_on" value="{{ v.received_on }}"{% if e.received_on %} aria-invalid="true"{% endif %}>
+        {{ error_for("received_on", e) }}
+      </label>
+      <label>Betrag (€)
+        <input type="text" name="amount" id="amount" inputmode="decimal" value="{{ v.amount }}" placeholder="= Summe der Auswahl"{% if e.amount %} aria-invalid="true"{% endif %}>
+        {{ error_for("amount", e) }}
+        <small>Weicht der Betrag von der Summe ab, gibt es einen Hinweis.</small>
+      </label>
+      <label>Art
+        <select name="method">{% for k, label in methods.items() %}<option value="{{ k }}"{% if v.method == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <div class="grid">
+      <label>Referenz (optional)
+        <input type="text" name="reference" value="{{ v.reference }}" placeholder="Zahlungsreferenz / Verwendungszweck">
+      </label>
+      <label>Notiz (optional)
+        <input type="text" name="note" value="{{ v.note }}">
+      </label>
+    </div>
+    <button type="submit">Zahlung speichern</button>
+  </article>
+</form>
+{% endblock %}

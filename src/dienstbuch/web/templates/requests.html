@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Anforderungen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Anforderungen</h2>
+  <a href="{{ url_for('requests.new') }}" role="button">Neue Anforderung erstellen{% if open_count %} ({{ open_count }} offene Dienste){% endif %}</a>
+</div>
+<p class="muted">Eine Anforderung ist ein Formular für einen Zahler und einen Monat. Erzeugte Formulare sind zuerst
+  <em>Entwürfe</em>. Die Dienste gelten erst als angefordert, wenn du die Anforderung als „eingereicht“ markierst.</p>
+
+<form method="get" class="filters">
+  <select name="status" aria-label="Status" onchange="this.form.submit()">
+    <option value="">Alle</option>
+    {% for key, label in labels.items() %}<option value="{{ key }}"{% if status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <noscript><button class="secondary">Filtern</button></noscript>
+</form>
+
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Monat</th><th>Status</th><th>eingereicht</th><th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th><th>Datei</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="num"><a href="{{ url_for('requests.detail', request_id=r.id) }}">{{ r.number }}</a></td>
+      <td>{{ r.payer_short }}</td>
+      <td>{{ r.period[5:] }}/{{ r.period[:4] }}</td>
+      <td><span class="badge rq-{{ r.status }}">{{ labels[r.status] }}</span>{% if r.origin != 'generated' %} <small class="muted">({{ "importiert" if r.origin == 'imported' else "von Hand" }})</small>{% endif %}</td>
+      <td>{{ r.submitted_on|date_de if r.submitted_on else ("unbekannt" if r.status == 'submitted' else "") }}</td>
+      <td class="num">{{ r.count }}</td>
+      <td class="num">{{ r.total|cents }}</td>
+      <td>{% if r.paid_count == r.count and r.count %}<span class="badge st-paid">ja</span>{% elif r.paid_count %}{{ r.paid_count }}/{{ r.count }}{% endif %}</td>
+      <td>{% if r.file_name %}<a href="{{ url_for('requests.download', request_id=r.id) }}">{{ r.file_name.split('/')[-1] }}</a>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted">Noch keine Anforderungen.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

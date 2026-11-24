@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Tageslimit{% endblock %}
+{% block content %}
+<article class="limit-dialog">
+  <header><h2>Tageslimit überschritten</h2></header>
+  <p>Am <strong>{{ day_label(advice.date) }}</strong> kämen <strong>{{ advice.total|cents }}</strong> zusammen –
+    pro Tag sind höchstens <strong>{{ advice.limit|cents }}</strong> erlaubt (kleines Freiwilligenpauschale).</p>
+
+  <table>
+    <thead><tr><th>Nr.</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th></tr></thead>
+    <tbody>
+    {% for s in advice.services %}
+      <tr{% if s.key == 'pending' %} class="highlight"{% endif %}>
+        <td>{{ s.number or ("neu" if not editing else "") }}</td><td>{{ s.start_time or "" }}</td><td>{{ s.venue }}</td>
+        <td>{{ s.note or "" }}{% if s.key == 'pending' %} <small class="muted">({{ "wird gespeichert" if not editing else "wird geändert" }})</small>{% endif %}</td>
+        <td class="num">{{ s.fee_cents|cents }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" action="{{ action_url }}">
+    {{ csrf() }}
+    {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+
+    {% if advice.options %}
+      <h3>Vorschlag: auf den Vortag verschieben</h3>
+      <p>Wird ein Dienst auf <strong>{{ day_label(advice.previous_date) }}</strong> verschoben, bleiben beide Tage im
+        Limit und es wird der volle Betrag bezahlt.</p>
+      {% set first = advice.options[0] %}
+      <p><button type="submit" name="limit_action" value="shift:{{ first.key }}">
+        „{{ first.label }}“ auf {{ day_label(advice.previous_date) }} verschieben</button></p>
+      {% if advice.options|length > 1 %}
+        <details>
+          <summary>Anderen Dienst verschieben …</summary>
+          {% for o in advice.options[1:] %}
+            <p><button type="submit" name="limit_action" value="shift:{{ o.key }}" class="secondary outline">
+              „{{ o.label }}“ auf {{ day_label(advice.previous_date) }} verschieben</button></p>
+          {% endfor %}
+        </details>
+      {% endif %}
+    {% else %}
+      <p class="muted">Verschieben auf den Vortag ({{ day_label(advice.previous_date) }}) ist nicht möglich – dort ist das
+        Limit schon ausgeschöpft, oder die Dienste sind bereits angefordert/bezahlt.</p>
+    {% endif %}
+
+    {% set pending = advice.services|selectattr("key", "equalto", "pending")|first %}
+    {% if pending and pending.status == 'open' %}
+      <h3>Wird dieser Dienst bar bezahlt?</h3>
+      <p>Bar bezahlte Dienste <strong>ohne Formular</strong> zählen weder zum Tages- noch zum Jahreslimit.</p>
+      <p><button type="submit" name="limit_action" value="cash" class="secondary">Bar, ohne Formular – voller Betrag, kein Limit</button></p>
+    {% endif %}
+
+    <h3>Am selben Tag lassen</h3>
+    <div class="banner banner-warning">Dann gibt es für diesen Tag insgesamt nur <strong>{{ advice.limit|cents }}</strong>
+      statt {{ advice.total|cents }} – also <strong>{{ advice.shortfall|cents }} weniger</strong>.
+      Der Betrag dieses Dienstes wird auf <strong>{{ advice.reduced_fee()|cents }}</strong> gesetzt.</div>
+    <p>
+      <button type="submit" name="limit_action" value="reduce" class="outline contrast">Trotzdem am {{ advice.date|date_de }} lassen – weniger Geld</button>
+      <button type="submit" name="limit_action" value="back" class="outline secondary" formnovalidate>Zurück zur Eingabe</button>
+    </p>
+  </form>
+</article>
+{% endblock %}

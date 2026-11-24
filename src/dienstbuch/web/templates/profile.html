@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field with context %}
+{% block title %}Persönliche Daten{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('settings.index') }}">← Einstellungen</a></p>
+<h2>Persönliche Daten für das Formular</h2>
+<p class="muted">Werden <strong>nur auf diesem Gerät</strong> gespeichert und nie synchronisiert oder exportiert. Auf jedem
+  Gerät, auf dem du Formulare erzeugen willst, einmal eintragen – oder die Datei kopieren.<br>
+  <small>Datei: {{ path }}</small></p>
+{% if missing %}<div class="banner banner-info">Noch offen: {{ missing|join(", ") }}.</div>{% endif %}
+{% for w in warnings %}<div class="banner banner-warning">{{ w }}</div>{% endfor %}
+<form method="post" action="{{ url_for('settings.save_profile_view') }}" autocomplete="off">
+  {{ csrf() }}
+  <article>
+    <div class="grid">
+      {{ field("surname", labels.surname, v, e) }}
+      {{ field("given_name", labels.given_name, v, e) }}
+    </div>
+    <div class="grid">
+      {{ field("svnr", labels.svnr, v, e, hint="10 Ziffern", attrs='inputmode="numeric"') }}
+      {{ field("birth_date", labels.birth_date, v, e, hint="TT.MM.JJJJ") }}
+    </div>
+    {{ field("address", labels.address, v, e, hint="z. B. Straße 1, 4000 Ort") }}
+  </article>
+  <article>
+    <label>Bevorzugte Zahlungsart
+      <select name="payment_method">
+        <option value="transfer"{% if v.payment_method != 'cash' %} selected{% endif %}>Überweisung</option>
+        <option value="cash"{% if v.payment_method == 'cash' %} selected{% endif %}>bar</option>
+      </select>
+    </label>
+    <div class="grid">
+      {{ field("iban", labels.iban, v, e, hint="wird auf Gültigkeit geprüft") }}
+      {{ field("bic", labels.bic, v, e, hint="innerhalb des EWR nicht nötig") }}
+    </div>
+    {{ field("signature_name", labels.signature_name, v, e, hint="leer = „Vorname Familienname“") }}
+  </article>
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

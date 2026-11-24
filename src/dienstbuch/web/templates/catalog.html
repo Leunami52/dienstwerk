@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, error_for with context %}
+{% block title %}Orte & Zahler{% endblock %}
+{% block content %}
+<h2>Orte</h2>
+<p class="muted">Ein Ort ist die Kirche, in der du spielst. Er gibt nur <em>Vorgaben</em> für neue Dienste (Zahler, Betrag, Beginn).
+  Jeder Dienst speichert seinen eigenen Zahler – ändert sich später, wer zahlt, bleiben alte Dienste korrekt.</p>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Ort</th><th>Bezeichnung</th><th>Gemeinde</th><th>Zahler</th><th class="num">Betrag</th><th>Beginn</th><th>Abrechnung</th><th class="num">Dienste</th><th></th></tr></thead>
+  <tbody>
+  {% for v in venues %}
+    <tr{% if not v.active %} class="inactive"{% endif %}>
+      <td><a href="{{ url_for('services.index', ort=v.id) }}">{{ v.name }}</a>{% if not v.active %} <small class="muted">(inaktiv)</small>{% endif %}</td>
+      <td>{{ v.full_name or "" }}</td><td>{{ v.municipality or "" }}</td><td>{{ v.payer_short }}</td>
+      <td class="num">{{ v.default_fee_cents|cents if v.default_fee_cents is not none else "Standard" }}</td>
+      <td>{{ v.default_time or "" }}</td><td>{{ "bar" if v.default_settlement == 'cash' else "Formular" }}</td><td class="num">{{ v.uses }}</td>
+      <td><a href="{{ url_for('catalog.edit_venue', venue_id=v.id) }}">Bearbeiten</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted">Noch keine Orte.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<details{% if venue_errors %} open{% endif %}>
+  <summary role="button" class="outline">Neuer Ort</summary>
+  <article>
+    <form method="post" action="{{ url_for('catalog.create_venue') }}">
+      {{ csrf() }}
+      {% set e = venue_errors %}{% set v = venue_form %}
+      <div class="grid">
+        {{ field("name", "Name (wie auf Papier, z. B. „Eidenberg“)", v, e, attrs="required") }}
+        {{ field("full_name", "Bezeichnung (optional)", v, e, hint="z. B. Pfarrkirche Eidenberg") }}
+        {{ field("municipality", "Gemeinde (optional)", v, e) }}
+      </div>
+      <div class="grid">
+        <label>Zahler
+          <select name="default_payer_id" data-new-payer="{{ new_payer }}"{% if e.default_payer_id %} aria-invalid="true"{% endif %}>
+            <option value="{{ new_payer }}"{% if not v.get('default_payer_id') or v.get('default_payer_id') == new_payer %} selected{% endif %}>– neuer Zahler –</option>
+            {% for p in payers if p.active %}<option value="{{ p.id }}"{% if v.get('default_payer_id') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+          </select>
+          {{ error_for("default_payer_id", e) }}
+        </label>
+        {{ field("new_payer_short", "Kurzname des neuen Zahlers", v, e, hint="leer = wie der Ort; erscheint im Dateinamen der Formulare") }}
+        {{ field("new_payer_name", "Voller Name des neuen Zahlers", v, e, hint="z. B. Pfarrteilgemeinde Eidenberg") }}
+      </div>
+      <div class="grid">
+        {{ field("default_fee", "Standardbetrag (€, optional)", v, e, hint="leer = Standard aus den Einstellungen", attrs='inputmode="decimal"') }}
+        {{ field("default_time", "Üblicher Beginn (optional)", v, e, type="time") }}
+        <label>Abrechnung neuer Dienste
+          <select name="default_settlement">
+            <option value="form"{% if v.get('default_settlement') != 'cash' %} selected{% endif %}>über Formular (Freiwilligenpauschale)</option>
+            <option value="cash"{% if v.get('default_settlement') == 'cash' %} selected{% endif %}>bar, ohne Formular – kein Limit</option>
+          </select>
+        </label>
+      </div>
+      {{ field("note", "Notiz (optional)", v, e) }}
+      <button type="submit">Ort anlegen</button>
+    </form>
+  </article>
+</details>
+
+<h2>Zahler</h2>
+<p class="muted">Wer dich bezahlt und auf dem Formular steht (derzeit die Pfarrteilgemeinden). Optional einer größeren Pfarre zugeordnet.</p>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Kurzname</th><th>Name</th><th>Pfarre</th><th class="num">Betrag</th><th class="num">Orte</th><th class="num">Dienste</th><th></th></tr></thead>
+  <tbody>
+  {% for p in payers %}
+    <tr{% if not p.active %} class="inactive"{% endif %}>
+      <td><a href="{{ url_for('services.index', zahler=p.id) }}">{{ p.short_name }}</a>{% if not p.active %} <small class="muted">(inaktiv)</small>{% endif %}</td>
+      <td>{{ p.name }}</td><td>{{ p.parent_short or "" }}</td>
+      <td class="num">{{ p.default_fee_cents|cents if p.default_fee_cents is not none else "Standard" }}</td>
+      <td class="num">{{ p.venue_count }}</td><td class="num">{{ p.uses }}</td>
+      <td><a href="{{ url_for('catalog.edit_payer', payer_id=p.id) }}">Bearbeiten</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">Noch keine Zahler.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<details{% if payer_errors %} open{% endif %}>
+  <summary role="button" class="outline">Neuer Zahler</summary>
+  <article>
+    <form method="post" action="{{ url_for('catalog.create_payer') }}">
+      {{ csrf() }}
+      {% set e = payer_errors %}{% set v = payer_form %}
+      <div class="grid">
+        {{ field("short_name", "Kurzname", v, e, hint="erscheint im Dateinamen der Formulare", attrs="required") }}
+        {{ field("name", "Voller Name", v, e) }}
+        <label>Pfarre (optional)
+          <select name="parent_id">
+            <option value="">–</option>
+            {% for p in payers %}<option value="{{ p.id }}"{% if v.get('parent_id') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="grid">
+        {{ field("default_fee", "Standardbetrag (€, optional)", v, e, attrs='inputmode="decimal"') }}
+        {{ field("note", "Notiz (optional)", v, e) }}
+      </div>
+      <button type="submit">Zahler anlegen</button>
+    </form>
+  </article>
+</details>
+{% endblock %}

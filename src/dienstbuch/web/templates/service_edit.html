@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, error_for, status_badge, venue_select, payer_select with context %}
+{% block title %}Dienst Nr. {{ row.number }}{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('services.index', highlight=row.id, _anchor='nr-' ~ row.number) }}">← Zur Liste</a></p>
+
+<div class="grid edit-layout">
+<article>
+  <header>
+    <strong>Dienst Nr. {{ row.number }}</strong>
+    {% if view %}{{ status_badge(view.status) }}{% else %}<span class="badge st-deleted">gelöscht</span>{% endif %}
+  </header>
+  {% if row.deleted_at %}
+    <p>Dieser Dienst ist gelöscht.</p>
+    <form method="post" action="{{ url_for('services.restore', service_id=row.id) }}">{{ csrf() }}<button>Wiederherstellen</button></form>
+  {% else %}
+  <form method="post" action="{{ url_for('services.update', service_id=row.id) }}" data-check="{{ url_for('services.check') }}" data-track>
+    {{ csrf() }}
+    <input type="hidden" name="service_id" value="{{ row.id }}">
+    <div class="grid">
+      <label>Datum
+        <input type="date" name="date" value="{{ v.date }}" required{% if e.date %} aria-invalid="true"{% endif %}>
+        {{ error_for("date", e) }}
+      </label>
+      <label>Beginn
+        <input type="time" name="start_time" value="{{ v.start_time }}"{% if e.start_time %} aria-invalid="true"{% endif %}>
+        {{ error_for("start_time", e) }}
+      </label>
+    </div>
+    <div class="grid">
+      <label>Ort
+        {{ venue_select(venues, v.venue_id, e) }}
+        {{ error_for("venue_id", e) }}
+      </label>
+      <label>Zahler
+        {{ payer_select(payers, v.payer_id, e) }}
+        {{ error_for("payer_id", e) }}
+        <small>Ändert sich nicht automatisch, wenn der Ort geändert wird.</small>
+      </label>
+    </div>
+    <label>Betrag (€)
+      <input type="text" name="fee" inputmode="decimal" value="{{ v.fee }}"{% if e.fee %} aria-invalid="true"{% endif %}>
+      {{ error_for("fee", e) }}
+    </label>
+    <div class="grid">
+      <label>Notiz
+        <input type="text" name="note" value="{{ v.note }}">
+      </label>
+      <label>Abrechnung
+        <select name="settlement">
+          <option value="form"{% if v.settlement != 'cash' %} selected{% endif %}>über Formular (Freiwilligenpauschale)</option>
+          <option value="cash"{% if v.settlement == 'cash' %} selected{% endif %}>bar, ohne Formular – kein Limit</option>
+        </select>
+      </label>
+    </div>
+    <details{% if change_number or e.number %} open{% endif %}>
+      <summary>Nummer ändern</summary>
+      <p class="muted">Nummern sind fest und werden normalerweise nie geändert. Nur für Korrekturen von Tippfehlern.</p>
+      <label><input type="checkbox" name="change_number" value="1"{% if change_number %} checked{% endif %}> Nummer ändern auf</label>
+      <input type="number" name="number" min="1" value="{{ v.number }}"{% if e.number %} aria-invalid="true"{% endif %}>
+      {{ error_for("number", e) }}
+    </details>
+    <ul class="live-warnings" hidden></ul>
+    <div class="actions">
+      <button type="submit">Speichern</button>
+      <a href="{{ url_for('services.index', highlight=row.id, _anchor='nr-' ~ row.number) }}" role="button" class="secondary outline">Abbrechen</a>
+    </div>
+  </form>
+  {% endif %}
+</article>
+
+<aside>
+  <article>
+    <header><strong>Anforderung &amp; Zahlung</strong></header>
+    {% if view and view.status == 'settled' %}
+      <p>Betrag 0 € – gilt als erledigt, keine Zahlung erwartet.</p>
+    {% endif %}
+    {% if requests %}
+      <ul>
+      {% for r in requests %}
+        <li><a href="{{ url_for('requests.detail', request_id=r.id) }}">Anforderung Nr. {{ r.number }}</a> ({{ r.payer_short }}, {{ r.period }}):
+          {% if r.status == 'submitted' %}eingereicht {{ r.submitted_on|date_de or "(Datum unbekannt)" }}
+          {% elif r.status == 'draft' %}Entwurf{% else %}verworfen{% endif %}
+          – {{ r.amount_cents|cents }}</li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Noch nicht angefordert.</p>
+    {% endif %}
+    {% if payment %}
+      <p><a href="{{ url_for('payments.edit', payment_id=payment.id) }}">Bezahlt</a> {{ payment.received_on|date_de or "(Datum unbekannt)" }} –
+        {{ {"transfer": "Überweisung", "cash": "bar", "unknown": "Zahlungsart unbekannt"}[payment.method] }},
+        Zahlung gesamt {{ payment.amount_cents|cents }}{% if payment.reference %}, Referenz: {{ payment.reference }}{% endif %}</p>
+    {% elif view and view.status != 'settled' %}
+      <p class="muted">Noch nicht bezahlt.</p>
+      <form method="post" action="{{ url_for('services.quick_paid', service_id=row.id) }}">{{ csrf() }}
+        <input type="hidden" name="next" value="{{ url_for('services.edit', service_id=row.id) }}">
+        <button class="secondary outline">Heute als bezahlt markieren</button></form>
+      <small class="muted">Für Sammelzahlungen: <a href="{{ url_for('payments.new', d=row.id, alle=1) }}">Zahlung erfassen</a>.</small>
+    {% endif %}
+  </article>
+
+  {% if not row.deleted_at %}
+  <article>
+    <header><strong>Löschen</strong></header>
+    <details>
+      <summary>Dienst Nr. {{ row.number }} löschen …</summary>
+      <p class="muted">Der Dienst kommt in den Papierkorb und kann wiederhergestellt werden. Seine Nummer wird nicht neu vergeben.
+        {% if view and view.status in ('requested', 'paid') %}<strong>Achtung: Er ist bereits {{ status_labels[view.status] }}.</strong>{% endif %}</p>
+      <form method="post" action="{{ url_for('services.delete', service_id=row.id) }}">{{ csrf() }}<button class="contrast outline">Endgültig in den Papierkorb</button></form>
+    </details>
+  </article>
+  {% endif %}
+  <p><small class="muted">Erfasst {{ row.created_at[:10]|date_de }} · zuletzt geändert {{ row.updated_at[:10]|date_de }}</small></p>
+</aside>
+</div>
+{% endblock %}

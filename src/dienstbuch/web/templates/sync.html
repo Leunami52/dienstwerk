@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Sync{% endblock %}
+{% block content %}
+<h2>Synchronisation</h2>
+<article>
+  <table>
+    <tbody>
+      <tr><th>Datenordner</th><td>{{ data_dir }} {% if data_dir_available %}<span class="badge st-paid">erreichbar</span>{% else %}<span class="badge st-deleted">nicht erreichbar</span>{% endif %}</td></tr>
+      <tr><th>Dieses Gerät</th><td>{{ device_name }}</td></tr>
+      <tr><th>Letzter Stand</th><td>{{ info.written_at[:16].replace('T', ' ') if info.written_at else "–" }} UTC von {{ info.written_by or "–" }}</td></tr>
+      <tr><th>Nicht übertragene Änderungen</th><td>{{ "ja" if dirty else "nein" }}</td></tr>
+      <tr><th>Geräte bisher</th><td>{{ info.devices|join(", ") }}</td></tr>
+      <tr><th>Versionen / Sicherungen</th><td>{{ info.generations }} Versionen, {{ snapshots }} Sicherungen im Verlauf</td></tr>
+      <tr><th>Datenbestand</th><td><code>{{ info.dataset_id }}</code></td></tr>
+    </tbody>
+  </table>
+  <form method="post" action="{{ url_for('sync.sync_now') }}">{{ csrf() }}<button>Jetzt synchronisieren</button></form>
+</article>
+
+<article>
+  <header><strong>Zusammenführungen</strong></header>
+  <p class="muted">Wurde auf zwei Geräten gleichzeitig etwas geändert, führt Dienstbuch die Änderungen zusammen. Nur wenn dabei etwas entschieden werden musste, steht es hier.</p>
+  {% if merge_notices %}
+    <form method="post" action="{{ url_for('sync.acknowledge') }}">{{ csrf() }}<button class="secondary">Alle {{ merge_notices }} als gelesen markieren</button></form>
+  {% endif %}
+  {% for log in logs %}
+    <section class="merge-log{% if not log.acknowledged %} unread{% endif %}">
+      <strong>{{ log.happened_at[:16].replace('T', ' ') }} UTC</strong> auf {{ log.device }}{% if not log.acknowledged %} <span class="pill">neu</span>{% endif %}
+      <ul>{% for line in log.summary %}<li>{{ line }}</li>{% endfor %}</ul>
+    </section>
+  {% else %}
+    <p class="muted">Bisher keine.</p>
+  {% endfor %}
+</article>
+{% endblock %}

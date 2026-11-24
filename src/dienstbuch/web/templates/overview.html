@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf as csrf_field with context %}
+{% block title %}Übersicht{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Übersicht</h2>
+  <form method="get" class="inline">
+    <select name="jahr" aria-label="Jahr" onchange="this.form.submit()">
+      <option value="alle"{% if year == 'alle' %} selected{% endif %}>Alle Jahre</option>
+      {% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+    <noscript><button class="secondary">Anzeigen</button></noscript>
+  </form>
+</div>
+
+<div class="tiles">
+  <article class="tile"><small>Dienste</small><strong>{{ totals.count }}</strong>
+    {% if totals.unpaid_count %}<small class="muted">davon {{ totals.unpaid_count }} ohne Bezahlung</small>{% endif %}</article>
+  <article class="tile"><small>Summe</small><strong>{{ totals.total|cents }}</strong>
+    {% if totals.cash %}<small class="muted">davon {{ totals.cash|cents }} bar ohne Formular</small>{% endif %}</article>
+  <article class="tile"><small>bezahlt</small><strong>{{ totals.paid|cents }}</strong></article>
+  <article class="tile"><small>angefordert, noch nicht bezahlt</small><strong>{{ totals.requested|cents }}</strong></article>
+  <article class="tile"><small>noch nicht angefordert</small><strong>{{ totals.open|cents }}</strong>
+    {% if totals.open %}<a href="{{ url_for('services.index', status='offen', jahr=year if year != 'alle' else '') }}"><small>anzeigen</small></a>{% endif %}</article>
+</div>
+
+{% if limit_issues %}
+<article class="banner-warning">
+  <header><strong>Tageslimit überschritten</strong></header>
+  <ul>
+  {% for date, text, advice in limit_issues %}
+    <li>{{ text }} <a href="{{ url_for('services.index', datum=date) }}">Dienste dieses Tages</a>
+      <form method="post" action="{{ url_for('services.resolve_day_limit') }}" class="limit-actions">
+        {{ csrf_field() }}<input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        {% if advice.recommended %}<button name="action" value="shift:{{ advice.recommended.key }}">„{{ advice.recommended.label }}“ auf den Vortag</button>{% endif %}
+        {% set last = advice.services|selectattr("fee_cents")|list|last %}
+        {% set target = advice.recommended or last %}
+        {% for s in advice.services if s.status == 'open' %}<button name="action" value="cash:{{ s.key }}" class="secondary outline">„{{ s.label }}“ war bar, ohne Formular</button>{% endfor %}
+        {% if last %}<button name="action" value="reduce:{{ (advice.recommended or last).key }}" class="outline contrast">Betrag kürzen – {{ advice.shortfall|cents }} weniger</button>{% endif %}
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+</article>
+{% endif %}
+
+{% if months %}
+<article>
+  <header><strong>Betrag pro Monat {{ year }}</strong></header>
+  <div class="chart" role="img" aria-label="Säulendiagramm: Betrag pro Monat {{ year }}">
+    {% for m in months %}
+      <div class="chart-col" tabindex="0">
+        <div class="chart-plot">
+          {% if m.total %}<div class="chart-bar" style="height: {{ (100 * m.total / month_max)|round(1) }}%"></div>{% endif %}
+        </div>
+        <span class="chart-label">{{ months_short[m.month - 1] }}</span>
+        <span class="chart-tip" role="tooltip">{{ months_short[m.month - 1] }} {{ year }}: {{ m.count }} Dienste, {{ m.total|cents }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  <details>
+    <summary>Als Tabelle</summary>
+    <table>
+      <thead><tr><th>Monat</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">bezahlt</th><th class="num">angefordert</th><th class="num">offen</th></tr></thead>
+      <tbody>
+      {% for m in months %}
+        <tr><td>{{ months_short[m.month - 1] }}</td><td class="num">{{ m.count }}</td><td class="num">{{ m.total|cents }}</td>
+          <td class="num">{{ m.paid|cents }}</td><td class="num">{{ m.requested|cents }}</td><td class="num">{{ m.open|cents }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+</article>
+{% endif %}
+
+<article>
+  <header><strong>Jahre und Jahresgrenze ({{ limit_year|cents }})</strong></header>
+  <div class="overflow-auto">
+  <table>
+    <thead><tr><th>Jahr</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">bezahlt</th><th class="num">angefordert</th><th class="num">offen</th><th class="num">bar o. Formular</th><th class="num">erhalten im Jahr</th><th>Jahresgrenze</th></tr></thead>
+    <tbody>
+    {% for y in per_year %}
+      {% set used = [y.form_total, y.received]|max %}
+      {% set pct = (100 * used / limit_year)|round|int if limit_year else 0 %}
+      <tr>
+        <td><a href="{{ url_for('overview.index', jahr=y.year) }}">{{ y.year }}</a></td>
+        <td class="num">{{ y.count }}</td><td class="num">{{ y.total|cents }}</td><td class="num">{{ y.paid|cents }}</td>
+        <td class="num">{{ y.requested|cents }}</td><td class="num">{{ y.open|cents }}</td><td class="num">{{ y.cash|cents }}</td><td class="num">{{ y.received|cents }}</td>
+        <td class="meter-cell">
+          <div class="meter" title="{{ pct }} % der Jahresgrenze"><div class="meter-fill{% if pct > 100 %} over{% endif %}" style="width: {{ [pct, 100]|min }}%"></div></div>
+          <small>{{ pct }} %{% if pct > 100 %} – überschritten!{% endif %}</small>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">Noch keine Daten.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <small class="muted">Gemessen wird der größere Wert aus „Summe der Dienste des Jahres“ und „im Jahr erhalten“ –
+    jeweils <strong>ohne</strong> bar bezahlte Dienste ohne Formular (für die gilt kein Limit).</small>
+</article>
+
+<div class="grid">
+<article>
+  <header><strong>Nach Ort{% if year != 'alle' %} ({{ year }}){% endif %}</strong></header>
+  <table>
+    <thead><tr><th>Ort</th><th class="num">Dienste</th><th class="num">Summe</th><th>zuletzt</th></tr></thead>
+    <tbody>
+    {% for v in per_venue %}
+      <tr><td><a href="{{ url_for('services.index', ort=v.venue_id, jahr=year if year != 'alle' else '') }}">{{ v.venue_name }}</a></td>
+        <td class="num">{{ v.count }}</td><td class="num">{{ v.total|cents }}</td><td>{{ v.last_date|date_de }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">–</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</article>
+<article>
+  <header><strong>Nach Zahler{% if year != 'alle' %} ({{ year }}){% endif %}</strong></header>
+  <table>
+    <thead><tr><th>Zahler</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">noch nicht bezahlt</th></tr></thead>
+    <tbody>
+    {% for p in per_payer %}
+      <tr><td><a href="{{ url_for('services.index', zahler=p.payer_id, jahr=year if year != 'alle' else '') }}">{{ p.payer_short }}</a></td>
+        <td class="num">{{ p.count }}</td><td class="num">{{ p.total|cents }}</td><td class="num">{{ (p.open + p.requested)|cents }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">–</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</article>
+</div>
+
+{% if mismatches %}
+<article>
+  <header><strong>Zahlungen mit abweichendem Betrag</strong></header>
+  <ul>{% for p in mismatches %}<li>Zahlung vom {{ p.received_on|date_de or "?" }}: {{ p.amount_cents|cents }} erhalten, zugeordnete Dienste ergeben {{ p.expected_cents|cents }}.</li>{% endfor %}</ul>
+</article>
+{% endif %}
+{% endblock %}

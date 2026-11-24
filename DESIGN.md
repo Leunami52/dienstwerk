@@ -1,0 +1,679 @@
+# Dienstbuch — Design
+
+A personal system for tracking paid church services (organ duty), payment requests and
+received payments, with archival check-outs and automatic generation of the Diözese Linz
+"kleines Freiwilligenpauschale" monthly form.
+
+Status: **v0.4** (2026-11-24). M1–M3 implemented; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
+
+---
+
+## 1. Goals and constraints
+
+| # | Requirement (from INIT.md + follow-up) | How this design meets it |
+|---|---|---|
+| R1 | Record each service: running number, date, start time, venue, fee (default €20), requested?, paid? + when, notes, optional bank reference | `service` table + derived status (§4) |
+| R2 | Assisted data entry plus a manual edit mode | Smart defaults and bulk flows (§7) |
+| R3 | Search/analysis views (per venue, totals, …) | Web UI views (§7.4) |
+| R4 | Bulk payments speed up entry | One `payment` linked to many services; "record payment" flow (§7.3) |
+| R5 | Usable on several devices (laptops/desktops only; no phone, no server) | Local app, data in a synced folder (§3) |
+| R6 | Data survives syncing. Syncthing now, possibly Proton Drive or Nextcloud later | Working-copy + atomic publish + 3-way merge; makes no assumptions about the sync tool (§5) |
+| R7 | Future versions compatible, or migrated losslessly | Schema versioning, automatic migrations, versioned export format (§9) |
+| R8 | Archival print-outs; "delta since last check-out", full, and combined check-outs | `checkout` + snapshots (§8.2) |
+| R9 | Generate the monthly XLSX request form from selected services or check-outs | Template filler (§8.1) |
+| R10 | Payers are currently the small entities (Pfarrteilgemeinden) inside the large parishes; **this may change** | Payer stored per service, venue only supplies a default (§4.2) |
+| R11 | Running numbers are **fixed** once assigned | `service.number`, never reused or renumbered automatically (§4.3) |
+| R12 | Import paper records via CSV, with a formatting guide | CSV importer (§10) and [CSV_IMPORT_GUIDE.md](CSV_IMPORT_GUIDE.md) |
+| R13 | Services paid in cash without the form have no daily/yearly limit | `service.settlement` (§4.5) |
+
+Non-goals (for now): phone access, multi-user, hosted server, direct bank API access.
+
+Expected volume: roughly 50–150 services per year. Performance doesn't matter. Robustness,
+transparency and simplicity do.
+
+---
+
+## 2. Domain rules learned from the official form
+
+From `Monat_Formular_kleines_Freiwilligenpauschale_Diözese-Linz.xlsx`:
+
+1. **One form = one payer × one calendar month.** Example file name: `Muster_Eidenberg_2026_Jul.xlsx`.
+2. **Amounts are entered per calendar day, not per service.** Several services on the same day for the
+   same payer are summed into one day cell.
+3. **Legal limits** (printed on the form, enforced by its cell validation): **max €30 per day**,
+   **max €1,000 per calendar year** (kleines Freiwilligenpauschale). Both values are stored as
+   settings, because the law may change.
+4. The form asks for personal data (name, social security number, birth date, address, IBAN, optional BIC),
+   the activity ("Tätigkeit", e.g. *Organist:in*), month, year, payment method (cash / transfer),
+   date and signature.
+5. The template contains **form-control checkboxes (4), VML drawings and an embedded logo image**.
+   Common XLSX libraries (openpyxl) drop form controls when they save a file, so the generator must patch the
+   file's XML directly and leave everything else byte-identical (§8.1).
+6. Payment may be **cash** ("Betrag bar erhalten am") or **bank transfer**. Not every payment has a bank reference.
+7. **Not every service goes through the form** (decision 2026-11-24). Services paid in cash directly, without
+   the form, are outside the Freiwilligenpauschale: **no daily or yearly limit**, never on a request form.
+   See §4.5.
+
+---
+
+## 3. Architecture overview
+
+```
+┌──────────────────────── each device (Linux laptop/desktop) ────────────────────────┐
+│                                                                                     │
+│  Browser ──HTTP──▶ dienstbuch (Python, Flask, localhost only)                       │
+│                       │                                                             │
+│                       ├─ domain logic (services, requests, payments, checkouts)     │
+│                       ├─ SQLite working copy   ~/.local/share/dienstbuch/           │
+│                       │      working.sqlite  base.sqlite  device.toml               │
+│                       ├─ personal profile      ~/.config/dienstbuch/profile.toml    │
+│                       └─ sync layer ──atomic publish / pull / merge──┐              │
+│                                                                      ▼              │
+│                                    synced data folder (Syncthing / Nextcloud / …)   │
+└──────────────────────────────────────────────────────────────────────┼──────────────┘
+                                                                       ▼
+                                                     other devices (same layout)
+```
+
+### 3.1 Technology choices
+
+| Concern | Choice | Reason |
+|---|---|---|
+| Language | Python ≥ 3.12 (3.14 on this machine) | Good libraries for everything needed. `uuid.uuid7()` on 3.14 |
+| Packaging | `uv` (`uv tool install` from the git repo) | One command per device to install or upgrade |
+| Storage | SQLite via stdlib `sqlite3`, **no ORM** | One file, mature, transparent. Plain-SQL migrations |
+| UI | Flask + Jinja2 templates, Pico.css (vendored), ~100 lines of vanilla JS | No JS build chain; works offline and without JS |
+| PDF | WeasyPrint (HTML/CSS → PDF) | Reuses Jinja templates; pango is already installed |
+| XLSX | `zipfile` + `lxml`, patching the template's XML | Keeps checkboxes/images/validation intact |
+| Config | TOML (`tomllib`) | Human-editable |
+| Tests | pytest | Merge, migration and form-generation logic must be tested |
+
+Launch: `dienstbuch serve` starts the server on `127.0.0.1:<port>` and opens the browser. A `.desktop`
+file provides a menu entry. The CLI also offers `import`, `export`, `checkout`, `sync`, `migrate`,
+`doctor` (integrity check).
+
+### 3.2 Repository layout (planned)
+
+```
+dienstbuch/
+  pyproject.toml
+  DESIGN.md  CSV_IMPORT_GUIDE.md  csv-templates/
+  src/dienstbuch/
+    cli.py  config.py
+    db/        connection.py  migrate.py  migrations/0001_initial.sql …
+    sync/      store.py (working copy, pull/publish)  merge.py (3-way merge)  conflicts.py
+    domain/    services.py  requests.py  payments.py  checkouts.py  rules.py (limits, warnings)  status.py
+    io/        csv_import.py  csv_export.py  json_export.py
+    forms/     xlsx_filler.py  templates/linz_kfp_v1/{template.xlsx, spec.toml}
+    reports/   pdf.py  templates/*.html
+    web/       app.py  views/  templates/  static/
+  tests/       fixtures/ (sample DBs + exports of every released schema version)
+```
+
+---
+
+## 4. Data model
+
+### 4.1 Conventions
+
+- **Primary keys are UUIDs** (TEXT, UUIDv7 where available). Rows created on different devices never
+  collide, and merging is safe.
+- **Money is stored as integer cents** (`2000` = €20.00). No floating-point rounding.
+- Dates: `TEXT 'YYYY-MM-DD'`. Times: `TEXT 'HH:MM'`. Timestamps: `TEXT` UTC ISO-8601 `…Z`.
+- Every entity table has `created_at`, `updated_at`, `deleted_at`. **Deletes are soft deletes (tombstones)**,
+  so merges can tell "deleted" from "never existed", and accidental deletes can be undone.
+- **Status values are derived, never stored**, so they can't contradict each other (§4.4).
+- Schema version: `PRAGMA user_version`.
+
+### 4.2 Entities
+
+```
+payer ──< venue (default payer)
+payer ──< service >── venue
+service >── payment            (many services, one payment)
+service >──< pay_request       (via request_item; normally one, several only for emergency re-requests)
+service >──< checkout          (via checkout_item, with frozen snapshot)
+```
+
+**payer**: the legal entity named on the form, which pays (currently the small entity / Pfarrteilgemeinde).
+`parent_id` can point to the large parish for reporting. This lets us model "paid by the large parish"
+later without changing the schema.
+
+**venue**: the church where you play. It carries **defaults only**: default payer, default fee,
+default start time, municipality.
+
+**service**: one job. It stores **its own `payer_id` and `fee_cents`**, copied from the venue's defaults
+when the service is created. If a venue's paying entity changes in the future, you change the venue's
+default payer: new services pick up the new payer, and old services and old forms stay correct (R10).
+
+### 4.3 Schema (migration `0001_initial.sql`; `0002` adds `pay_request.form_json`; `0003` adds `service.settlement`, `venue.default_settlement`)
+
+```sql
+-- Dataset identity and sync bookkeeping (single-row key/value)
+CREATE TABLE meta (
+  key   TEXT PRIMARY KEY,         -- app_id, dataset_id, generation, parent_generation,
+  value TEXT NOT NULL             -- written_by_device, written_at, app_version
+);
+
+-- Synced settings: default fee, legal limits, file-name pattern, activity text, …
+CREATE TABLE setting (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,       -- JSON-encoded
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE payer (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL,                 -- 'Pfarrteilgemeinde Eidenberg'
+  short_name        TEXT NOT NULL,                 -- 'Eidenberg'  (used in file names)
+  parent_id         TEXT REFERENCES payer(id),     -- larger parish, optional
+  default_fee_cents INTEGER CHECK (default_fee_cents >= 0),
+  active            INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  note              TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+CREATE UNIQUE INDEX ux_payer_short ON payer(short_name) WHERE deleted_at IS NULL;
+
+CREATE TABLE venue (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL,                 -- 'Eidenberg' (as written on paper)
+  full_name         TEXT,                          -- 'Pfarrkirche Eidenberg'
+  municipality      TEXT,
+  default_payer_id  TEXT NOT NULL REFERENCES payer(id),
+  default_fee_cents INTEGER CHECK (default_fee_cents >= 0),   -- overrides payer default
+  default_time      TEXT CHECK (default_time IS NULL OR default_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+  active            INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  note              TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+CREATE UNIQUE INDEX ux_venue_name ON venue(name) WHERE deleted_at IS NULL;
+
+CREATE TABLE payment (
+  id           TEXT PRIMARY KEY,
+  received_on  TEXT,                               -- NULL only for imported "paid, date unknown"
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+  method       TEXT NOT NULL DEFAULT 'transfer' CHECK (method IN ('transfer','cash','unknown')),
+  payer_id     TEXT REFERENCES payer(id),
+  reference    TEXT,                               -- Zahlungsreferenz / Verwendungszweck / bank booking id
+  origin       TEXT NOT NULL DEFAULT 'manual' CHECK (origin IN ('manual','imported')),
+  note         TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+
+CREATE TABLE service (
+  id          TEXT PRIMARY KEY,
+  number      INTEGER NOT NULL UNIQUE CHECK (number > 0),   -- fixed running number, never reused
+  date        TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+  start_time  TEXT CHECK (start_time IS NULL OR start_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+  venue_id    TEXT NOT NULL REFERENCES venue(id),
+  payer_id    TEXT NOT NULL REFERENCES payer(id),
+  fee_cents   INTEGER NOT NULL CHECK (fee_cents >= 0),
+  payment_id  TEXT REFERENCES payment(id),
+  note        TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+CREATE INDEX ix_service_date  ON service(date);
+CREATE INDEX ix_service_venue ON service(venue_id);
+CREATE INDEX ix_service_payer ON service(payer_id);
+
+CREATE TABLE pay_request (                        -- one form = one payer × one month
+  id            TEXT PRIMARY KEY,
+  number        INTEGER NOT NULL UNIQUE,           -- running request number
+  payer_id      TEXT NOT NULL REFERENCES payer(id),
+  period        TEXT NOT NULL CHECK (period GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+  status        TEXT NOT NULL CHECK (status IN ('draft','submitted','void')),
+  submitted_on  TEXT,                              -- NULL while draft, or imported with unknown date
+  origin        TEXT NOT NULL CHECK (origin IN ('generated','manual','imported')),
+  file_name     TEXT,                              -- relative to data folder
+  file_sha256   TEXT,
+  template_id   TEXT,                              -- e.g. 'linz_kfp_v1'
+  note          TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+
+CREATE TABLE request_item (
+  request_id   TEXT NOT NULL REFERENCES pay_request(id),
+  service_id   TEXT NOT NULL REFERENCES service(id),
+  amount_cents INTEGER NOT NULL,                   -- as written on the form
+  created_at   TEXT NOT NULL,
+  PRIMARY KEY (request_id, service_id)
+);
+
+CREATE TABLE checkout (
+  id                  TEXT PRIMARY KEY,
+  number              INTEGER NOT NULL UNIQUE,
+  kind                TEXT NOT NULL CHECK (kind IN ('full','delta','combined')),
+  source_checkout_ids TEXT,                        -- JSON array, for 'combined'
+  file_name           TEXT NOT NULL,
+  file_sha256         TEXT NOT NULL,
+  note                TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);
+
+CREATE TABLE checkout_item (
+  checkout_id   TEXT NOT NULL REFERENCES checkout(id),
+  service_id    TEXT NOT NULL REFERENCES service(id),
+  change        TEXT NOT NULL CHECK (change IN ('new','changed','removed','unchanged')),
+  snapshot_json TEXT NOT NULL,                     -- the row exactly as printed
+  snapshot_hash TEXT NOT NULL,                     -- sha256 of canonical snapshot_json
+  PRIMARY KEY (checkout_id, service_id)
+);
+
+-- Every published version ("generation") with its parents; merged by set union.
+-- Used to find the common ancestor for 3-way merges and to detect lost publishes.
+CREATE TABLE generation_log (
+  id         TEXT PRIMARY KEY,
+  parent_id  TEXT,
+  merged_ids TEXT,                                 -- JSON array of generations merged into this one
+  device     TEXT NOT NULL,
+  written_at TEXT NOT NULL
+);
+
+-- What sync merges did, shown in the UI until acknowledged
+CREATE TABLE merge_log (
+  id           TEXT PRIMARY KEY,
+  happened_at  TEXT NOT NULL,
+  device       TEXT NOT NULL,
+  details_json TEXT NOT NULL,                      -- renumberings, field conflicts, resolutions
+  acknowledged INTEGER NOT NULL DEFAULT 0
+);
+```
+
+**Running numbers (R11).** A new service gets `max(number) + 1`, counting soft-deleted services too, so a
+number is never reused. Imported paper records keep their paper numbers. Gaps are allowed. A service added
+retroactively (an old date) gets the next number, just like on paper: the number reflects the order
+of entry, not chronology. The number can only be changed with an explicit admin action, never
+automatically, except in the merge collision case (§5.4), which is logged and shown to you.
+
+### 4.5 Settlement: through the form or cash without it (migration `0003`)
+
+`service.settlement` is `'form'` (default) or `'cash'`. `venue.default_settlement` pre-fills it for new
+services (e.g. a church that always pays cash), and each service can override it. This is a property of the
+service known at entry time. It is deliberately **not** derived from `payment.method`, because a form amount
+can also be paid out in cash (the form's "Betrag bar erhalten" box) and still counts towards the limit.
+
+Cash services:
+- are ignored by every limit computation: daily-limit dialog, live warnings, import, `doctor`, overview. The
+  yearly limit by payment date ignores payments that cover only cash services.
+- can't be selected for request forms, and appear directly under *Zahlung erfassen* (group "Bar, ohne Formular").
+  *bezahlt ✓* records them with method `cash`.
+- show a "bar" marker in the list, which can be filtered by *Abrechnung*. The overview shows their sum separately.
+
+The daily-limit dialog offers *"Bar, ohne Formular – voller Betrag, kein Limit"* as a further option, and the
+overview/preview offer "… war bar, ohne Formular" for each open service of an over-limit day.
+
+### 4.4 Derived status
+
+Defined as SQL view `v_service` (non-deleted services, joined with payer, venue, payment, request info):
+
+| Status | Condition (first match wins) | Shown as |
+|---|---|---|
+| `settled` | `fee_cents = 0` | "paid, no pay date" (your INIT rule) |
+| `paid` | `payment_id` set (non-deleted payment) | paid on `payment.received_on` |
+| `requested` | in a non-void request with status `submitted` | requested on `submitted_on` |
+| `draft` | in a `draft` request only | form generated, not yet submitted |
+| `open` | otherwise | not yet requested |
+
+Also derived: `requested_on`, `paid_on`, `payment_reference`, `request_number`.
+
+---
+
+## 5. Storage and sync design (R5, R6)
+
+### 5.1 Principle
+
+The app **never opens the database in the synced folder directly**. The sync tool could replace the file
+under an open connection, or upload a half-written file, and either can corrupt it. Instead:
+
+- The app works on a **local working copy** (`~/.local/share/dienstbuch/working.sqlite`).
+- After every committed change it **publishes** a consistent copy to the synced folder by
+  *write temp file → fsync → atomic rename*. The sync tool only ever sees complete files.
+- It keeps **`base.sqlite`**, the last version it pulled or published, so it can do a **3-way merge** when
+  another device has published in the meantime.
+
+The only assumption about the sync tool is that it syncs whole files and may produce conflict copies.
+This holds for Syncthing, Nextcloud and Proton Drive alike, so switching tools later just means pointing
+`data_dir` at the new folder.
+
+### 5.2 Synced data folder layout
+
+```
+<data_dir>/                       e.g. ~/Sync/Dienstbuch/
+  dienstbuch.sqlite               canonical database (only ever replaced atomically)
+  export/
+    dienstbuch.json               full canonical JSON export, rewritten on each publish (readable, diffable)
+    services.csv                  same format as the import CSV (round-trip)
+  requests/2026/                  generated XLSX forms
+    Muster_Eidenberg_2026_Jul.xlsx
+  checkouts/2026/                 archival PDFs + JSON manifests
+    checkout-0007-delta-2026-11-23.pdf
+    checkout-0007-delta-2026-11-23.json
+  history/                        compressed DB snapshots (see retention below)
+    2026/11/dienstbuch-20261123T194501Z-<gen>.sqlite.gz
+    merged/                       conflict copies after they were merged in
+```
+
+Local, not synced:
+
+```
+~/.local/share/dienstbuch/  working.sqlite  base.sqlite  device.toml (device_id, device_name)
+~/.config/dienstbuch/       config.toml (data_dir, port)   profile.toml (personal data, §6)
+```
+
+### 5.3 Pull / publish algorithm
+
+Every published database carries in `meta` a `generation` (a new UUID per publish), `parent_generation`,
+`written_by_device` and `written_at`.
+
+```
+sync()  — at startup, when the browser tab regains focus, and before every write:
+  C = canonical file in data_dir
+  if C.generation == base.generation:            nothing new
+  elif working == base (no unpublished changes): pull  (copy C → working, C → base)
+  else:                                          working = merge3(base, working, C); base = C
+  for each conflict copy X in data_dir:          (see detection below)
+      working = merge3(find_base(X), working, X); move X → history/merged/
+  migrate working/base/X to current schema first if they are older (§9)
+
+publish()  — after every committed change:
+  sync()                                          re-check for newer canonical file
+  backup working → data_dir/.dienstbuch.sqlite.tmp (SQLite online backup API), fsync
+  rename tmp → dienstbuch.sqlite                  atomic
+  base = working; write export/*.json/*.csv; write history snapshot
+```
+
+If the data folder is unavailable (not mounted, disk full), changes stay in the working copy, the UI
+shows an "unpublished changes" banner, and the next `sync()` publishes them.
+
+**Conflict copy detection, based on content rather than file name:** any non-hidden file at the top level
+of `data_dir` that starts with the SQLite file header, other than the canonical one, whose
+`meta.app_id = 'dienstbuch'` and whose `dataset_id` matches. This catches Syncthing's `*.sync-conflict-*`,
+Nextcloud's `(conflicted copy …)` and any other tool's naming. Hidden files are skipped, because sync tools
+use them for partial downloads. Merged copies are moved to `history/merged/`.
+
+**Common ancestor:** every publish appends a row to `generation_log` (parent + merged generations), and this
+table is merged by union. The base for a merge is the most recent generation both sides descend from. It is
+found locally (`base.sqlite`) or in `history/`. If it isn't found, the merge falls back to 2-way, decided by
+`updated_at`.
+
+**Lost-publish recovery:** a sync tool that silently overwrites instead of creating conflict copies could
+drop a publish. Every publish also leaves a uniquely named history snapshot, so the app treats any snapshot
+whose generation isn't in its `generation_log` (and is older than 15 minutes, to give the canonical file time
+to arrive) as an orphan and merges it in.
+
+**History retention:** every snapshot from the last 30 days, one per day for a year, one per month
+forever. Snapshots not yet integrated (orphans) are never pruned. The database is well under 1 MB, so this
+costs little and doubles as a backup.
+
+**Local lock:** a lock file in the state directory stops two app processes on the same device (e.g. CLI and
+web UI) from syncing at the same time.
+
+### 5.4 Merge rules (`merge3(base, mine, theirs)`)
+
+Per table, per row (matched by primary key), per column:
+
+| Situation | Result |
+|---|---|
+| Row new on one side only | insert |
+| Row changed on one side only | take that side |
+| Same column changed on both sides, same value | fine |
+| Same column changed on both sides, different values | take the newer `updated_at`, **log a conflict** in `merge_log` |
+| Soft-deleted on one side, unchanged on the other | deleted |
+| Soft-deleted on one side, edited on the other | keep edit + deletion flag cleared, **log** |
+| Two *new* services with the same `number` (both devices offline) | the later-created one gets the next free number; **logged and shown prominently** |
+| Same for `pay_request.number` / `checkout.number` | same treatment |
+| Link tables (`request_item`, `checkout_item`), `generation_log`, `merge_log` | set union (rows are effectively append-only) |
+| Two non-deleted payers with the same `short_name`, or venues with the same `name` (created on both devices offline) | combined: the older/already-published one stays, references are moved to it, the duplicate is soft-deleted; **logged** |
+
+A banner in the UI lists unacknowledged `merge_log` entries. With one person using one device at a time,
+merges should be rare. They exist so that nothing is ever lost silently.
+
+---
+
+## 6. Personal data
+
+`~/.config/dienstbuch/profile.toml`, kept **per device and outside the synced database and all exports
+and check-outs**:
+
+```toml
+surname        = "…"
+given_name     = "…"
+svnr           = "…"        # Sozialversicherungsnummer
+birth_date     = "TT.MM.JJJJ"
+address        = "…"
+iban           = "…"
+bic            = ""         # optional
+payment_method = "transfer" # default checkbox on the form
+signature_name = "…"        # typed into the signature field
+```
+
+The activity text ("Tätigkeit") isn't personal data. It's the synced setting `form.activity` (§12).
+
+It is edited in the UI under *Einstellungen → Persönliche Daten* (file mode 600). The IBAN checksum is
+validated (an error blocks saving). The Austrian social security number's check digit, and its match with
+the birth date, only produce warnings, because foreign numbers exist.
+
+You enter it once on each device (or copy the file). Generated XLSX forms do contain this data and live in the synced
+`requests/` folder. That's acceptable for a private sync, but the data folder must never be pushed to a
+public git remote.
+
+---
+
+## 7. User interface
+
+The app runs in the browser at `127.0.0.1` (`dienstbuch serve`). It is server-rendered, with a little
+vanilla JavaScript for convenience (pre-filling, live warnings, picking up other devices' changes when the tab
+regains focus). Everything also works without JavaScript, and fully offline. POST requests need a per-session
+CSRF token, and the server only accepts its own `Host` header. Requests are handled one at a time, each under
+the store's lock.
+
+### 7.1 Quick entry (assisted)
+
+A form at the top of the service list. Defaults:
+
+| Field | Default |
+|---|---|
+| Nr. | next free number (shown, read-only) |
+| Date | today. In **batch mode** ("save & next") the last entered date is kept |
+| Venue | most recently used; dropdown sorted by frequency |
+| Start time | venue's `default_time`, else last time used at that venue |
+| Payer | venue's default payer (shown; changeable) |
+| Fee | venue default → payer default → global default (€20) |
+| Note | empty |
+
+Live warnings: day total above €30, likely duplicate (same date + venue + time), date in the future,
+yearly total approaching (≥ 90 %) or exceeding €1,000.
+
+**Daily-limit dialog.** If saving a service (new or edited) would push a day above €30, the app asks before
+saving:
+
+1. **Recommended: move a service to the previous day.** It prefers a night/early service ("…nacht", "Vigil",
+   "Mette" in the note, or a start before 07:00), e.g. *"„Osternacht“ auf Samstag, 19.04.2025 verschieben"*.
+   This is only offered for services that are not yet requested/paid, and only if the previous day stays
+   within the limit. Moving a different service is possible behind "Anderen Dienst verschieben …".
+2. **Keep it on the same day**, with a clear warning: *"Dann gibt es für diesen Tag insgesamt nur 30,00 € –
+   also 10,00 € weniger."* The service's fee is reduced to what will actually be paid, so requests and
+   payment checks stay consistent.
+3. Back to editing.
+
+The CSV import, `dienstbuch doctor` and the overview page show the same advice for existing data.
+
+### 7.2 Manual edit mode
+
+Every field of every record can be edited, including retroactively creating requests and payments with
+any date. Soft-deleted records appear in a "trash" view and can be restored.
+
+### 7.3 Bulk flows
+
+- **Record payment (R4).** Pick a payer (optional). The app lists its `requested` services, grouped by
+  request (and `open` ones behind a toggle). Ticking a request ticks all its services. Enter the received
+  date (default **today**), amount (default **= sum of ticked services**), method, reference. Saving creates
+  one `payment` linked to all ticked services, and **warns if the amount ≠ sum** (catches underpayment).
+- **Quick "paid" checkbox** in the list: creates a single-service payment dated today (undoable).
+- **Correcting a payment afterwards** (payment page): remove services, or *add* services. Unpaid ones are
+  offered by default, grouped by request. With the toggle "auch Dienste aus anderen Zahlungen", services of
+  other payments can be **moved** here. Moving never happens without that explicit toggle (the server checks
+  it too). The received amount stays as entered. If it no longer matches the sum of the services, a warning
+  appears with a one-click "Betrag auf Summe setzen". Payments left without services are pointed out, but not
+  deleted automatically. Each payment's payer is kept in line with its services (one payer, or "mehrere").
+- **Generate request forms**: see §8.1.
+- **Mark requested manually**: for forms filled out by hand; creates a `manual` request, submitted today.
+
+### 7.4 Views
+
+- **Services**: filterable by year, month, venue, payer, status, and full-text search in notes. Sortable.
+  The footer shows count and sums (total, open, requested, paid).
+- **Dashboard**: totals overall and per year. Earned vs. requested vs. paid vs. outstanding. Table per venue
+  and per payer (count, sum, last service). Monthly bar chart. Legal limits: yearly sum by service date and
+  by payment date against €1,000.
+- **Venue / payer detail**: all services there, plus statistics.
+- **Requests**, **Payments**, **Check-outs**: lists with links to the files and linked services.
+- **Settings**: venues, payers, defaults, limits, file-name pattern; profile check ("profile.toml found / missing fields").
+- **Sync status**: device, last publish, unpublished changes, merge log.
+
+UI strings live in one place so the language (English/German) can be switched easily.
+
+---
+
+## 8. Outputs
+
+### 8.1 Request form generation (R9)
+
+1. **Selection.** Pick services manually or by filter (payer, year); "all services from check-out(s) #…"
+   follows with M4. All open services are pre-ticked. Only `open` services can be selected by default. An **emergency toggle** also allows `draft`/`requested` ones.
+   `settled` (€0) services are always excluded.
+2. **Grouping.** Group by `(payer, year-month of service date)`, one file per group. A preview shows each
+   file with its day cells and total.
+3. **Validation.** Day sum > €30 (only possible in imported or legacy data) → the preview shows the advice
+   with the same two fixes as at entry (§7.1): move the recommended service to the previous day, or reduce
+   its fee. Both lead back to the selection. The form is generated only once every day is within the limit;
+   the official form rejects anything else. Missing profile fields → blocked with a list of what's missing.
+   As an alternative to generating, "Nur als angefordert markieren" records services as requested on a form
+   filled out by hand (origin `manual`, no file).
+4. **Filling.** Copy the template, patch `xl/worksheets/sheet1.xml`: personal data, activity, month (German
+   name, e.g. "Juli"), year, day amounts, checkboxes (confirmation + payment method, in both
+   `xl/ctrlProps/*.xml` and the VML drawing), signature date (default today) and name. Write the computed
+   total as the cached value of the total formula and set `fullCalcOnLoad="1"` in `workbook.xml`. Nothing
+   else in the file is touched.
+5. **File name.** Configurable pattern, default `{surname}_{payer_short}_{year}_{mon}.xlsx` with German month
+   abbreviations (`Jän Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez`). If the name already exists, a
+   suffix `_2`, `_3` is added. Saved under `requests/<year>/`.
+6. **Record.** A `pay_request` with status `draft` (+ `request_item`s with the amounts) is created, together
+   with `form_json` (activity, sign date, payment method; added by migration `0002`). One click marks it
+   `submitted` (date defaults to today). This can be undone ("zurücknehmen" → draft). `void` releases its
+   services again (the file is kept). If a file is missing on a device, or got lost, *Datei neu erzeugen*
+   recreates it from the stored amounts and options plus the current profile. If writing any file fails,
+   the transaction is rolled back and the files already written are deleted.
+
+**Checkboxes** (from the template's drawing anchors): *Kontrollkästchen 22* = confirmation 1)
+(`ctrlProp4`), *26* = cash (`ctrlProp2`), *27* = bank transfer (`ctrlProp3`). *23* belongs to the paying office
+and is never touched. The confirmation is always ticked, plus exactly one of cash/transfer. For cash, IBAN/BIC
+stay empty.
+
+**Verified** against the filled example `Muster_Eidenberg_2026_Jul.xlsx`. Regenerating it from its own
+values gives identical cell values and checkbox states, and only five parts of the file differ from the blank
+template (`workbook.xml`, `sheet1.xml`, the VML drawing, two `ctrlProp`s). LibreOffice renders the result
+correctly. Strings are written as inline strings, so the shared-string table stays untouched.
+
+**Template versioning.** Each template lives in `forms/templates/<template_id>/` with a `spec.toml`
+containing the template's sha256 and the cell map. Day *d* → cell: rows 11–13 hold days 1–10, 11–20,
+21–30 in columns D G J M P S V Y AB AE; day 31 → D14. Verified against the example: day 12 = G12,
+day 26 = S13. If the diocese publishes a new template, it gets a new `template_id` and spec. The
+generator refuses templates whose hash it doesn't know, so a changed layout can never be filled wrongly.
+
+### 8.2 Check-outs (R8)
+
+A check-out is a PDF (plus JSON manifest) stored under `checkouts/<year>/` and recorded in `checkout` /
+`checkout_item` together with a **frozen snapshot of every printed row**.
+
+| Kind | Content |
+|---|---|
+| `full` | all current services |
+| `delta` | services whose current snapshot differs from their latest checked-out snapshot (`new`, `changed`, or `removed` since then). This also catches *changes* such as a payment arriving, not just additions |
+| `combined` | rebuilt from the **stored snapshots** of selected earlier check-outs, e.g. to replace a lost printout. Marked "Reconstruction of #3, #5" |
+
+Snapshots are compared by `snapshot_hash` of a canonical JSON rendering of the row: number, date, time,
+venue, payer, fee, status, requested_on, request number, paid_on, payment reference, note.
+
+PDF layout: header (check-out number, kind, date, range of numbers), table of services (changed fields
+highlighted in deltas), totals and per-payer subtotals, status summary, page numbers, and in the footer the
+sha256 of the data snapshot, so a printout can be verified against the archive.
+
+### 8.3 Exports
+
+- `export/dienstbuch.json`: complete dataset, versioned format (§9), deterministically sorted, so it
+  diffs well and could be put in a (private) git repo.
+- `export/services.csv`: same format as the import CSV, so a CSV round-trip is always possible.
+
+---
+
+## 9. Versioning, compatibility and migration (R7)
+
+- **Schema version** = `PRAGMA user_version`. Migrations are numbered files `db/migrations/NNNN_name.sql`
+  (or `.py` when data must be transformed), applied in order inside one transaction.
+- **Before migrating**, a snapshot is written to `history/pre-migration-v<old>-<timestamp>.sqlite.gz`.
+- Released migrations are **never edited**, only new ones are added.
+- **Mixed versions across devices:** if device A has upgraded and published a newer schema, device B with an
+  older app detects `user_version > supported`, opens **read-only** and asks you to upgrade
+  (`uv tool upgrade dienstbuch`). An older DB is always migrated automatically.
+- Before a 3-way merge, all three copies are migrated to the current schema.
+- **Export format** `{"format": "dienstbuch-export", "format_version": N, "app_version": …, "data": {…}}`.
+  Every future version must be able to **import every older format version** (lossless re-creation of
+  the database from an export is the ultimate escape hatch).
+- **Tests:** `tests/fixtures/` keeps a sample DB and export from every released schema version. CI/pytest
+  migrates each to the latest and checks that no data was lost.
+- App versions follow semantic versioning. The schema version is independent.
+
+---
+
+## 10. CSV import of paper records (R12)
+
+Full user guide: [CSV_IMPORT_GUIDE.md](CSV_IMPORT_GUIDE.md); templates in `csv-templates/`.
+
+Available in the web UI (*Import*) and on the command line, with the same two steps. In the UI, uploads are
+stored under `<state dir>/uploads/<random token>/` (local, not synced; deleted after import or cancellation,
+and after 24 h at the latest). *Prüfen* runs the dry run. *Jetzt importieren* re-runs the full validation
+inside the write transaction, so if the data changed in between (e.g. a number got taken on another device),
+nothing is imported and the new result is shown.
+
+```
+dienstbuch import services.csv [--venues venues.csv] [--dry-run]
+```
+
+- **All or nothing.** Every row is validated first. Any error → nothing is written, and a report lists
+  errors with line numbers. A backup snapshot is taken before a real import.
+- **Venues/payers** come from `venues.csv`. Unknown venue names in `services.csv` are listed, and with
+  `--auto-venues` they are created with a payer of the same name.
+- **Numbers** must be unique and must not already exist in the database. Gaps produce a warning only.
+- **Requests and payments are reconstructed** from the `requested` / `paid_on` columns. Services are grouped
+  into imported `pay_request`s by payer + month + requested date (or `request_group`), and into imported
+  `payment`s by payer + paid date + method + reference (or `payment_group`). A payment's amount = the sum
+  of its services' fees (editable afterwards).
+- Duplicate-looking rows (same date + venue + time) produce warnings.
+
+---
+
+## 11. Milestones
+
+| M | Content | Result for you |
+|---|---|---|
+| M1 ✅ | Repo skeleton, schema + migrations, sync layer (working copy, publish, merge) with tests, CSV/JSON import & export via CLI | You can import your paper records; data syncs safely |
+| M2 ✅ | Web UI: quick entry, edit mode, service list with filters, venues/payers, basic dashboard | Daily use replaces paper |
+| M3 ✅ | Request form generation + request lifecycle + bulk payment flow | Forms generated automatically |
+| M4 | Check-outs (PDF + manifest; full/delta/combined) | Archival printouts |
+| M5 | Polish: charts, limit warnings, desktop launcher; optional bank-CSV payment matching | Nice-to-haves |
+
+You can start transcribing paper records into CSV now, using the guide. M1 will import them.
+
+---
+
+## 12. Decisions (2026-11-24)
+
+1. **File name month format**: German abbreviations `Jän Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez`.
+2. **Explicit submit**: generating a form creates a `draft`. The services count as requested only after
+   you click "submitted".
+3. **Activity text**: **empty by default**. The synced setting `form.activity` can be set to "Organist:in"
+   or any custom text, and is then pre-filled on every new form (still editable per form).
+4. **Signature**: your name is typed into the signature field.
+5. **UI language**: German (UI and CLI messages; code and identifiers stay English).
+6. **Name**: `dienstbuch`.

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, error_for with context %}
+{% block title %}Zahlung{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('payments.index') }}">← Zahlungen</a></p>
+<div class="grid edit-layout">
+<article>
+  <header><strong>Zahlung vom {{ row.received_on|date_de or "(Datum unbekannt)" }}</strong>
+    {% if row.origin == 'imported' %}<span class="muted">aus dem CSV-Import</span>{% endif %}</header>
+  <form method="post" action="{{ url_for('payments.update', payment_id=row.id) }}">
+    {{ csrf() }}
+    <div class="grid">
+      <label>Erhalten am
+        <input type="date" name="received_on" value="{{ v.received_on }}"{% if e.received_on %} aria-invalid="true"{% endif %}>
+        {{ error_for("received_on", e) }}
+      </label>
+      {{ field("amount", "Betrag (€)", v, e, attrs='inputmode="decimal" required') }}
+      <label>Art
+        <select name="method">{% for k, label in methods.items() %}<option value="{{ k }}"{% if v.method == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <div class="grid">
+      {{ field("reference", "Referenz", v, e) }}
+      {{ field("note", "Notiz", v, e) }}
+    </div>
+    <button type="submit">Speichern</button>
+  </form>
+</article>
+<aside>
+  <article>
+    <header><strong>Bezahlte Dienste</strong> <span class="muted">Summe {{ expected|cents }}</span></header>
+    {% if row.amount_cents != expected %}<div class="banner banner-warning">Erhalten {{ row.amount_cents|cents }}, die Dienste ergeben {{ expected|cents }}.
+      {% if services %}<form method="post" action="{{ url_for('payments.match_amount', payment_id=row.id) }}">{{ csrf() }}
+        <button class="secondary outline small">Betrag auf {{ expected|cents }} setzen</button></form>{% endif %}</div>{% endif %}
+    <table><tbody>
+    {% for s in services %}
+      <tr><td class="num"><a href="{{ url_for('services.edit', service_id=s.id) }}">{{ s.number }}</a></td><td class="nowrap">{{ s.date|date_de }}</td>
+        <td>{{ s.venue_name }}</td><td class="num nowrap">{{ s.fee_cents|cents }}</td>
+        <td><form method="post" action="{{ url_for('payments.unlink', payment_id=row.id, service_id=s.id) }}" class="inline">{{ csrf() }}<button class="link">entfernen</button></form></td></tr>
+    {% else %}
+      <tr><td class="muted">Keine Dienste zugeordnet.</td></tr>
+    {% endfor %}
+    </tbody></table>
+  </article>
+  <details>
+    <summary>Zahlung löschen …</summary>
+    <p class="muted">Die Dienste gelten danach wieder als unbezahlt.</p>
+    <form method="post" action="{{ url_for('payments.delete', payment_id=row.id) }}">{{ csrf() }}<button class="contrast outline">Zahlung löschen</button></form>
+  </details>
+</aside>
+</div>
+
+<article id="hinzufuegen">
+  <header><strong>Dienste hinzufügen</strong></header>
+  <form method="get" action="{{ url_for('payments.edit', payment_id=row.id, _anchor='hinzufuegen') }}" class="filters">
+    <select name="zahler" aria-label="Zahler">
+      <option value="">Alle Zahler</option>
+      {% for p in payers %}<option value="{{ p.id }}"{% if payer_filter == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+    </select>
+    <select name="jahr" aria-label="Jahr">
+      <option value="">Alle Jahre</option>
+      {% for y in years %}<option value="{{ y }}"{% if year_filter == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+    <label class="inline-check"><input type="checkbox" name="andere" value="1"{% if others %} checked{% endif %}>
+      auch Dienste aus anderen Zahlungen (werden hierher verschoben)</label>
+    <button type="submit" class="secondary">Anzeigen</button>
+  </form>
+
+  <form method="post" action="{{ url_for('payments.add', payment_id=row.id) }}" data-select-groups>
+    {{ csrf() }}
+    {% if others %}<input type="hidden" name="allow_move" value="1">{% endif %}
+    {% for key, grp in add_groups.items() %}
+      <article class="select-group{% if grp.moving %} moving{% endif %}">
+        <header>
+          <label><input type="checkbox" data-group-toggle> <strong>{{ grp.label }}</strong></label>
+          <span class="muted">{{ grp.rows|length }} Dienst{{ "e" if grp.rows|length != 1 }} · {{ grp.rows|sum(attribute='fee_cents')|cents }}</span>
+        </header>
+        <table>
+          <colgroup><col class="c-check"><col class="c-nr"><col class="c-date"><col class="c-venue"><col><col class="c-fee"><col class="c-badge"></colgroup>
+          <tbody>
+          {% for r in grp.rows %}
+            <tr>
+              <td><input type="checkbox" name="service_id" value="{{ r.id }}" data-cents="{{ r.fee_cents }}" aria-label="Nr. {{ r.number }}"></td>
+              <td class="num"><a href="{{ url_for('services.edit', service_id=r.id) }}">{{ r.number }}</a></td>
+              <td class="nowrap">{{ r.date|date_de }}</td><td>{{ r.venue_name }}</td><td>{{ r.note or "" }}</td>
+              <td class="num">{{ r.fee_cents|cents }}</td>
+              <td><span class="badge {{ status_classes[r.status] }}">{{ status_labels[r.status] }}</span>{% if r.settlement == 'cash' %} <span class="badge st-cash">bar</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </article>
+    {% else %}
+      <p class="muted">Keine passenden Dienste{% if not others %} ohne Zahlung{% endif %}. Filter ändern{% if not others %} oder „auch Dienste aus anderen Zahlungen“ aktivieren{% endif %}.</p>
+    {% endfor %}
+    {% if add_groups %}
+      <p>Ausgewählt: <strong data-sum-display>–</strong></p>
+      <button type="submit">Ausgewählte Dienste zu dieser Zahlung hinzufügen</button>
+      <small class="muted">Der erhaltene Betrag bleibt unverändert – bei Abweichung gibt es einen Hinweis.</small>
+    {% endif %}
+  </form>
+</article>
+{% endblock %}

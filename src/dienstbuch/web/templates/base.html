@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Dienstbuch{% endblock %} · Dienstbuch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/pico.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header class="container">
+  <nav>
+    <ul><li><a href="{{ url_for('services.index') }}" class="brand"><strong>Dienstbuch</strong></a></li></ul>
+    <ul>
+      {% for endpoint, label in nav %}
+        <li><a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+      <li><a href="{{ url_for('sync.index') }}"{% if request.endpoint == 'sync.index' %} aria-current="page"{% endif %}>Sync{% if merge_notices %} <span class="pill">{{ merge_notices }}</span>{% endif %}</a></li>
+    </ul>
+  </nav>
+</header>
+<main class="container">
+  {% if read_only %}
+    <div class="banner banner-error" role="alert">Nur-Lese-Modus: Ein anderes Gerät verwendet eine neuere Programmversion. Bitte dienstbuch aktualisieren (<code>uv tool upgrade dienstbuch</code>).</div>
+  {% endif %}
+  {% if not data_dir_available %}
+    <div class="banner banner-warning" role="status">Der Datenordner {{ data_dir }} ist nicht erreichbar. Änderungen werden lokal gespeichert und später übertragen.</div>
+  {% elif dirty %}
+    <div class="banner banner-warning" role="status">Es gibt noch nicht übertragene Änderungen.
+      <form method="post" action="{{ url_for('sync.sync_now') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="link">Jetzt synchronisieren</button></form>
+    </div>
+  {% endif %}
+  {% if merge_notices %}
+    <div class="banner banner-info" role="status">Beim Zusammenführen von Änderungen anderer Geräte gab es {{ merge_notices }} Hinweis(e). <a href="{{ url_for('sync.index') }}">Ansehen</a></div>
+  {% endif %}
+  <div id="reload-banner" class="banner banner-info" role="status" hidden>Auf einem anderen Gerät wurde etwas geändert. <a href="">Seite neu laden</a> (nicht gespeicherte Eingaben gehen verloren).</div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      {% if category == "undo" %}
+        <div class="flash flash-info" role="status">{{ message[0] }}
+          <form method="post" action="{{ message[1] }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Rückgängig</button></form>
+        </div>
+      {% elif category == "link" %}
+        <div class="flash flash-warning" role="status">{{ message[0] }} <a href="{{ message[1] }}">Öffnen</a></div>
+      {% elif category == "download" %}
+        <div class="flash flash-success" role="status">{{ message[0] }} – <a href="{{ message[1] }}">herunterladen</a></div>
+      {% else %}
+        <div class="flash flash-{{ category if category in ['success', 'warning', 'error'] else 'info' }}" role="{{ 'alert' if category in ['warning', 'error'] else 'status' }}">{{ message }}</div>
+      {% endif %}
+    {% endfor %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+<footer class="container">
+  <small>Dienstbuch {{ app_version }} (Schema {{ schema_version }}) · Gerät: {{ device_name }} · Datenordner: {{ data_dir }}</small>
+</footer>
+</body>
+</html>

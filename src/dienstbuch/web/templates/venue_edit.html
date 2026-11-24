@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, error_for with context %}
+{% block title %}Ort {{ row.name }}{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('catalog.index') }}">← Orte &amp; Zahler</a></p>
+<article>
+  <header><strong>Ort „{{ row.name }}“</strong> <span class="muted">{{ uses }} Dienste</span></header>
+  <form method="post" action="{{ url_for('catalog.update_venue', venue_id=row.id) }}">
+    {{ csrf() }}
+    <div class="grid">
+      {{ field("name", "Name", v, e, attrs="required") }}
+      {{ field("full_name", "Bezeichnung", v, e) }}
+      {{ field("municipality", "Gemeinde", v, e) }}
+    </div>
+    <div class="grid">
+      <label>Zahler für neue Dienste
+        <select name="default_payer_id"{% if e.default_payer_id %} aria-invalid="true"{% endif %}>
+          {% for p in payers if p.active or p.id == row.default_payer_id %}<option value="{{ p.id }}"{% if v.get('default_payer_id') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+          <option value="{{ new_payer }}"{% if v.get('default_payer_id') == new_payer %} selected{% endif %}>– neuer Zahler –</option>
+        </select>
+        {{ error_for("default_payer_id", e) }}
+      </label>
+      {{ field("new_payer_short", "Kurzname des neuen Zahlers", v, e, hint="nur bei „neuer Zahler“") }}
+      {{ field("new_payer_name", "Voller Name des neuen Zahlers", v, e) }}
+    </div>
+    <label><input type="checkbox" name="apply_to_open" value="1"> Bei Zahlerwechsel auch die {{ open_count }} noch offenen (nicht angeforderten) Dienste umstellen</label>
+    <small class="muted">Angeforderte und bezahlte Dienste behalten immer ihren Zahler.</small>
+    <div class="grid">
+      {{ field("default_fee", "Standardbetrag (€)", v, e, hint="leer = Standard aus Zahler bzw. Einstellungen", attrs='inputmode="decimal"') }}
+      {{ field("default_time", "Üblicher Beginn", v, e, type="time") }}
+      <label>Abrechnung neuer Dienste
+          <select name="default_settlement">
+            <option value="form"{% if v.get('default_settlement') != 'cash' %} selected{% endif %}>über Formular (Freiwilligenpauschale)</option>
+            <option value="cash"{% if v.get('default_settlement') == 'cash' %} selected{% endif %}>bar, ohne Formular – kein Limit</option>
+          </select>
+        </label>
+    </div>
+    {{ field("note", "Notiz", v, e) }}
+    <small class="muted">Die Abrechnungsart ist nur die Vorgabe für neue Dienste; jeder Dienst kann sie einzeln ändern.</small>
+    <label><input type="checkbox" name="active" value="1"{% if v.get('active') %} checked{% endif %}> aktiv (inaktive Orte erscheinen nicht mehr bei der Eingabe)</label>
+    <div class="actions"><button type="submit">Speichern</button></div>
+  </form>
+</article>
+{% if not uses %}
+<details>
+  <summary>Ort löschen …</summary>
+  <form method="post" action="{{ url_for('catalog.delete_venue', venue_id=row.id) }}">{{ csrf() }}<button class="contrast outline">Ort „{{ row.name }}“ löschen</button></form>
+</details>
+{% endif %}
+{% endblock %}

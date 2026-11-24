@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field, error_for with context %}
+{% block title %}Zahler {{ row.short_name }}{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<p><a href="{{ url_for('catalog.index') }}">← Orte &amp; Zahler</a></p>
+<article>
+  <header><strong>Zahler „{{ row.short_name }}“</strong></header>
+  <form method="post" action="{{ url_for('catalog.update_payer', payer_id=row.id) }}">
+    {{ csrf() }}
+    <div class="grid">
+      {{ field("short_name", "Kurzname", v, e, hint="erscheint im Dateinamen der Formulare", attrs="required") }}
+      {{ field("name", "Voller Name", v, e) }}
+      <label>Pfarre
+        <select name="parent_id"{% if e.parent_id %} aria-invalid="true"{% endif %}>
+          <option value="">–</option>
+          {% for p in others %}<option value="{{ p.id }}"{% if v.get('parent_id') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+        </select>
+        {{ error_for("parent_id", e) }}
+      </label>
+    </div>
+    <div class="grid">
+      {{ field("default_fee", "Standardbetrag (€)", v, e, hint="leer = Standard aus den Einstellungen", attrs='inputmode="decimal"') }}
+      {{ field("note", "Notiz", v, e) }}
+    </div>
+    <label><input type="checkbox" name="active" value="1"{% if v.get('active') %} checked{% endif %}> aktiv</label>
+    <div class="actions"><button type="submit">Speichern</button></div>
+  </form>
+</article>
+<details>
+  <summary>Zahler löschen …</summary>
+  <p class="muted">Nur möglich, wenn der Zahler nirgends mehr verwendet wird.</p>
+  <form method="post" action="{{ url_for('catalog.delete_payer', payer_id=row.id) }}">{{ csrf() }}<button class="contrast outline">Zahler „{{ row.short_name }}“ löschen</button></form>
+</details>
+{% endblock %}

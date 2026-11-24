@@ -1,0 +1,31 @@
+# Diözese Linz – "MONATS-Aufzeichnung … kleines Freiwilligenpauschale" (template as of 12/2024).
+# If the diocese publishes a new template, add a new directory with its own spec – never edit this one.
+id = "linz_kfp_v1"
+name = "Monats-Aufzeichnung kleines Freiwilligenpauschale (Diözese Linz, Stand 12/2024)"
+sha256 = "dd8a5e1931320d8f17b3e8d1d023ac11793802e8111af62969a6f9f9761f37ee"
+sheet = "xl/worksheets/sheet1.xml"
+vml = "xl/drawings/vmlDrawing1.vml"
+max_day_cents = 3000            # data validation of the day cells
+
+[cells]
+name = "E3"                     # Familien- und Vorname
+svnr = "E4"
+birth_date = "U4"
+address = "E6"
+activity = "B9"
+month = "C10"
+year = "L10"
+total = "M15"                   # formula; cached value is written too
+iban = "E26"
+bic = "E28"
+sign_date = "B31"
+signature = "Q31"
+
+[days]                          # day d → row 11 + (d-1)//10, column columns[(d-1) % 10]
+first_row = 11
+columns = ["D", "G", "J", "M", "P", "S", "V", "Y", "AB", "AE"]
+
+[checkboxes]                    # form control properties + VML shape of each checkbox
+confirmation = { ctrl = "xl/ctrlProps/ctrlProp4.xml", shape = "Kontrollkästchen_x0020_22" }  # 1) Bestätigung
+cash = { ctrl = "xl/ctrlProps/ctrlProp2.xml", shape = "Kontrollkästchen_x0020_26" }          # Betrag bar erhalten
+transfer = { ctrl = "xl/ctrlProps/ctrlProp3.xml", shape = "Kontrollkästchen_x0020_27" }      # Überweisung

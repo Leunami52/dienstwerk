@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Vorschau{% endblock %}
+{% block content %}
+<p><a href="{{ back_url }}">← Auswahl ändern</a></p>
+<h2>Vorschau: {{ groups|length }} Formular{{ "e" if groups|length != 1 }}</h2>
+
+{% if missing %}
+  <div class="banner banner-error">Für das Formular fehlen persönliche Daten: {{ missing|join(", ") }}.
+    <a href="{{ url_for('settings.profile') }}">Jetzt eintragen</a></div>
+{% endif %}
+{% for msg in errors.values() %}<div class="banner banner-error">{{ msg }}</div>{% endfor %}
+
+{% for grp, name in groups %}
+<article>
+  <header><strong>{{ name }}</strong> <span class="muted">– {{ grp.payer_name }}, {{ grp.period[5:] }}/{{ grp.period[:4] }}</span></header>
+  {% if grp.problems %}
+    <div class="banner banner-warning">
+      <strong>Tageslimit überschritten – so kann das Formular nicht erzeugt werden.</strong>
+      <ul>{% for p in grp.problems %}{% set advice = grp.advices[loop.index0] %}
+        <li>{{ p }} <a href="{{ url_for('services.index', datum=advice.date) }}">Dienste dieses Tages ansehen</a>
+          <form method="post" action="{{ url_for('services.resolve_day_limit') }}" class="limit-actions">
+            {{ csrf() }}<input type="hidden" name="date" value="{{ advice.date }}"><input type="hidden" name="next" value="{{ back_url }}">
+            {% if advice.recommended %}<button name="action" value="shift:{{ advice.recommended.key }}">„{{ advice.recommended.label }}“ auf den Vortag verschieben</button>{% endif %}
+            {% set target = advice.recommended or (advice.services|selectattr("fee_cents")|list|last) %}
+            {% for s in advice.services if s.status == 'open' %}<button name="action" value="cash:{{ s.key }}" class="secondary outline">„{{ s.label }}“ war bar, ohne Formular</button>{% endfor %}
+            {% if target %}<button name="action" value="reduce:{{ target.key }}" class="outline contrast">Betrag kürzen – {{ advice.shortfall|cents }} weniger</button>{% endif %}
+          </form>
+        </li>{% endfor %}</ul>
+      <small>Danach kommst du zur Auswahl zurück und kannst die Vorschau erneut öffnen.</small>
+    </div>
+  {% endif %}
+  <div class="day-grid">
+    {% for day in range(1, 32) %}
+      {% set amount = grp.day_amounts.get(day) %}
+      <div class="day{% if amount %} filled{% endif %}"><span>{{ day }}.</span>{% if amount %} <strong>{{ amount|cents }}</strong>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <p>Gesamt: <strong>{{ grp.total|cents }}</strong> · {{ grp.services|length }} Dienst{{ 'e' if grp.services|length != 1 }}:
+    {% for s in grp.services %}Nr. {{ s.number }}{{ ", " if not loop.last }}{% endfor %}</p>
+</article>
+{% endfor %}
+
+<article>
+  <p>Tätigkeit: <strong>{{ options.activity or "(leer)" }}</strong> · Datum: <strong>{{ options.sign_date|date_de }}</strong> ·
+    Zahlungsart: <strong>{{ "Überweisung" if options.payment_method == 'transfer' else "bar" }}</strong></p>
+  <form method="post" action="{{ url_for('requests.generate') }}">
+    {{ csrf() }}
+    {% for id in ids %}<input type="hidden" name="service_id" value="{{ id }}">{% endfor %}
+    {% for k in ["activity", "sign_date", "payment_method", "notfall", "zahler", "jahr"] %}
+      {% if form.get(k) %}<input type="hidden" name="{{ k }}" value="{{ form.get(k) }}">{% endif %}
+    {% endfor %}
+    <div class="actions">
+      <button type="submit"{% if has_problems or missing or errors %} disabled{% endif %}>Formular{{ "e" if groups|length != 1 }} erzeugen (als Entwurf)</button>
+      <a href="{{ back_url }}" role="button" class="secondary outline">Zurück</a>
+    </div>
+  </form>
+</article>
+{% endblock %}

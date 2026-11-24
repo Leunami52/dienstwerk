@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field with context %}
+{% block title %}Einstellungen{% endblock %}
+{% block content %}
+{% set e = errors %}{% set v = values %}
+<h2>Einstellungen</h2>
+<p class="muted">Diese Einstellungen werden mit allen Geräten synchronisiert. Die persönlichen Daten für das Formular
+  (Name, Sozialversicherungsnummer, IBAN …) liegen getrennt davon nur auf diesem Gerät:
+  <a href="{{ url_for('settings.profile') }}">Persönliche Daten bearbeiten</a>.</p>
+<form method="post" action="{{ url_for('settings.save') }}">
+  {{ csrf() }}
+  <article>
+    <header><strong>Beträge</strong></header>
+    <div class="grid">
+      {{ field("default_fee", "Standardbetrag pro Dienst (€)", v, e, hint="Standard: " ~ defaults.default_fee ~ " – Orte und Zahler können eigene Beträge haben", attrs='inputmode="decimal"') }}
+      {{ field("limit_day", "Tageslimit (€)", v, e, hint="laut Formular: " ~ defaults.limit_day, attrs='inputmode="decimal"') }}
+      {{ field("limit_year", "Jahresgrenze (€)", v, e, hint="laut Formular: " ~ defaults.limit_year, attrs='inputmode="decimal"') }}
+    </div>
+  </article>
+  <article>
+    <header><strong>Anforderungsformular</strong></header>
+    <label>Tätigkeit (Feld „ehrenamtliche Tätigkeit“)
+      <input type="text" name="activity" id="activity" value="{{ v.activity }}" placeholder="leer lassen = Feld bleibt leer">
+      <small>Wird in jedes neue Formular eingetragen (dort noch änderbar).
+        <a href="#" data-fill="Organist:in" data-target="activity">„Organist:in“ einsetzen</a> ·
+        <a href="#" data-fill="" data-target="activity">leeren</a></small>
+    </label>
+    {{ field("filename_pattern", "Dateiname", v, e, hint="Platzhalter: {surname}, {given_name}, {payer_short}, {year}, {mon} (Jän…Dez), {month} (01…12). Standard: " ~ defaults.filename_pattern) }}
+  </article>
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

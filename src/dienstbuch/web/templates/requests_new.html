@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Neue Anforderung{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('requests.index') }}">← Anforderungen</a></p>
+<h2>Neue Anforderung</h2>
+<p class="muted">Hier erscheinen nur Dienste, die über das Formular abgerechnet werden. Bar bezahlte Dienste ohne Formular
+  erfasst du direkt unter <a href="{{ url_for('payments.new') }}">Zahlungen</a>.</p>
+
+{% if missing %}
+  <div class="banner banner-warning">Für das Formular fehlen noch persönliche Daten: {{ missing|join(", ") }}.
+    <a href="{{ url_for('settings.profile') }}">Jetzt eintragen</a> (werden nur auf diesem Gerät gespeichert).</div>
+{% endif %}
+
+<form method="get" class="filters">
+  <select name="zahler" aria-label="Zahler">
+    <option value="">Alle Zahler</option>
+    {% for p in payers %}<option value="{{ p.id }}"{% if args.get('zahler') == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+  </select>
+  <select name="jahr" aria-label="Jahr">
+    <option value="">Alle Jahre</option>
+    {% for y in years %}<option value="{{ y }}"{% if args.get('jahr') == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+  <label class="inline-check"><input type="checkbox" name="notfall" value="1"{% if include %} checked{% endif %}> Notfall: auch bereits angeforderte Dienste anzeigen</label>
+  <button type="submit" class="secondary">Anzeigen</button>
+</form>
+
+<form method="post" action="{{ url_for('requests.preview') }}" data-select-groups>
+  {{ csrf() }}
+  {% if include %}<input type="hidden" name="notfall" value="1">{% endif %}
+  <input type="hidden" name="zahler" value="{{ args.get('zahler', '') }}"><input type="hidden" name="jahr" value="{{ args.get('jahr', '') }}">
+
+  {% for (payer, period), rows in groups.items() %}
+    <article class="select-group">
+      <header>
+        <label><input type="checkbox" data-group-toggle{% if all_checked %} checked{% endif %}>
+          <strong>{{ payer }}</strong> – {{ period[5:] }}/{{ period[:4] }}</label>
+        <span class="muted">{{ rows|length }} Dienst{{ "e" if rows|length != 1 }} · {{ rows|sum(attribute='fee_cents')|cents }}</span>
+      </header>
+      <table>
+        <colgroup><col class="c-check"><col class="c-nr"><col class="c-date"><col class="c-time"><col class="c-venue"><col><col class="c-fee"><col class="c-badge"></colgroup>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><input type="checkbox" name="service_id" value="{{ r.id }}" aria-label="Nr. {{ r.number }}"{% if all_checked or r.id in preselected %} checked{% endif %}></td>
+            <td class="num">{{ r.number }}</td>
+            <td class="nowrap"><span class="muted">{{ r.date|weekday }}</span> {{ r.date|date_de }}</td>
+            <td>{{ r.start_time or "" }}</td><td>{{ r.venue_name }}</td><td>{{ r.note or "" }}</td>
+            <td class="num">{{ r.fee_cents|cents }}</td>
+            <td>{% if r.status != 'open' %}<span class="badge {{ status_classes[r.status] }}">{{ status_labels[r.status] }}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </article>
+  {% else %}
+    <p class="muted">Keine offenen Dienste{% if args.get('zahler') or args.get('jahr') %} für diese Auswahl{% endif %} – alles ist bereits angefordert.</p>
+  {% endfor %}
+
+  {% if groups %}
+  <article>
+    <header><strong>Angaben auf dem Formular</strong></header>
+    <div class="grid">
+      <label>Tätigkeit
+        <input type="text" name="activity" value="{{ values.activity }}" placeholder="leer = Feld bleibt leer">
+        <small>Standard in den <a href="{{ url_for('settings.index') }}">Einstellungen</a>.</small>
+      </label>
+      <label>Datum (Unterschrift)
+        <input type="date" name="sign_date" value="{{ values.sign_date }}">
+      </label>
+      <label>Zahlungsart
+        <select name="payment_method">
+          <option value="transfer"{% if values.payment_method == 'transfer' %} selected{% endif %}>Überweisung (IBAN)</option>
+          <option value="cash"{% if values.payment_method == 'cash' %} selected{% endif %}>bar ausbezahlt (zählt trotzdem zum Limit)</option>
+        </select>
+      </label>
+    </div>
+    <div class="actions">
+      <button type="submit">Vorschau</button>
+      <button type="submit" formaction="{{ url_for('requests.manual') }}" class="secondary outline">Nur als angefordert markieren (Formular von Hand ausgefüllt)</button>
+    </div>
+    <small class="muted">Pro Zahler und Monat entsteht ein eigenes Formular.</small>
+  </article>
+  {% endif %}
+</form>
+{% endblock %}

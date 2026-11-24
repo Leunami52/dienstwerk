@@ -1,0 +1,116 @@
+# Things to try (M1 + M2 + M3 + cash + payment corrections) – nothing checked yet
+
+Please note anything that is wrong, confusing or badly worded. For errors, copy the terminal output.
+Sections A–D are from earlier milestones, E–G from M3, H covers cash without the form, I is new (correcting payments). All are still open.
+
+## A. Setup (once per device)
+
+1. In this folder: `uv tool install --editable .`, then `dienstbuch --version` should print `dienstbuch 0.4.0 (Schema 3)` or newer.
+2. First device: `dienstbuch init ~/Sync/Dienstbuch --new --device-name laptop` (use your real Syncthing folder).
+3. Second device: wait until Syncthing has delivered the folder, install as in step 1, then
+   `dienstbuch init ~/Sync/Dienstbuch --device-name desktop`.
+4. Optional: add `.dienstbuch.sqlite.tmp` to Syncthing's ignore patterns (the file only exists for milliseconds).
+
+## B. Importing paper records (web UI – new; the command line works the same way)
+
+5. Copy a handful of paper records into a CSV, following `CSV_IMPORT_GUIDE.md`. Empty templates are on the
+   *Import* page (or use `csv-templates/` and delete the example rows).
+6. `dienstbuch serve` → *Import* → choose `services.csv` (+ `venues.csv`) → *Prüfen*. Are the messages
+   understandable? Is the format overview on the page enough to work from?
+7. Break a row on purpose (date `31.02.2025`, a number used twice). You should see errors with line numbers,
+   no "Jetzt importieren" button, and nothing saved.
+8. Fix it, check again, then *Jetzt importieren*. The service list shows the records; `dienstbuch doctor` is clean.
+9. If your paper has Osternacht and Ostersonntag on the same date, the check should warn and suggest Saturday.
+
+## C. Web UI basics
+
+10. `dienstbuch serve`. The browser opens; the list shows the imported records with correct totals.
+11. **Quick entry**: choose a venue. Fee, start time and payer fill in by themselves. "Speichern & nächster"
+    keeps date and venue.
+12. **Daily limit**: enter *Ostersonntag 10:00* and then *Osternacht 05:30* on the same date.
+    - The dialog should recommend moving the Osternacht to Saturday. Try it.
+    - Try again with "Trotzdem … lassen". The fee should drop to 10 € with a "weniger Geld" warning.
+    - Also try it the other way round (Osternacht first, then Ostersonntag).
+13. **Live warnings**: start entering a duplicate (same day, venue, time). A yellow hint should appear before saving.
+14. **Editing**: change fields; try changing the number to an existing one (should be refused); delete a
+    service → "Rückgängig"; restore it from the Papierkorb.
+15. **Orte & Zahler**: fill in full names (e.g. "Pfarrteilgemeinde …") and a parent parish. Change a venue's
+    payer once without and once with "auch die offenen Dienste umstellen".
+16. **Übersicht**: years, venues, payers; hover over the monthly bars; yearly-limit bars. If a day is over
+    the limit, try the two fix buttons there.
+17. **Einstellungen**: click "„Organist:in“ einsetzen", save, and check that it shows up on the other device after syncing.
+18. Dates should appear as `24.11.2026` if your browser language is German. Does it?
+
+## D. Syncing between two devices
+
+19. Change something on device 1. On device 2, `dienstbuch status`, or switch back to the browser tab: the
+    page should reload by itself and show the change.
+20. **Offline conflict**: pause Syncthing on one device. On both devices, add a new service (they'll get the same
+    number) and edit the same service differently. Resume Syncthing and open the app on both.
+    - Expected: nothing lost, one service renumbered, a notice under "Sync" (acknowledge it).
+    - No `*.sync-conflict*` files should be left in the data folder (they're moved to `history/merged/`).
+21. **Folder unreachable**: rename the data folder temporarily. The app shows a banner, keeps your edits
+    locally, and transfers them once the folder is back.
+
+## E. Personal data (new)
+
+22. *Einstellungen → Persönliche Daten*: enter your name, social security number, birth date, address, IBAN.
+    - Mistype one IBAN digit: saving should be refused. Mistype a social security number digit: you get a warning only.
+    - The file is `~/.config/dienstbuch/profile.toml`. Check that it's **not** in the synced folder.
+23. On the second device the data is missing until you enter it there too (or copy the file). That's intended.
+
+## F. Request forms (new) – the most important part to check
+
+24. *Anforderungen → Neue Anforderung erstellen*: all open services are pre-ticked, grouped by payer and month.
+    Untick a few; filter by payer/year.
+25. Choose *Vorschau*. One form per payer × month, with the day grid and file names like
+    `Muster_Eidenberg_2026_Jul.xlsx`. Are the names what you want?
+26. *Formulare erzeugen*, then download one and **open it in Excel and in LibreOffice**:
+    - Name, social security number, birth date, address, month, year, day amounts, total.
+    - Tätigkeit (only if set), "Überweisung" + IBAN, the confirmation checkbox, date, your name as signature.
+    - The logo is there. Sheet protection still works. **Would you hand it in like this?**
+27. Repeat once with *Zahlungsart: bar*. "Betrag bar erhalten am" should be ticked, and no IBAN shown.
+28. The new requests are *Entwurf*. The services show "Entwurf" in the list and are not offered for a new form
+    (unless you tick "Notfall").
+29. Open a request → *Als eingereicht markieren* (date). The services now show the request date. Try
+    *zurücknehmen* and *Verwerfen* on a test request: the services become offen again.
+30. Delete a generated file from `requests/` and use *Datei neu erzeugen* on that request.
+31. Put two services on one day in the same month (e.g. Christmette 24.12. 23:00 dated 25.12.) and select both:
+    the preview should block and offer "auf den Vortag verschieben" / "Betrag kürzen", then return you to
+    the selection.
+32. *Nur als angefordert markieren*: for a form you filled out by hand. It creates a request without a file.
+
+## G. Payments (new)
+
+33. *Zahlungen → Zahlung erfassen*: services with a submitted request are listed by request. Ticking a
+    request ticks all its services; the sum shows below.
+34. Leave *Betrag* empty → it uses the sum. Enter a different amount once → you should get an "Achtung" note,
+    and the payment list shows the difference.
+35. From a submitted request, *Zahlung erfassen* pre-ticks its services.
+36. In the service list, *bezahlt ✓* marks one service as paid today; *Rückgängig* undoes it.
+37. Edit a payment: change the date or reference, remove one service (it becomes unpaid again), delete the payment.
+38. Check that the Übersicht totals (bezahlt / angefordert / offen) match what you expect.
+
+## H. Cash without the form (new)
+
+39. New service with *Abrechnung: bar, ohne Formular* on a day that already has a form service (e.g. a wedding
+    on Ostersonntag): it saves without the daily-limit dialog, and the list shows a "bar" marker.
+40. Enter Ostersonntag + Osternacht (both "über Formular"): the dialog now also offers *"Bar, ohne Formular"*.
+41. Under *Orte & Zahler*, set a church to "bar, ohne Formular". New services there pre-select it.
+42. *Neue Anforderung* doesn't list cash services. *Zahlung erfassen* lists them right away under "Bar, ohne Formular".
+    *bezahlt ✓* records them as cash.
+43. Übersicht: the yearly-limit bar ignores cash services. The "Summe" tile and the year table show the cash part separately.
+44. CSV import with a column `abrechnung` (`formular` / `bar`), also as a church default in `venues.csv`.
+45. Is the wording clear enough to tell *"bar, ohne Formular"* (no limit) apart from *Zahlungsart bar* on the form
+    (a form amount paid out in cash, which still counts)?
+
+## I. Correcting payments afterwards (new)
+
+46. Open a payment → *Dienste hinzufügen*: unpaid services appear grouped by request (filter by payer/year).
+    Tick one or a whole request → *hinzufügen*. The amount stays as entered; if it no longer matches, a warning
+    appears with *Betrag auf Summe setzen*. Try that button.
+47. Tick *auch Dienste aus anderen Zahlungen*: services of other payments appear in a yellow group "wird hierher
+    verschoben". Move one; the message names the payment it came from.
+48. Move the only service of another payment: you're told that payment is now empty, with a link to open and
+    delete it.
+49. Check that the payer shown in the payment list switches to "mehrere" when services of two payers are combined.

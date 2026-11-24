@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<h2>Papieraufzeichnungen importieren</h2>
+<p class="muted">Zuerst wird nur <strong>geprüft</strong> – du siehst alle Fehler und Hinweise mit Zeilennummer, gespeichert wird
+  nichts. Erst nach deiner Bestätigung wird importiert, und zwar ganz oder gar nicht (vorher wird eine Sicherung angelegt).</p>
+
+<article>
+  <form method="post" action="{{ url_for('imports.check') }}" enctype="multipart/form-data">
+    {{ csrf() }}
+    <div class="grid">
+      <label>Dienste (services.csv) – Pflicht
+        <input type="file" name="services" accept=".csv,text/csv" required>
+      </label>
+      <label>Orte und Zahler (venues.csv) – empfohlen
+        <input type="file" name="venues" accept=".csv,text/csv">
+      </label>
+    </div>
+    <label><input type="checkbox" name="auto_venues" value="1">
+      Unbekannte Orte/Zahler automatisch anlegen (ohne venues.csv: jeder Ort wird sein eigener Zahler – später unter
+      <a href="{{ url_for('catalog.index') }}">Orte &amp; Zahler</a> anpassbar)</label>
+    <button type="submit">Prüfen</button>
+  </form>
+</article>
+
+<article>
+  <header><strong>Vorlagen und Format</strong></header>
+  <p>Leere Vorlagen: <a href="{{ url_for('imports.template', kind='services') }}">services.csv</a> ·
+    <a href="{{ url_for('imports.template', kind='venues') }}">venues.csv</a>.
+    Ausführliche Anleitung mit Beispielen: <code>CSV_IMPORT_GUIDE.md</code> im Programmordner.</p>
+  <ul>
+    <li><strong>Zeichensatz</strong> UTF-8, <strong>Trennzeichen</strong> Strichpunkt <code>;</code> (Komma geht auch), erste Zeile = Spaltennamen.</li>
+    <li><strong>Datum</strong> <code>06.01.2025</code> · <strong>Uhrzeit</strong> <code>9:30</code> · <strong>Betrag</strong> <code>20</code>, <code>20,00</code> oder <code>20,-</code> · <strong>Ja</strong> <code>x</code>/<code>ja</code>, <strong>Nein</strong> leer.</li>
+    <li>Text mit <code>;</code> oder Zeilenumbruch in Anführungszeichen: <code>"Hochzeit; Vertretung"</code>.</li>
+    <li>Höchstens 30 € pro Tag: zwei Dienste an einem Tag (z. B. Osternacht und Ostersonntag) ergeben eine Warnung mit Vorschlag, die Nachtfeier auf Samstag zu datieren.</li>
+    <li>LibreOffice: Datums-/Zeitspalten vor dem Tippen als <em>Text</em> formatieren; beim Speichern „Text CSV“, UTF-8, Feldtrenner <code>;</code>, „Zelleninhalt wie angezeigt speichern“.</li>
+  </ul>
+  {% for kind, title in [("services", "Spalten von services.csv"), ("venues", "Spalten von venues.csv")] %}
+  <details>
+    <summary>{{ title }}</summary>
+    <table>
+      <thead><tr><th>Spalte</th><th>deutsch</th><th>Pflicht</th><th>Bedeutung</th></tr></thead>
+      <tbody>
+      {% for name, required, meaning in columns[kind] %}
+        <tr><td><code>{{ name }}</code></td><td><code>{{ specs[kind][name][1:]|reject("equalto", name)|first or "" }}</code></td><td>{{ required }}</td><td>{{ meaning }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endfor %}
+</article>
+{% endblock %}

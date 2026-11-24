@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Zahlungen{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>Zahlungen</h2>
+  <a href="{{ url_for('payments.new') }}" role="button">Zahlung erfassen</a>
+</div>
+{% if unpaid[0] %}<p>Angefordert, aber noch nicht bezahlt: <strong>{{ unpaid[0] }} Dienste, {{ unpaid[1]|cents }}</strong>.</p>{% endif %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>erhalten</th><th class="num">Betrag</th><th class="num">Dienste</th><th>Zahler</th><th>Art</th><th>Referenz</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="nowrap"><a href="{{ url_for('payments.edit', payment_id=r.id) }}">{{ r.received_on|date_de or "Datum unbekannt" }}</a></td>
+      <td class="num nowrap">{{ r.amount_cents|cents }}{% if r.amount_cents != r.expected %}<br><small class="error">Dienste: {{ r.expected|cents }}</small>{% endif %}</td>
+      <td class="num">{{ r.count }}</td>
+      <td>{{ r.payer_short or "mehrere" }}</td>
+      <td>{{ methods[r.method] }}</td>
+      <td>{{ r.reference or "" }}</td>
+      <td><a href="{{ url_for('payments.edit', payment_id=r.id) }}">Bearbeiten</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">Noch keine Zahlungen.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

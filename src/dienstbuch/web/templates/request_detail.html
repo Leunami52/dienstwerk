@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Anforderung Nr. {{ row.number }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('requests.index') }}">← Anforderungen</a></p>
+<div class="grid edit-layout">
+<article>
+  <header>
+    <strong>Anforderung Nr. {{ row.number }}</strong> <span class="badge rq-{{ row.status }}">{{ labels[row.status] }}</span>
+  </header>
+  <p>{{ payer.name }} ({{ payer.short_name }}) · Monat {{ row.period[5:] }}/{{ row.period[:4] }} ·
+    {% if row.origin == 'imported' %}aus dem CSV-Import{% elif row.origin == 'manual' %}von Hand ausgefülltes Formular{% else %}erzeugtes Formular{% endif %}</p>
+  {% if row.status == 'submitted' %}<p>Eingereicht am {{ row.submitted_on|date_de if row.submitted_on else "(Datum unbekannt)" }}.</p>{% endif %}
+
+  <table class="striped">
+    <thead><tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th><th>bezahlt</th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td class="num"><a href="{{ url_for('services.edit', service_id=i.id) }}">{{ i.number }}</a></td>
+        <td class="nowrap">{{ i.date|date_de }}</td><td>{{ i.start_time or "" }}</td><td>{{ i.venue_name }}</td>
+        <td>{{ i.note or "" }}{% if i.deleted_at %} <span class="badge st-deleted">gelöscht</span>{% endif %}</td>
+        <td class="num">{{ i.amount_cents|cents }}</td>
+        <td>{% if i.payment_id %}<a href="{{ url_for('payments.edit', payment_id=i.payment_id) }}">{{ i.paid_on|date_de or "ja" }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="7"><strong>Summe {{ total|cents }}</strong> · bezahlt {{ paid_count }} von {{ items|length }}</td></tr></tfoot>
+  </table>
+  {% if options %}
+    <p class="muted">Formularangaben: Tätigkeit „{{ options.activity or "(leer)" }}“, Datum {{ options.sign_date|date_de }},
+      {{ "Überweisung" if options.payment_method == 'transfer' else "bar" }}.</p>
+  {% endif %}
+</article>
+
+<aside>
+  <article>
+    <header><strong>Datei</strong></header>
+    {% if row.file_name and file_exists %}
+      <p><a href="{{ url_for('requests.download', request_id=row.id) }}" role="button">{{ row.file_name.split('/')[-1] }} herunterladen</a></p>
+      <p class="muted"><small>Liegt im Datenordner unter <code>{{ row.file_name }}</code>.</small></p>
+    {% elif row.file_name %}
+      <p>Die Datei <code>{{ row.file_name }}</code> ist auf diesem Gerät (noch) nicht vorhanden – vielleicht noch nicht synchronisiert.</p>
+    {% else %}
+      <p class="muted">Zu dieser Anforderung gibt es keine Datei.</p>
+    {% endif %}
+    {% if row.status != 'void' %}
+      <form method="post" action="{{ url_for('requests.regenerate', request_id=row.id) }}">{{ csrf() }}
+        <button class="secondary outline">{{ "Datei neu erzeugen" if row.file_name else "Formular nachträglich erzeugen" }}</button>
+      </form>
+      <small class="muted">Mit den gespeicherten Beträgen und deinen aktuellen persönlichen Daten.</small>
+    {% endif %}
+  </article>
+
+  <article>
+    <header><strong>Status</strong></header>
+    {% if row.status == 'draft' %}
+      <form method="post" action="{{ url_for('requests.submit', request_id=row.id) }}">{{ csrf() }}
+        <label>Eingereicht am <input type="date" name="date" value="{{ today }}"></label>
+        <button>Als eingereicht markieren</button>
+      </form>
+    {% elif row.status == 'submitted' %}
+      <p><a href="{{ url_for('payments.new', anforderung=row.id) }}" role="button">Zahlung erfassen</a></p>
+      <form method="post" action="{{ url_for('requests.unsubmit', request_id=row.id) }}">{{ csrf() }}
+        <button class="secondary outline">Einreichung zurücknehmen (wieder Entwurf)</button></form>
+    {% endif %}
+    {% if row.status != 'void' %}
+      <details>
+        <summary>Anforderung verwerfen …</summary>
+        <p class="muted">Die Dienste gelten danach wieder als offen und können neu angefordert werden. Die Datei bleibt erhalten.</p>
+        <form method="post" action="{{ url_for('requests.void', request_id=row.id) }}">{{ csrf() }}<button class="contrast outline">Verwerfen</button></form>
+      </details>
+    {% else %}
+      <p class="muted">Verworfen – die Dienste sind wieder offen.</p>
+    {% endif %}
+  </article>
+</aside>
+</div>
+{% endblock %}

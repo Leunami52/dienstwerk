@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, error_for, status_badge, venue_select, payer_select with context %}
+{% block title %}Dienste{% endblock %}
+{% block content %}
+
+{% if not has_venues %}
+<article>
+  <h2>Willkommen</h2>
+  <p>Es sind noch keine Orte angelegt. Lege zuerst unter <a href="{{ url_for('catalog.index') }}">Orte &amp; Zahler</a>
+    einen Ort an, oder <a href="{{ url_for('imports.index') }}">importiere deine Papieraufzeichnungen</a>
+    aus einer CSV-Datei.</p>
+</article>
+{% else %}
+{% set e = entry.errors %}{% set v = entry.form_values %}
+<article id="erfassen" class="entry">
+  <header><strong>Neuer Dienst</strong> <span class="muted">Nr. {{ entry.next_number }}</span></header>
+  <form method="post" action="{{ url_for('services.create') }}" id="erfassen-form" data-check="{{ url_for('services.check') }}" data-track>
+    {{ csrf() }}
+    <script type="application/json" id="venue-data">{{ entry.venue_json|tojson }}</script>
+    <div class="grid entry-grid">
+      <label>Datum
+        <input type="date" name="date" value="{{ v.date }}" required{% if e.date %} aria-invalid="true"{% endif %}{% if entry.batch %} autofocus{% endif %}>
+        {{ error_for("date", e) }}
+      </label>
+      <label>Beginn
+        <input type="time" name="start_time" value="{{ v.start_time }}"{% if e.start_time %} aria-invalid="true"{% endif %}>
+        {{ error_for("start_time", e) }}
+      </label>
+      <label>Ort
+        {{ venue_select(entry.venues, v.venue_id, e) }}
+        {{ error_for("venue_id", e) }}
+      </label>
+      <label>Betrag (€)
+        <input type="text" name="fee" inputmode="decimal" value="{{ v.fee }}" placeholder="20,00"{% if e.fee %} aria-invalid="true"{% endif %}>
+        {{ error_for("fee", e) }}
+      </label>
+    </div>
+    <div class="grid note-grid">
+      <label>Notiz
+        <input type="text" name="note" value="{{ v.note }}" placeholder="z. B. Osternacht, Hochzeit, Begräbnis …">
+      </label>
+      <label>Abrechnung
+        <select name="settlement">
+          <option value="form"{% if v.settlement != 'cash' %} selected{% endif %}>über Formular (Freiwilligenpauschale)</option>
+          <option value="cash"{% if v.settlement == 'cash' %} selected{% endif %}>bar, ohne Formular – kein Limit</option>
+        </select>
+      </label>
+    </div>
+    <details class="advanced"{% if e.payer_id %} open{% endif %}>
+      <summary>Zahler (Standard: laut Ort)</summary>
+      {{ payer_select(entry.payers, v.payer_id, e) }}
+      {{ error_for("payer_id", e) }}
+    </details>
+    <ul class="live-warnings" hidden></ul>
+    <div class="actions">
+      <button type="submit" name="then" value="next">Speichern &amp; nächster</button>
+      <button type="submit" name="then" value="list" class="secondary">Speichern</button>
+      <small class="muted">„Speichern &amp; nächster“ behält Datum und Ort – praktisch beim Nachtragen.</small>
+    </div>
+  </form>
+</article>
+{% endif %}
+
+<form method="get" action="{{ url_for('services.index') }}" class="filters">
+  <select name="jahr" aria-label="Jahr">
+    <option value="">Alle Jahre</option>
+    {% for y in years %}<option value="{{ y }}"{% if f.jahr == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+  </select>
+  <select name="monat" aria-label="Monat">
+    <option value="">Alle Monate</option>
+    {% for m in months %}<option value="{{ loop.index }}"{% if f.monat == loop.index|string %} selected{% endif %}>{{ m }}</option>{% endfor %}
+  </select>
+  <select name="ort" aria-label="Ort">
+    <option value="">Alle Orte</option>
+    {% for o in venues_all %}<option value="{{ o.id }}"{% if f.ort == o.id %} selected{% endif %}>{{ o.name }}</option>{% endfor %}
+  </select>
+  <select name="zahler" aria-label="Zahler">
+    <option value="">Alle Zahler</option>
+    {% for p in payers_all %}<option value="{{ p.id }}"{% if f.zahler == p.id %} selected{% endif %}>{{ p.short_name }}</option>{% endfor %}
+  </select>
+  <select name="status" aria-label="Status">
+    <option value="">Jeder Status</option>
+    {% for key, label in [("unbezahlt", "noch nicht bezahlt"), ("offen", "offen"), ("entwurf", "Entwurf"), ("angefordert", "angefordert"), ("bezahlt", "bezahlt"), ("erledigt", "erledigt (0 €)")] %}
+      <option value="{{ key }}"{% if f.status == key %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="abrechnung" aria-label="Abrechnung">
+    <option value="">Jede Abrechnung</option>
+    <option value="form"{% if f.abrechnung == 'form' %} selected{% endif %}>über Formular</option>
+    <option value="cash"{% if f.abrechnung == 'cash' %} selected{% endif %}>bar, ohne Formular</option>
+  </select>
+  <input type="search" name="suche" value="{{ f.suche }}" placeholder="Suche in Notiz/Ort" aria-label="Suche">
+  <select name="sort" aria-label="Sortierung">
+    {% for key, label in [("neu", "Neueste Nr. zuerst"), ("alt", "Älteste Nr. zuerst"), ("datum", "Datum absteigend"), ("datum_auf", "Datum aufsteigend")] %}
+      <option value="{{ key }}"{% if f.sort == key %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% if f.datum %}<input type="hidden" name="datum" value="{{ f.datum }}">{% endif %}
+  <button type="submit" class="secondary">Filtern</button>
+  {% if filter_active %}<a href="{{ url_for('services.index') }}" role="button" class="outline secondary">Zurücksetzen</a>{% endif %}
+</form>
+{% if f.datum %}<p class="muted">Nur Dienste am {{ f.datum|weekday }}, {{ f.datum|date_de }}.</p>{% endif %}
+
+<div class="overflow-auto">
+<table class="striped services">
+  <thead>
+    <tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th><th>angefordert</th><th>bezahlt</th><th>Notiz</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr id="nr-{{ r.number }}"{% if r.id == highlight %} class="highlight"{% endif %}>
+      <td class="num"><a href="{{ url_for('services.edit', service_id=r.id) }}">{{ r.number }}</a></td>
+      <td class="nowrap"><span class="muted">{{ r.date|weekday }}</span> {{ r.date|date_de }}</td>
+      <td>{{ r.start_time or "" }}</td>
+      <td>{{ r.venue_name }}{% if r.payer_short != r.venue_name %} <small class="muted">({{ r.payer_short }})</small>{% endif %}</td>
+      <td class="num nowrap">{{ r.fee_cents|cents }}</td>
+      <td>{{ status_badge(r.status) }}{% if r.settlement == 'cash' %} <span class="badge st-cash" title="bar, ohne Formular – zählt nicht zum Limit">bar</span>{% endif %}</td>
+      <td class="nowrap">{% if r.request_id %}<a href="{{ url_for('requests.detail', request_id=r.request_id) }}">{% if r.request_status == 'submitted' %}{{ r.requested_on|date_de or "ja" }}{% else %}Entwurf{% endif %}</a>{% endif %}</td>
+      <td class="nowrap">{% if r.status == 'paid' %}<a href="{{ url_for('payments.edit', payment_id=r.payment_id) }}">{{ r.paid_on|date_de or "ja" }}</a>
+        {% elif r.status in ('open', 'draft', 'requested') %}<form method="post" action="{{ url_for('services.quick_paid', service_id=r.id) }}" class="inline">{{ csrf() }}<input type="hidden" name="next" value="{{ request.full_path }}"><button class="link quick" title="Heute als bezahlt markieren">bezahlt ✓</button></form>{% endif %}</td>
+      <td class="note">{{ r.note or "" }}</td>
+      <td><a href="{{ url_for('services.edit', service_id=r.id) }}" aria-label="Nr. {{ r.number }} bearbeiten">Bearbeiten</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="10" class="muted">{% if filter_active %}Keine Dienste für diese Filter.{% else %}Noch keine Dienste erfasst.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><td colspan="10">
+      <strong>{{ totals.count }} Dienste</strong> · Summe {{ totals.sum|cents }} · offen {{ totals.open|cents }}
+      · angefordert {{ totals.requested|cents }} · bezahlt {{ totals.paid|cents }}
+    </td></tr>
+  </tfoot>
+</table>
+</div>
+{% endblock %}

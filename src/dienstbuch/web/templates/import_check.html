@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Import prüfen{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('imports.index') }}">← Andere Dateien wählen</a></p>
+<h2>Prüfergebnis</h2>
+<p class="muted">{{ services_name }}{% if venues_name %} + {{ venues_name }}{% endif %}{% if auto_venues %} · unbekannte Orte werden angelegt{% endif %}</p>
+
+{% if report.ok %}
+  <div class="banner banner-info">Keine Fehler. Beim Import würden angelegt: <strong>{{ report.summary() }}</strong>.
+    Noch wurde nichts gespeichert.</div>
+{% else %}
+  <div class="banner banner-error"><strong>{{ report.errors|length }} Fehler</strong> – so kann nicht importiert werden.
+    Bitte die Datei korrigieren und erneut prüfen. Es wurde nichts gespeichert.</div>
+{% endif %}
+
+{% if report.errors %}
+<article>
+  <header><strong>Fehler ({{ report.errors|length }})</strong></header>
+  <ul class="issues issues-error">{% for i in report.errors %}<li>{{ i }}</li>{% endfor %}</ul>
+</article>
+{% endif %}
+{% if report.warnings %}
+<article>
+  <header><strong>Warnungen ({{ report.warnings|length }})</strong> <span class="muted">– Import möglich, aber bitte ansehen</span></header>
+  <ul class="issues issues-warning">{% for i in report.warnings %}<li>{{ i }}</li>{% endfor %}</ul>
+</article>
+{% endif %}
+{% if report.infos %}
+<article>
+  <header><strong>Hinweise ({{ report.infos|length }})</strong></header>
+  <ul class="issues">{% for i in report.infos %}<li>{{ i }}</li>{% endfor %}</ul>
+</article>
+{% endif %}
+
+{% if report.ok and token %}
+<div class="actions">
+  <form method="post" action="{{ url_for('imports.run') }}" class="inline">
+    {{ csrf() }}<input type="hidden" name="token" value="{{ token }}">
+    {% if auto_venues %}<input type="hidden" name="auto_venues" value="1">{% endif %}
+    <button type="submit">Jetzt importieren</button>
+  </form>
+  <form method="post" action="{{ url_for('imports.cancel') }}" class="inline">
+    {{ csrf() }}<input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="secondary outline">Abbrechen</button>
+  </form>
+</div>
+{% else %}
+  <p><a href="{{ url_for('imports.index') }}" role="button" class="secondary">Korrigierte Datei prüfen</a></p>
+{% endif %}
+{% endblock %}

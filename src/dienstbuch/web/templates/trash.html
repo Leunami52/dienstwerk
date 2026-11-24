@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Papierkorb{% endblock %}
+{% block content %}
+<h2>Papierkorb</h2>
+<p class="muted">Gelöschte Dienste. Ihre Nummern bleiben reserviert und werden nie neu vergeben.</p>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Notiz</th><th>gelöscht</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="num">{{ r.number }}</td><td>{{ r.date|date_de }}</td><td>{{ r.start_time or "" }}</td><td>{{ r.venue_name }}</td>
+      <td class="num">{{ r.fee_cents|cents }}</td><td>{{ r.note or "" }}</td><td>{{ r.deleted_at[:10]|date_de }}</td>
+      <td><form method="post" action="{{ url_for('services.restore', service_id=r.id) }}" class="inline">{{ csrf() }}<button class="link">Wiederherstellen</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="muted">Der Papierkorb ist leer.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+
+# Personal data – never commit
+*.xlsx
+!src/dienstbuch/forms/templates/**/*.xlsx
+profile.toml
