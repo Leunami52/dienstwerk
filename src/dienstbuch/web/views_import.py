@@ -160,3 +160,63 @@ def template(kind: str):
     content = "﻿" + ";".join(spec) + "\n"  # BOM so spreadsheet programs recognise UTF-8
     return Response(content, mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename={kind}.csv"})
+
+
+# ---------------------------------------------------------------- restore from check-outs
+
+def _checkout_inputs(directory: Path) -> tuple[list[Path], str]:
+    files = sorted((directory / "checkout").iterdir()) if (directory / "checkout").is_dir() else []
+    pasted = (directory / "qr.txt").read_text(encoding="utf-8") if (directory / "qr.txt").exists() else ""
+    return files, pasted
+
+
+@bp.post("/import/checkout/pruefen")
+def check_checkout():
+    from ..domain import restore
+    from ..io.checkout_codec import read_files
+
+    uploads = [f for f in request.files.getlist("files") if f and f.filename]
+    pasted = request.form.get("qr_text", "")
+    if not uploads and not pasted.strip():
+        flash("Bitte Check-out-Dateien (PDF, JSON, Scans/Fotos) auswählen oder QR-Texte einfügen.", "error")
+        return redirect(url_for("imports.index", _anchor="wiederherstellen"))
+    token = secrets.token_hex(16)
+    directory = _uploads_root() / token
+    (directory / "checkout").mkdir(parents=True)
+    for i, upload in enumerate(uploads):
+        safe = _SAFE_NAME.sub("_", Path(upload.filename).name)[:80] or f"datei{i}"
+        target = directory / "checkout" / safe
+        if target.exists():
+            target = directory / "checkout" / f"{i}-{safe}"
+        upload.save(target)
+    if pasted.strip():
+        (directory / "qr.txt").write_text(pasted, encoding="utf-8")
+    decoded = read_files(*_checkout_inputs(directory))
+    plan = None
+    if decoded.payloads:
+        with g.store.read() as conn:
+            plan = restore.plan(conn, decoded.payloads)
+    else:
+        shutil.rmtree(directory, ignore_errors=True)
+    return render_template("import_restore.html", decoded=decoded, plan=plan, token=token if plan else None)
+
+
+@bp.post("/import/checkout/ausfuehren")
+def run_checkout():
+    from ..domain import restore
+    from ..io.checkout_codec import read_files
+
+    directory = _upload_dir(request.form.get("token", ""))
+    decoded = read_files(*_checkout_inputs(directory))
+    if not decoded.payloads:
+        abort(400, "Die Check-out-Daten konnten nicht mehr gelesen werden.")
+    overwrite = request.form.get("mode") == "overwrite"
+    g.store.snapshot("pre-restore")
+    with g.store.transaction() as conn:
+        applied = restore.apply(conn, decoded.payloads, overwrite=overwrite)
+    shutil.rmtree(directory, ignore_errors=True)
+    done = f"Wiederhergestellt aus Check-out Nr. {', '.join(map(str, applied.checkouts))}: {applied.summary()}"
+    if not overwrite and applied.differences:
+        done += " (Abweichungen wurden nicht übernommen)"
+    flash(done + ".", "success")
+    return redirect(url_for("services.index", sort="alt"))

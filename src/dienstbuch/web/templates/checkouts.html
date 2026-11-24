@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Check-outs{% endblock %}
+{% block content %}
+<h2>Check-outs</h2>
+<p class="muted">Ein Check-out ist ein Ausdruck für dein Archiv. Er enthält Dienste, Anforderungen, Zahlungen, Orte und Zahler –
+  und dieselben Daten als QR-Codes, damit sich alles auch vom Papier wiederherstellen lässt
+  (<a href="{{ url_for('imports.index', _anchor='wiederherstellen') }}">Import → Aus Check-out wiederherstellen</a>).
+  Die PDFs liegen im Datenordner unter <code>checkouts/</code>.</p>
+
+<div class="grid">
+  <article>
+    <header><strong>Neues und Geändertes</strong></header>
+    {% if pending %}
+      <p><strong>{{ pending }}</strong> Dienst{{ "e" if pending != 1 }} {{ "sind" if pending != 1 else "ist" }} seit dem letzten Check-out neu,
+        geändert (z. B. inzwischen bezahlt) oder gelöscht.</p>
+    {% else %}
+      <p class="muted">Seit dem letzten Check-out hat sich nichts geändert.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('checkouts.create') }}">{{ csrf() }}<input type="hidden" name="kind" value="delta">
+      <button{% if not pending %} disabled{% endif %}>Check-out erstellen</button></form>
+  </article>
+  <article>
+    <header><strong>Vollständig</strong></header>
+    <p>Alle {{ total }} Dienste mit ihrem aktuellen Stand – z. B. einmal im Jahr als Gesamtarchiv.</p>
+    <form method="post" action="{{ url_for('checkouts.create') }}">{{ csrf() }}<input type="hidden" name="kind" value="full">
+      <button class="secondary"{% if not total %} disabled{% endif %}>Vollständigen Check-out erstellen</button></form>
+  </article>
+</div>
+
+{% if rows %}
+<form method="post" action="{{ url_for('checkouts.create') }}">
+  {{ csrf() }}<input type="hidden" name="kind" value="combined">
+  <div class="overflow-auto">
+  <table class="striped">
+    <thead><tr><th></th><th class="num">Nr.</th><th>erstellt</th><th>Art</th><th class="num">Dienste</th><th>davon</th><th>Datei</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><input type="checkbox" name="source" value="{{ r.id }}" aria-label="Check-out Nr. {{ r.number }} für Rekonstruktion"></td>
+        <td class="num"><a href="{{ url_for('checkouts.detail', checkout_id=r.id) }}">{{ r.number }}</a></td>
+        <td class="nowrap">{{ r.created_at[:10]|date_de }}</td>
+        <td>{{ labels[r.kind] }}{% if sources[r.id] %} <small class="muted">aus Nr. {% for s in sources[r.id] %}{{ numbers.get(s, "?") }}{{ ", " if not loop.last }}{% endfor %}</small>{% endif %}</td>
+        <td class="num">{{ r.count }}</td>
+        <td class="muted">{% if r.kind == 'delta' %}neu {{ r.new_count }}, geändert {{ r.changed_count }}{% if r.removed_count %}, gelöscht {{ r.removed_count }}{% endif %}{% endif %}</td>
+        <td>{% if present[r.id] %}<a href="{{ url_for('checkouts.download', checkout_id=r.id, fmt='pdf') }}">PDF</a> ·
+          <a href="{{ url_for('checkouts.download', checkout_id=r.id, fmt='json') }}">JSON</a>{% else %}<span class="muted">nicht auf diesem Gerät</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <details>
+    <summary>Rekonstruktion: verlorene Ausdrucke neu erstellen …</summary>
+    <p class="muted">Oben die gewünschten Check-outs ankreuzen. Es entsteht ein neuer Check-out mit genau dem damals gedruckten Stand
+      (bei mehreren gilt jeweils der neueste Stand eines Dienstes).</p>
+    <button class="secondary outline">Aus ausgewählten Check-outs neu erstellen</button>
+  </details>
+</form>
+{% endif %}
+{% endblock %}

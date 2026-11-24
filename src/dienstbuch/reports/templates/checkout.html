@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Dienstbuch – Check-out Nr. {{ v.number }}</title>
+<style>
+  @page {
+    size: A4 landscape; margin: 14mm 12mm 16mm 12mm;
+    @bottom-left { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Dienstbuch – Check-out Nr. {{ v.number }} ({{ v.kind_label }}), {{ v.created }}"; font-size: 7.5pt; color: #555; }
+    @bottom-center { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Seite " counter(page) " von " counter(pages); font-size: 7.5pt; color: #555; }
+    @bottom-right { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Prüfsumme {{ checksum }}"; font-size: 7.5pt; color: #555; }
+  }
+  body { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; font-size: 8.5pt; color: #111; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; }
+  h2 { font-size: 11pt; margin: 6mm 0 2mm; border-bottom: 0.5pt solid #999; padding-bottom: 1mm; break-after: avoid; }
+  .meta { color: #444; margin-bottom: 3mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: bold; border-bottom: 0.8pt solid #333; padding: 1mm 1.2mm; background: #eee; }
+  td { padding: 0.8mm 1.2mm; border-bottom: 0.3pt solid #ccc; vertical-align: top; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .muted { color: #666; }
+  tr.changed td { background: #fff4c8; }
+  tr.removed td { color: #777; text-decoration: line-through; }
+  .key { font-family: monospace; font-size: 7.5pt; }
+  .summary td, .summary th { font-size: 8pt; }
+  .qr-page { break-before: page; }
+  .qr-grid { display: flex; flex-wrap: wrap; gap: 6mm 10mm; justify-content: flex-start; }
+  .qr { width: 78mm; text-align: center; break-inside: avoid; }
+  .qr img { width: 70mm; height: 70mm; }
+  .qr .label { font-size: 8pt; margin-top: 1mm; }
+  .hint { font-size: 8pt; color: #333; margin-bottom: 4mm; }
+</style>
+</head>
+<body>
+<h1>Dienstbuch – Check-out Nr. {{ v.number }}</h1>
+<div class="meta">
+  Art: <strong>{{ v.kind_label }}</strong>{% if v.kind == 'combined' %} aus Check-out Nr. {{ v.sources|join(", ") }}{% endif %}
+  · erstellt {{ v.created }}{% if device %} auf „{{ device }}“{% endif %}
+  · {{ v.services|length }} Dienst{{ "e" if v.services|length != 1 }}
+  {% if v.show_changes %}(neu {{ v.counts.new }}, geändert {{ v.counts.changed }}, gelöscht {{ v.counts.removed }}){% endif %}
+</div>
+
+<h2>Dienste</h2>
+<table>
+  <thead><tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th>Zahler</th><th class="num">Betrag</th>
+    <th>Abr.</th><th>Status</th><th>Anforderung</th><th>bezahlt</th><th>Notiz</th>{% if v.show_changes %}<th>Änderung</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for s in v.services %}
+    <tr class="{{ 'removed' if s.deleted else ('changed' if v.show_changes and s.change == 'geändert' else '') }}">
+      <td class="num">{{ s.nr }}</td>
+      <td class="nowrap">{{ s.date|weekday }} {{ s.date|date_de }}</td>
+      <td>{{ s.time or "" }}</td><td>{{ s.venue }}</td><td>{{ s.payer }}</td>
+      <td class="num">{{ s.fee|cents }}</td><td>{{ s.settlement }}</td><td>{{ s.status }}</td>
+      <td class="nowrap">{% if s.request %}Nr. {{ s.request.nr }}{% if s.request.submitted_on %}, {{ s.request.submitted_on|date_de }}{% endif %}{% endif %}</td>
+      <td class="nowrap">{% if s.payment %}{{ s.payment.received_on|date_de or "ja" }} <span class="key muted">{{ s.payment.key }}</span>{% endif %}</td>
+      <td>{{ s.note or "" }}</td>{% if v.show_changes %}<td>{{ s.change }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Summen</h2>
+<table class="summary">
+  <thead><tr><th>Jahr</th><th>Zahler</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">davon bar o. Formular</th><th class="num">bezahlt</th></tr></thead>
+  <tbody>
+  {% for t in v.totals %}
+    <tr><td>{{ t.year }}</td><td>{{ t.payer }}</td><td class="num">{{ t.count }}</td><td class="num">{{ t.total|cents }}</td>
+      <td class="num">{{ t.cash|cents }}</td><td class="num">{{ t.paid|cents }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if v.requests %}
+<h2>Anforderungen</h2>
+<table>
+  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Monat</th><th>Status</th><th>eingereicht</th><th class="num">Summe*</th><th>Dienste*</th></tr></thead>
+  <tbody>
+  {% for r in v.requests %}
+    <tr><td class="num">{{ r.nr }}</td><td>{{ r.payer }}</td><td>{{ r.period[5:] }}/{{ r.period[:4] }}</td><td>{{ r.status }}</td>
+      <td>{{ r.submitted_on|date_de if r.submitted_on else "" }}</td><td class="num">{{ r.total|cents }}</td><td>{{ r.services|join(", ") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if v.payments %}
+<h2>Zahlungen</h2>
+<table>
+  <thead><tr><th>Schlüssel</th><th>erhalten</th><th class="num">Betrag</th><th>Art</th><th>Zahler</th><th>Referenz</th><th>Dienste*</th><th>Notiz</th></tr></thead>
+  <tbody>
+  {% for p in v.payments %}
+    <tr><td class="key">{{ p.key }}</td><td>{{ p.received_on|date_de if p.received_on else "unbekannt" }}</td><td class="num">{{ p.amount|cents }}</td>
+      <td>{{ p.method }}</td><td>{{ p.payer or "mehrere" }}</td><td>{{ p.reference or "" }}</td><td>{{ p.services|join(", ") }}</td><td>{{ p.note or "" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if v.requests or v.payments %}<p class="muted">* nur die Dienste dieses Check-outs</p>{% endif %}
+
+<h2>Orte und Zahler</h2>
+<table class="summary">
+  <thead><tr><th>Ort</th><th>Bezeichnung</th><th>Gemeinde</th><th>Zahler</th><th>Abrechnung</th></tr></thead>
+  <tbody>{% for o in v.venues %}<tr><td>{{ o.name }}</td><td>{{ o.full_name or "" }}</td><td>{{ o.municipality or "" }}</td><td>{{ o.payer }}</td><td>{{ o.settlement }}</td></tr>{% endfor %}</tbody>
+</table>
+<table class="summary" style="margin-top: 3mm">
+  <thead><tr><th>Zahler (Kurzname)</th><th>Name</th><th>Pfarre</th></tr></thead>
+  <tbody>{% for p in v.payers %}<tr><td>{{ p.short }}</td><td>{{ p.name }}</td><td>{{ p.parent or "" }}</td></tr>{% endfor %}</tbody>
+</table>
+
+{% for page in qr_pages %}
+<section class="qr-page">
+  <h2>Daten zur Wiederherstellung{% if qr_pages|length > 1 %} ({{ loop.index }}/{{ qr_pages|length }}){% endif %}</h2>
+  {% if loop.first %}
+  <p class="hint">Diese QR-Codes enthalten alle Daten dieses Check-outs. Zum Wiederherstellen in Dienstbuch unter
+    <em>Import → Aus Check-out wiederherstellen</em> diese Seiten als Scan oder Foto hochladen – oder die Codes mit dem Handy
+    scannen und die Texte einfügen. Alle {{ page[0].total }} Teile werden benötigt; die Reihenfolge ist egal.</p>
+  {% endif %}
+  <div class="qr-grid">
+    {% for c in page %}
+      <div class="qr"><img src="{{ c.svg }}" alt="QR-Code Teil {{ c.part }}"><div class="label">Check-out Nr. {{ v.number }} – Teil {{ c.part }} von {{ c.total }}</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+</body>
+</html>

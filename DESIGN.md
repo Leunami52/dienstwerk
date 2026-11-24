@@ -4,7 +4,7 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v0.4** (2026-11-24). M1–M3 implemented; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
+Status: **v0.9** (2026-11-24). M1–M4 + launcher implemented, release candidate for 1.0; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
 
 ---
 
@@ -83,7 +83,8 @@ From `Monat_Formular_kleines_Freiwilligenpauschale_Diözese-Linz.xlsx`:
 | Packaging | `uv` (`uv tool install` from the git repo) | One command per device to install or upgrade |
 | Storage | SQLite via stdlib `sqlite3`, **no ORM** | One file, mature, transparent. Plain-SQL migrations |
 | UI | Flask + Jinja2 templates, Pico.css (vendored), ~100 lines of vanilla JS | No JS build chain; works offline and without JS |
-| PDF | WeasyPrint (HTML/CSS → PDF) | Reuses Jinja templates; pango is already installed |
+| PDF | WeasyPrint (HTML/CSS → PDF, with file attachments) | Reuses Jinja templates; pango is already installed |
+| QR codes | segno (create), zxing-cpp + pypdfium2 + Pillow (read from scans/photos), pypdf (read attachments) | Check-outs restorable from paper; all have binary wheels |
 | XLSX | `zipfile` + `lxml`, patching the template's XML | Keeps checkboxes/images/validation intact |
 | Config | TOML (`tomllib`) | Human-editable |
 | Tests | pytest | Merge, migration and form-generation logic must be tested |
@@ -581,23 +582,51 @@ containing the template's sha256 and the cell map. Day *d* → cell: rows 11–1
 day 26 = S13. If the diocese publishes a new template, it gets a new `template_id` and spec. The
 generator refuses templates whose hash it doesn't know, so a changed layout can never be filled wrongly.
 
-### 8.2 Check-outs (R8)
+### 8.2 Check-outs (R8) – printable, and restorable from paper
 
-A check-out is a PDF (plus JSON manifest) stored under `checkouts/<year>/` and recorded in `checkout` /
-`checkout_item` together with a **frozen snapshot of every printed row**.
+A check-out is **one PDF that is both an archival printout and a data carrier**. It is stored under
+`checkouts/<year>/checkout-NNNN-<kind>-<date>.pdf` (+ the same data as `.json`), and recorded in `checkout` /
+`checkout_item` with a **frozen snapshot of every printed service**.
 
 | Kind | Content |
 |---|---|
-| `full` | all current services |
-| `delta` | services whose current snapshot differs from their latest checked-out snapshot (`new`, `changed`, or `removed` since then). This also catches *changes* such as a payment arriving, not just additions |
-| `combined` | rebuilt from the **stored snapshots** of selected earlier check-outs, e.g. to replace a lost printout. Marked "Reconstruction of #3, #5" |
+| `delta` ("neu und geändert") | services whose current snapshot differs from their latest checked-out one: `new`, `changed` (e.g. paid in the meantime), `removed` |
+| `full` ("vollständig") | all current services |
+| `combined` ("Rekonstruktion") | rebuilt from the **stored snapshots** of selected earlier check-outs (newest per service wins), to replace lost printouts |
 
-Snapshots are compared by `snapshot_hash` of a canonical JSON rendering of the row: number, date, time,
-venue, payer, fee, status, requested_on, request number, paid_on, payment reference, note.
+**Snapshot** (per service, canonical JSON, compared via `snapshot_hash`): number, date, time, fee, settlement,
+note, deleted flag; venue (name, full name, municipality, default payer, settlement); payer (short, name,
+parent); payment (key, date, amount, method, reference, note, payer); requests (number, payer, month, status,
+submitted, origin, amount). Editing a payment therefore marks all its services as changed.
 
-PDF layout: header (check-out number, kind, date, range of numbers), table of services (changed fields
-highlighted in deltas), totals and per-payer subtotals, status summary, page numbers, and in the footer the
-sha256 of the data snapshot, so a printout can be verified against the archive.
+**Content of the PDF** (A4 landscape): services (changes highlighted in deltas), totals per year × payer,
+requests, payments, venues & payers, page numbers, payload checksum in the footer. Then **data pages with QR
+codes**.
+
+**Payload** (`f: "dbco"`, `v: 1`): a compact, self-contained JSON with the check-out header and lists of payers,
+venues, requests, payments and services. Records are referenced by **printed, stable identifiers**: service
+and request *numbers*, venue *names*, payer *short names*, and payment *keys* (the last 10 hex digits of the
+payment UUID, printed in the payment table). The payload is carried three times:
+1. embedded in the PDF as a file attachment (`dienstbuch-checkout-NNNN.json`),
+2. as the `.json` file next to the PDF,
+3. **printed as QR codes**: `base45(zlib(payload))` split into parts of 1,150 characters. Each code is
+   `DB1:<no>:<part>/<parts>:<CRC32>:<data>`, entirely in QR alphanumeric mode, version ≈ 23, error correction M,
+   printed 7 cm wide. Measured: 60 services fit into 2 codes, and they still decode from a 100–120 dpi scan.
+
+**Restore** (*Import → Aus Check-out wiederherstellen*, `domain/restore.py`): accepts check-out PDFs (embedded
+data), JSON files, scanned PDFs or photos/scans of the pages (QR codes are found automatically; pages without
+codes are ignored), or QR texts pasted from a phone scanner app (any order, duplicates allowed). Several
+check-outs at once are merged, and the newest one wins per record. Like the CSV import, it first only checks:
+- **"Nur Fehlendes ergänzen"** (default): adds missing payers, venues, requests, payments and services, plus
+  purely additive links (an unpaid service gets its restored payment, missing request entries). Nothing
+  existing is changed.
+- **"Auch Abweichungen übernehmen"**: additionally applies every listed difference, including deletions and
+  un-deletions. The check-out's state wins.
+Restored payments keep their printed key (the new UUID ends in it), so restoring the same check-out twice
+changes nothing. A backup snapshot is taken before every restore.
+
+**Requests from a check-out:** *Anforderung aus diesen Diensten* on a check-out's page pre-selects its services
+(those still requestable).
 
 ### 8.3 Exports
 
@@ -660,8 +689,8 @@ dienstbuch import services.csv [--venues venues.csv] [--dry-run]
 | M1 ✅ | Repo skeleton, schema + migrations, sync layer (working copy, publish, merge) with tests, CSV/JSON import & export via CLI | You can import your paper records; data syncs safely |
 | M2 ✅ | Web UI: quick entry, edit mode, service list with filters, venues/payers, basic dashboard | Daily use replaces paper |
 | M3 ✅ | Request form generation + request lifecycle + bulk payment flow | Forms generated automatically |
-| M4 | Check-outs (PDF + manifest; full/delta/combined) | Archival printouts |
-| M5 | Polish: charts, limit warnings, desktop launcher; optional bank-CSV payment matching | Nice-to-haves |
+| M4 ✅ | Check-outs (PDF with embedded data + QR codes; delta/full/reconstruction), restore from PDF/JSON/scans/QR texts | Archival printouts, restorable from paper |
+| M5 | Desktop launcher ✅ (`dienstbuch launcher install`, "Beenden" button); compatibility fixtures ✅. **Version 1.0** = this state after testing. Later: bank-CSV payment matching | Ready for daily use |
 
 You can start transcribing paper records into CSV now, using the guide. M1 will import them.
 

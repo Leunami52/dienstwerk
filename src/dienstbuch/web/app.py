@@ -22,6 +22,7 @@ NAV = [
     ("requests.index", "Anforderungen"),
     ("payments.index", "Zahlungen"),
     ("overview.index", "Übersicht"),
+    ("checkouts.index", "Check-outs"),
     ("catalog.index", "Orte & Zahler"),
     ("imports.index", "Import"),
     ("services.trash", "Papierkorb"),
@@ -37,7 +38,7 @@ def create_app(
     app.config.update(
         SECRET_KEY=secrets.token_hex(32),
         SESSION_COOKIE_SAMESITE="Strict",
-        MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # uploads (CSV import)
+        MAX_CONTENT_LENGTH=100 * 1024 * 1024,  # uploads (CSV, check-out PDFs, photos of printed pages)
         DATA_DIR=Path(data_dir),
         STATE_DIR=Path(state_dir),
         DEVICE=device,
@@ -105,7 +106,7 @@ def create_app(
 
     @app.errorhandler(413)
     def _too_large(e):
-        return render_template("error.html", title="Datei zu groß", message="Die Datei ist größer als 10 MB."), 413
+        return render_template("error.html", title="Datei zu groß", message="Die Dateien sind zusammen größer als 100 MB – bitte weniger oder kleinere Bilder hochladen."), 413
 
     @app.errorhandler(404)
     def _not_found(e):
@@ -136,6 +137,7 @@ def create_app(
             "device_name": app.config["DEVICE"].name,
             "app_version": __version__,
             "schema_version": SCHEMA_VERSION,
+            "can_quit": app.config.get("SHUTDOWN") is not None,
             "data_dir": app.config["DATA_DIR"],
         }
 
@@ -143,13 +145,25 @@ def create_app(
     def ping() -> str:
         return "dienstbuch"
 
-    from . import views_catalog, views_import, views_misc, views_payments, views_requests, views_services
+    @app.post("/beenden")
+    def quit_app():
+        """Stop the local server (needed when started from the desktop launcher, without a terminal)."""
+        store = g.get("store")
+        if store is not None:
+            store.sync()
+        shutdown = app.config.get("SHUTDOWN")
+        if shutdown is not None:
+            shutdown()
+        return render_template("quit.html")
+
+    from . import views_catalog, views_checkouts, views_import, views_misc, views_payments, views_requests, views_services
 
     app.register_blueprint(views_services.bp)
     app.register_blueprint(views_catalog.bp)
     app.register_blueprint(views_requests.bp)
     app.register_blueprint(views_payments.bp)
     app.register_blueprint(views_import.bp)
+    app.register_blueprint(views_checkouts.bp)
     app.register_blueprint(views_misc.overview_bp)
     app.register_blueprint(views_misc.settings_bp)
     app.register_blueprint(views_misc.sync_bp)

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Wiederherstellen prüfen{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('imports.index', _anchor='wiederherstellen') }}">← Andere Dateien wählen</a></p>
+<h2>Wiederherstellen aus Check-outs – Prüfergebnis</h2>
+
+{% if decoded.sources %}<p class="muted">Gelesen: {{ decoded.sources|join("; ") }}</p>{% endif %}
+{% for p in decoded.problems %}<div class="banner banner-warning">{{ p }}</div>{% endfor %}
+
+{% if not plan %}
+  <div class="banner banner-error">Es konnten keine Check-out-Daten gelesen werden. Es wurde nichts geändert.</div>
+{% else %}
+  <div class="banner banner-info">Check-out Nr. {{ plan.checkouts|join(", ") }} · {{ plan.summary() }}. Noch wurde nichts gespeichert.</div>
+
+  {% if plan.additions %}
+  <article>
+    <header><strong>Fehlt im aktuellen Bestand und wird ergänzt</strong></header>
+    <ul>
+      {% if plan.add_services %}<li>Dienste Nr. {{ plan.add_services|join(", ") }}</li>{% endif %}
+      {% if plan.add_requests %}<li>Anforderungen Nr. {{ plan.add_requests|join(", ") }}</li>{% endif %}
+      {% if plan.add_payments %}<li>Zahlungen {{ plan.add_payments|join(", ") }}</li>{% endif %}
+      {% if plan.add_venues %}<li>Orte: {{ plan.add_venues|join(", ") }}</li>{% endif %}
+      {% if plan.add_payers %}<li>Zahler: {{ plan.add_payers|join(", ") }}</li>{% endif %}
+      {% for l in plan.links %}<li>{{ l }}</li>{% endfor %}
+    </ul>
+  </article>
+  {% endif %}
+
+  {% if plan.differences %}
+  <article>
+    <header><strong>Abweichungen ({{ plan.differences|length }})</strong> <span class="muted">– aktueller Stand → Stand im Check-out</span></header>
+    <ul class="issues issues-warning">{% for d in plan.differences %}<li>{{ d.text }}</li>{% endfor %}</ul>
+  </article>
+  {% endif %}
+
+  {% if plan.additions or plan.differences %}
+  <form method="post" action="{{ url_for('imports.run_checkout') }}">
+    {{ csrf() }}<input type="hidden" name="token" value="{{ token }}">
+    <fieldset>
+      <label><input type="radio" name="mode" value="missing" checked> <strong>Nur Fehlendes ergänzen</strong> – am aktuellen Bestand wird nichts verändert (empfohlen)</label>
+      {% if plan.differences %}
+      <label><input type="radio" name="mode" value="overwrite"> <strong>Auch Abweichungen übernehmen</strong> – der Stand des Check-outs ersetzt den aktuellen
+        (neuere Änderungen gehen dabei verloren)</label>
+      {% endif %}
+    </fieldset>
+    <button type="submit">Wiederherstellen</button>
+    <small class="muted">Vorher wird automatisch eine Sicherung angelegt.</small>
+  </form>
+  {% else %}
+    <p>Der aktuelle Bestand enthält bereits alles aus diesen Check-outs – es gibt nichts wiederherzustellen.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,7 +1,7 @@
-# Things to try (M1 + M2 + M3 + cash + payment corrections) – nothing checked yet
+# Things to try – version 0.9 (release candidate for 1.0)
 
 Please note anything that is wrong, confusing or badly worded. For errors, copy the terminal output.
-Sections A–D are from earlier milestones, E–G from M3, H covers cash without the form, I is new (correcting payments). All are still open.
+You've tried parts already – sections J and K are new in 0.9. **First reinstall once** (new libraries): `uv tool install --editable --reinstall .`
 
 ## A. Setup (once per device)
 
@@ -114,3 +114,28 @@ Sections A–D are from earlier milestones, E–G from M3, H covers cash without
 48. Move the only service of another payment: you're told that payment is now empty, with a link to open and
     delete it.
 49. Check that the payer shown in the payment list switches to "mehrere" when services of two payers are combined.
+
+## J. Check-outs (new)
+
+50. *Check-outs* → *Check-out erstellen*: the first one contains everything. Open the PDF: is the printout what you
+    want to archive? (Services, totals, requests, payments, places/payers, QR pages at the end.)
+51. Print it (or at least the QR page). Mark a service as paid, then create another check-out: it contains only that
+    service ("geändert"). Creating one with no changes says "nichts geändert".
+52. *Vollständigen Check-out erstellen*; *Rekonstruktion*: tick an older check-out and rebuild it.
+53. From a check-out's page: *Anforderung aus diesen Diensten* pre-selects its services.
+
+## K. Restoring from check-outs (new) – please try the paper route at least once
+
+54. *Import → Aus Check-out wiederherstellen*, upload a check-out **PDF**. Everything should be "nothing to restore".
+55. Delete a service (or a payment), then upload the PDF again: the missing item is listed under "wird ergänzt";
+    edits you made after the check-out appear as *Abweichungen* and are kept unless you choose "Auch Abweichungen
+    übernehmen".
+56. **From paper:** photograph or scan the printed QR page(s) with your phone/scanner and upload the images (or a
+    scanned PDF). Alternatively scan the codes with a phone QR app and paste the texts.
+57. Restore the same check-out twice: the second time there's nothing to do.
+
+## L. Desktop launcher (new)
+
+58. `dienstbuch launcher install`, then start "Dienstbuch" from the application menu: the browser opens.
+    Clicking it again opens the browser on the running instance. *Beenden* stops it.
+59. Rename the data folder temporarily and start from the menu: you should get a notification instead of nothing.

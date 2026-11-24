@@ -168,6 +168,16 @@ def new():
         default_activity = settings.get(conn, "form.activity")
     profile = load_profile()
     preselected = set(args.getlist("d"))
+    checkout_number = None
+    if args.get("checkout"):
+        with g.store.read() as conn:
+            row = conn.execute("SELECT number FROM checkout WHERE id = ?", (args["checkout"],)).fetchone()
+            preselected |= {r[0] for r in conn.execute("SELECT service_id FROM checkout_item WHERE checkout_id = ?",
+                                                       (args["checkout"],))}
+            checkout_number = row[0] if row else None
+        preselected &= {r["id"] for r in rows}
+        if not preselected:
+            flash("Keiner der Dienste aus diesem Check-out kann noch angefordert werden.", "info")
     groups: dict[tuple[str, str], list] = {}
     for r in rows:
         groups.setdefault((r["payer_short"], r["date"][:7]), []).append(r)
@@ -176,7 +186,8 @@ def new():
         "sign_date": args.get("sign_date") if valid_iso_date(args.get("sign_date")) else today_iso(),
         "payment_method": args.get("payment_method") or profile.payment_method or "transfer",
     }
-    return render_template("requests_new.html", groups=groups, preselected=preselected, all_checked=not preselected,
+    return render_template("requests_new.html", groups=groups, preselected=preselected,
+                           all_checked=not preselected and not args.get("checkout"), checkout_number=checkout_number,
                            include=include, payers=payers, years=years, args=args, values=values,
                            missing=missing_fields(profile, values["payment_method"]))
 

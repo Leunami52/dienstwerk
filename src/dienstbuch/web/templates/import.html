@@ -24,6 +24,24 @@
   </form>
 </article>
 
+<article id="wiederherstellen">
+  <header><strong>Aus Check-out wiederherstellen</strong></header>
+  <p>Falls Daten verloren gegangen sind: Check-out-PDFs (oder ihre JSON-Dateien) hochladen – oder vom Papier: die Seiten mit den
+    QR-Codes scannen bzw. fotografieren und die Bilder (oder das gescannte PDF) hochladen. Mehrere Check-outs auf einmal sind möglich;
+    pro Dienst gilt der neueste Stand. Auch hier wird zuerst nur geprüft.</p>
+  <form method="post" action="{{ url_for('imports.check_checkout') }}" enctype="multipart/form-data">
+    {{ csrf() }}
+    <label>Dateien (PDF, JSON, Bilder)
+      <input type="file" name="files" multiple accept=".pdf,.json,image/*">
+    </label>
+    <details>
+      <summary>… oder QR-Texte einfügen (mit dem Handy gescannt)</summary>
+      <textarea name="qr_text" rows="5" placeholder="DB1:7:1/2:…  – ein Text pro Zeile, Reihenfolge egal"></textarea>
+    </details>
+    <button type="submit">Prüfen</button>
+  </form>
+</article>
+
 <article>
   <header><strong>Vorlagen und Format</strong></header>
   <p>Leere Vorlagen: <a href="{{ url_for('imports.template', kind='services') }}">services.csv</a> ·

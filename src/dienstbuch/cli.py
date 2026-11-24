@@ -299,7 +299,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         if not args.no_browser:
             webbrowser.open(url)
         return 0
-    print(f"Dienstbuch läuft auf {url} – beenden mit Strg+C")
+    app.config["SHUTDOWN"] = lambda: threading.Thread(target=server.shutdown, daemon=True).start()
+    print(f"Dienstbuch läuft auf {url} – beenden mit Strg+C oder „Beenden“ in der Oberfläche")
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
     try:
@@ -308,6 +309,30 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print("\nBeendet.")
     finally:
         server.server_close()
+    return 0
+
+
+def cmd_checkout(args: argparse.Namespace) -> int:
+    from .domain import checkouts
+
+    with _opened_store() as store:
+        with store.transaction() as conn:
+            created = checkouts.create(conn, kind="full" if args.full else "delta", data_dir=store.data_dir,
+                                       device=store.device.name)
+        print(f"Check-out Nr. {created.number} ({created.count} Dienste): {store.data_dir / created.pdf_file}")
+    return 0
+
+
+def cmd_launcher(args: argparse.Namespace) -> int:
+    from . import launcher
+
+    if args.action == "install":
+        for path in launcher.install():
+            print(f"angelegt: {path}")
+        print("„Dienstbuch“ ist jetzt im Anwendungsmenü zu finden.")
+    else:
+        removed = launcher.remove()
+        print("\n".join(f"entfernt: {p}" for p in removed) or "Es war kein Starter installiert.")
     return 0
 
 
@@ -373,6 +398,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("doctor", help="Datenbestand prüfen (Integrität, Limits, Zahlungsbeträge)")
     p.set_defaults(func=cmd_doctor)
 
+    p = sub.add_parser("checkout", help="Check-out (PDF zum Archivieren) erstellen")
+    p.add_argument("--full", action="store_true", help="vollständig statt nur Neues/Geändertes")
+    p.set_defaults(func=cmd_checkout)
+
+    p = sub.add_parser("launcher", help="Starter im Anwendungsmenü anlegen oder entfernen")
+    p.add_argument("action", choices=["install", "remove"])
+    p.set_defaults(func=cmd_launcher)
+
     p = sub.add_parser("ack", help="Hinweise aus Zusammenführungen als gelesen markieren")
     p.set_defaults(func=cmd_ack)
     return parser
@@ -380,10 +413,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    from .domain.checkouts import CheckoutError
+
     try:
         return args.func(args)
-    except (StoreError, SchemaTooNew, ExportFormatError, MergeError) as e:
+    except (StoreError, SchemaTooNew, ExportFormatError, MergeError, CheckoutError, RuntimeError) as e:
         _err(f"Fehler: {e}")
+        if args.command == "serve" and not sys.stderr.isatty():  # started from the desktop launcher
+            from .launcher import notify
+
+            notify("Dienstbuch konnte nicht starten", str(e))
         return 1
     except KeyboardInterrupt:
         return 130

@@ -12,6 +12,7 @@
     <a href="{{ url_for('settings.profile') }}">Jetzt eintragen</a> (werden nur auf diesem Gerät gespeichert).</div>
 {% endif %}
 
+{% if checkout_number %}<div class="banner banner-info">Vorausgewählt: die noch anforderbaren Dienste aus Check-out Nr. {{ checkout_number }}.</div>{% endif %}
 <form method="get" class="filters">
   <select name="zahler" aria-label="Zahler">
     <option value="">Alle Zahler</option>

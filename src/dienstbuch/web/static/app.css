@@ -160,3 +160,5 @@ button.link.quick { font-size: .85em; margin: 0; }
 /* payment edit: moving services from other payments */
 .select-group.moving header { background: var(--db-warn-bg); color: var(--db-warn-fg); }
 button.small { width: auto; padding: .2rem .6rem; font-size: .85em; margin: .4rem 0 0; }
+
+button.link.quit { margin: 0; }

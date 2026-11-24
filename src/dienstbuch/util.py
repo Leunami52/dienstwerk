@@ -145,3 +145,45 @@ def fsync_dir(path: Path) -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+# ---------------------------------------------------------------- base45 (RFC 9285) – compact text for QR codes
+
+_B45 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+_B45_INDEX = {c: i for i, c in enumerate(_B45)}
+
+
+def base45_encode(data: bytes) -> str:
+    out = []
+    for i in range(0, len(data) - 1, 2):
+        n = data[i] * 256 + data[i + 1]
+        c, n = divmod(n, 45 * 45)
+        b, a = divmod(n, 45)
+        out += [_B45[a], _B45[b], _B45[c]]
+    if len(data) % 2:
+        b, a = divmod(data[-1], 45)
+        out += [_B45[a], _B45[b]]
+    return "".join(out)
+
+
+def base45_decode(text: str) -> bytes:
+    try:
+        values = [_B45_INDEX[c] for c in text]
+    except KeyError as e:
+        raise ValueError(f"Ungültiges Zeichen {e.args[0]!r}") from None
+    out = bytearray()
+    for i in range(0, len(values), 3):
+        chunk = values[i:i + 3]
+        if len(chunk) == 3:
+            n = chunk[0] + chunk[1] * 45 + chunk[2] * 45 * 45
+            if n > 0xFFFF:
+                raise ValueError("Ungültige base45-Daten")
+            out += bytes(divmod(n, 256))
+        elif len(chunk) == 2:
+            n = chunk[0] + chunk[1] * 45
+            if n > 0xFF:
+                raise ValueError("Ungültige base45-Daten")
+            out.append(n)
+        else:
+            raise ValueError("Ungültige Länge der base45-Daten")
+    return bytes(out)

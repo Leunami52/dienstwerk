@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Check-out Nr. {{ row.number }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('checkouts.index') }}">← Check-outs</a></p>
+<div class="page-head">
+  <h2>Check-out Nr. {{ row.number }} <small class="muted">({{ labels[row.kind] }}, {{ row.created_at[:10]|date_de }})</small></h2>
+  <div>
+    {% if present %}<a href="{{ url_for('checkouts.download', checkout_id=row.id, fmt='pdf') }}" role="button">PDF öffnen</a>
+    <a href="{{ url_for('requests.new', checkout=row.id) }}" role="button" class="secondary outline">Anforderung aus diesen Diensten</a>{% endif %}
+  </div>
+</div>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th class="num">Nr.</th><th>Datum</th><th>Ort</th><th class="num">Betrag</th><th>Abr.</th><th>bezahlt</th><th>Notiz</th><th>Änderung</th></tr></thead>
+  <tbody>
+  {% for s in items %}
+    <tr>
+      <td class="num"><a href="{{ url_for('services.edit', service_id=s.service_id) }}">{{ s.nr }}</a></td>
+      <td class="nowrap">{{ s.date|date_de }}</td><td>{{ s.venue.name }}</td><td class="num">{{ s.fee|cents }}</td>
+      <td>{{ "bar" if s.settlement == 'cash' else "Formular" }}</td>
+      <td>{% if s.payment %}{{ s.payment.received_on|date_de or "ja" }}{% endif %}</td>
+      <td>{{ s.note or "" }}</td><td>{{ s.change }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">So wurde der Stand damals gedruckt. Prüfsumme der PDF-Datei: <code>{{ row.file_sha256[:16] }}</code></p>
+{% endblock %}
