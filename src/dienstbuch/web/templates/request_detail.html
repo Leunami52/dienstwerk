@@ -8,7 +8,8 @@
   <header>
     <strong>Anforderung Nr. {{ row.number }}</strong> <span class="badge rq-{{ row.status }}">{{ labels[row.status] }}</span>
   </header>
-  <p>{{ payer.name }} ({{ payer.short_name }}) · Monat {{ row.period[5:] }}/{{ row.period[:4] }} ·
+  <p>{{ payer.name }} ({{ payer.short_name }}) · {{ "Quartal" if row.form_type == 'quarter' else "Monat" }} {{ row|request_period }}
+    ({{ "Quartalsformular" if row.form_type == 'quarter' else "Monatsformular" }}) ·
     {% if row.origin == 'imported' %}aus dem CSV-Import{% elif row.origin == 'manual' %}von Hand ausgefülltes Formular{% else %}erzeugtes Formular{% endif %}</p>
   {% if row.status == 'submitted' %}<p>Eingereicht am {{ row.submitted_on|date_de if row.submitted_on else "(Datum unbekannt)" }}.</p>{% endif %}
 
@@ -56,7 +57,7 @@
     <header><strong>Status</strong></header>
     {% if row.status == 'draft' %}
       <form method="post" action="{{ url_for('requests.submit', request_id=row.id) }}">{{ csrf() }}
-        <label>Eingereicht am <input type="date" name="date" value="{{ today }}"></label>
+        <label>Eingereicht am <input type="text" name="date" value="{{ today|date_input }}" class="date-de" inputmode="numeric" placeholder="TT.MM.JJJJ" autocomplete="off"></label>
         <button>Als eingereicht markieren</button>
       </form>
     {% elif row.status == 'submitted' %}

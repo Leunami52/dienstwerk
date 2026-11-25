@@ -20,11 +20,11 @@
     <input type="hidden" name="service_id" value="{{ row.id }}">
     <div class="grid">
       <label>Datum
-        <input type="date" name="date" value="{{ v.date }}" required{% if e.date %} aria-invalid="true"{% endif %}>
+        <input type="text" name="date" value="{{ v.date|date_input }}" class="date-de" inputmode="numeric" placeholder="TT.MM.JJJJ" autocomplete="off" required{% if e.date %} aria-invalid="true"{% endif %}>
         {{ error_for("date", e) }}
       </label>
       <label>Beginn
-        <input type="time" name="start_time" value="{{ v.start_time }}"{% if e.start_time %} aria-invalid="true"{% endif %}>
+        <input type="text" name="start_time" value="{{ v.start_time }}" class="time-de" inputmode="numeric" placeholder="HH:MM" autocomplete="off"{% if e.start_time %} aria-invalid="true"{% endif %}>
         {{ error_for("start_time", e) }}
       </label>
     </div>
@@ -79,7 +79,7 @@
     {% if requests %}
       <ul>
       {% for r in requests %}
-        <li><a href="{{ url_for('requests.detail', request_id=r.id) }}">Anforderung Nr. {{ r.number }}</a> ({{ r.payer_short }}, {{ r.period }}):
+        <li><a href="{{ url_for('requests.detail', request_id=r.id) }}">Anforderung Nr. {{ r.number }}</a> ({{ r.payer_short }}, {{ r|request_period }}):
           {% if r.status == 'submitted' %}eingereicht {{ r.submitted_on|date_de or "(Datum unbekannt)" }}
           {% elif r.status == 'draft' %}Entwurf{% else %}verworfen{% endif %}
           – {{ r.amount_cents|cents }}</li>

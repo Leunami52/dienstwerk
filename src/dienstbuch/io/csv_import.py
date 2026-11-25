@@ -520,15 +520,16 @@ def _apply(conn: sqlite3.Connection, plan: _Plan, report: ImportReport) -> None:
 
 def _post_checks(conn: sqlite3.Connection, plan: _Plan, sfile: str, report: ImportReport) -> None:
     dates = {s.date for s in plan.services}
-    for date, _total in rules.day_totals_over_limit(conn):
-        if date in dates and (advice := rules.day_limit_advice(conn, date)):
+    for date, payer_id, _total in rules.day_totals_over_limit(conn):
+        if date in dates and (advice := rules.day_limit_advice(conn, date, payer_id=payer_id)):
             report.warnings.append(Issue(sfile, None, None, "Tageslimit – " + rules.advice_text(advice)))
     year_limit = int(settings.get(conn, "limit_year_cents"))
     years = {d[:4] for d in dates}
-    for year, totals in rules.year_totals(conn).items():
-        if year in years and totals["by_service_date"] > year_limit:
+    for u in rules.year_limit_usage(conn):
+        if u["year"] in years and u["by_service_date"] > year_limit:
+            who = f" ({u['payer']})" if u["payer"] else ""
             report.warnings.append(Issue(sfile, None, None,
-                f"{year}: Summe {fmt_cents(totals['by_service_date'])} überschreitet die Jahresgrenze von {fmt_cents(year_limit)}."))
+                f"{u['year']}{who}: Summe {fmt_cents(u['by_service_date'])} überschreitet die Jahresgrenze von {fmt_cents(year_limit)}."))
 
 
 def import_csv(

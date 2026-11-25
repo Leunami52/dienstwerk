@@ -16,7 +16,9 @@ from importlib import resources
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-DEFAULT_TEMPLATE = "linz_kfp_v1"
+DEFAULT_TEMPLATE = "linz_kfp_v1"          # monthly form
+QUARTER_TEMPLATE = "linz_kfp_q_v1"        # quarterly form (1–8 days)
+TEMPLATE_FOR = {"month": DEFAULT_TEMPLATE, "quarter": QUARTER_TEMPLATE}
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -33,9 +35,16 @@ class FormTemplate:
     vml: str
     max_day_cents: int
     cells: dict[str, str]
-    first_row: int
-    columns: tuple[str, ...]
     checkboxes: dict[str, dict[str, str]]
+    layout: str = "month"                       # "month": one cell per day of the month; "quarter": date/amount rows
+    first_row: int = 0
+    columns: tuple[str, ...] = ()
+    date_cells: tuple[str, ...] = ()
+    amount_cells: tuple[str, ...] = ()
+
+    @property
+    def max_rows(self) -> int:
+        return len(self.date_cells)
 
     def day_cell(self, day: int) -> str:
         if not 1 <= day <= 31:
@@ -49,12 +58,15 @@ def load_template(template_id: str = DEFAULT_TEMPLATE) -> FormTemplate:
     path = Path(str(root / "template.xlsx"))
     if hashlib.sha256(path.read_bytes()).hexdigest() != spec["sha256"]:
         raise FormError(f"Die Formularvorlage {template_id} wurde verändert – sie wird aus Sicherheitsgründen nicht verwendet.")
-    return FormTemplate(
+    layout = spec.get("layout", "month")
+    common = dict(
         id=spec["id"], name=spec["name"], path=path, sheet=spec["sheet"], vml=spec["vml"],
         max_day_cents=int(spec["max_day_cents"]), cells=dict(spec["cells"]),
-        first_row=int(spec["days"]["first_row"]), columns=tuple(spec["days"]["columns"]),
-        checkboxes={k: dict(v) for k, v in spec["checkboxes"].items()},
+        checkboxes={k: dict(v) for k, v in spec["checkboxes"].items()}, layout=layout,
     )
+    if layout == "quarter":
+        return FormTemplate(**common, date_cells=tuple(spec["rows"]["dates"]), amount_cells=tuple(spec["rows"]["amounts"]))
+    return FormTemplate(**common, first_row=int(spec["days"]["first_row"]), columns=tuple(spec["days"]["columns"]))
 
 
 @dataclass
@@ -64,9 +76,10 @@ class FormData:
     birth_date: str                   # TT.MM.JJJJ
     address: str
     activity: str
-    month_name: str                   # "Juli"
-    year: int
-    day_amounts: dict[int, int] = field(default_factory=dict)  # day of month → cents
+    month_name: str = ""              # monthly form: "Juli"
+    year: int = 0                     # monthly form
+    day_amounts: dict[int, int] = field(default_factory=dict)  # monthly form: day of month → cents
+    entries: list[tuple[str, int]] = field(default_factory=list)  # quarterly form: (TT.MM.JJJJ, cents), chronological
     payment_method: str = "transfer"  # or "cash"
     iban: str = ""
     bic: str = ""
@@ -75,7 +88,7 @@ class FormData:
 
     @property
     def total_cents(self) -> int:
-        return sum(self.day_amounts.values())
+        return sum(self.day_amounts.values()) + sum(c for _, c in self.entries)
 
 
 def euro_number(cents: int) -> str:
@@ -130,10 +143,14 @@ def _set_vml_checked(vml: str, shape: str, checked: bool) -> str:
 
 
 def fill(template: FormTemplate, data: FormData) -> bytes:
-    for day, cents in data.day_amounts.items():
+    amounts = list(data.day_amounts.items()) + [(d, c) for d, c in data.entries]
+    for day, cents in amounts:
         if cents > template.max_day_cents:
-            raise FormError(f"Am {day}. ergäben sich {euro_number(cents)} € – das Formular erlaubt höchstens "
+            where = f"Am {day}." if isinstance(day, int) else f"Am {day}"
+            raise FormError(f"{where} ergäben sich {euro_number(cents)} € – das Formular erlaubt höchstens "
                             f"{euro_number(template.max_day_cents)} € pro Tag.")
+    if template.layout == "quarter" and len(data.entries) > template.max_rows:
+        raise FormError(f"Das Quartalsformular hat nur {template.max_rows} Zeilen – {len(data.entries)} Tage passen nicht.")
     if data.payment_method not in ("transfer", "cash"):
         raise FormError(f"Unbekannte Zahlungsart {data.payment_method}")
 
@@ -149,11 +166,18 @@ def fill(template: FormTemplate, data: FormData) -> bytes:
         sheet = _set_cell(sheet, c["birth_date"], data.birth_date)
         sheet = _set_cell(sheet, c["address"], data.address)
         sheet = _set_cell(sheet, c["activity"], data.activity)
-        sheet = _set_cell(sheet, c["month"], data.month_name)
-        sheet = _set_cell(sheet, c["year"], data.year, number=True)
-        for day in range(1, 32):
-            cents = data.day_amounts.get(day)
-            sheet = _set_cell(sheet, template.day_cell(day), euro_number(cents) if cents else None, number=True)
+        if template.layout == "quarter":
+            # Dates as text: the template's date cells are formatted mm-dd-yy, a real date would show US-style.
+            for i, (date_cell, amount_cell) in enumerate(zip(template.date_cells, template.amount_cells)):
+                date_text, cents = data.entries[i] if i < len(data.entries) else (None, None)
+                sheet = _set_cell(sheet, date_cell, date_text)
+                sheet = _set_cell(sheet, amount_cell, euro_number(cents) if cents else None, number=True)
+        else:
+            sheet = _set_cell(sheet, c["month"], data.month_name)
+            sheet = _set_cell(sheet, c["year"], data.year, number=True)
+            for day in range(1, 32):
+                cents = data.day_amounts.get(day)
+                sheet = _set_cell(sheet, template.day_cell(day), euro_number(cents) if cents else None, number=True)
         sheet = _set_cached_value(sheet, c["total"], euro_number(data.total_cents))
         transfer = data.payment_method == "transfer"
         sheet = _set_cell(sheet, c["iban"], data.iban if transfer else "")

@@ -10,6 +10,8 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from ..domain.checkouts import CHANGE_FROM_CODE, CHANGE_LABELS, KIND_LABELS, canonical
 from ..domain.payments import METHOD_LABELS
 from ..domain.rules import SETTLEMENT_LABELS, WEEKDAYS
+from ..domain.requests import period_label
+from ..domain.restore import request_fields
 from ..domain.services import STATUS_LABELS
 from ..io.checkout_codec import encode_qr_texts
 from ..util import fmt_cents, fmt_date, parse_utc
@@ -34,9 +36,13 @@ def view_model(payload: dict) -> dict:
     number, kind, created_at, sources = payload["co"]
     payments = {z[0]: {"key": z[0], "received_on": z[1], "amount": z[2], "method": METHOD_LABELS.get(z[3], z[3]),
                        "payer": z[4], "reference": z[5], "note": z[6], "services": []} for z in payload["Z"]}
-    requests = {r[0]: {"nr": r[0], "payer": r[1], "period": r[2], "status": REQUEST_STATUS.get(r[3], r[3]),
-                       "raw_status": r[3], "submitted_on": r[4], "origin": r[5], "services": [], "total": 0}
-                for r in payload["R"]}
+    requests = {}
+    for row in payload["R"]:
+        nr, payer, period, status, submitted_on, origin, form_type, part, parts = request_fields(row)
+        requests[nr] = {"nr": nr, "payer": payer, "period": period, "status": REQUEST_STATUS.get(status, status),
+                        "raw_status": status, "submitted_on": submitted_on, "origin": origin, "services": [], "total": 0,
+                        "label": period_label(form_type, period, part, parts),
+                        "form": "Quartal" if form_type == "quarter" else "Monat"}
     services, years = [], {}
     for s in payload["S"]:
         nr, date, time, venue, payer, fee, settlement, note, zkey, reqs, change_code, deleted = s

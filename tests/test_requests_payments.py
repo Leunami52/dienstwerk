@@ -33,7 +33,7 @@ def data(db):
 
 
 def test_groups_one_form_per_payer_and_month(db, data):
-    groups = requests.build_groups(db, data[:4])
+    groups = requests.build_groups(db, data[:4], mode="month")
     assert [(g.payer_short, g.period, g.total) for g in groups] == [
         ("Eidenberg", "2026-01", 4000), ("Musterort", "2026-01", 2000), ("Eidenberg", "2026-02", 2000)]
     assert groups[0].day_amounts == {6: 2000, 11: 2000}
@@ -48,8 +48,8 @@ def test_zero_fee_and_paid_services_are_rejected(db, data):
 
 
 def test_create_submit_void_and_file_names(db, data, tmp_path):
-    groups = requests.build_groups(db, data[:3])
-    created = requests.create_requests(db, groups, template=load_template(), profile=PROFILE,
+    groups = requests.build_groups(db, data[:3], mode="month")
+    created = requests.create_requests(db, groups, profile=PROFILE,
                                        options=FormOptions("", "2026-02-02", "transfer"), data_dir=tmp_path)
     assert [c.file_name for c in created] == ["requests/2026/Muster_Eidenberg_2026_Jän.xlsx",
                                               "requests/2026/Muster_Musterort_2026_Jän.xlsx"]
@@ -65,7 +65,7 @@ def test_create_submit_void_and_file_names(db, data, tmp_path):
     assert status(db)[3] == "open"
 
     # same payer and month again (after voiding) → a new, unique file name
-    again = requests.create_requests(db, requests.build_groups(db, [data[2]]), template=load_template(),
+    again = requests.create_requests(db, requests.build_groups(db, [data[2]], mode="month"),
                                      profile=PROFILE, options=FormOptions(), data_dir=tmp_path)
     assert again[0].file_name == "requests/2026/Muster_Musterort_2026_Jän_2.xlsx"
 
@@ -73,11 +73,10 @@ def test_create_submit_void_and_file_names(db, data, tmp_path):
 def test_day_limit_blocks_generation(db, data, tmp_path):
     venue = db.execute("SELECT venue_id FROM service WHERE id = ?", (data[0],)).fetchone()[0]
     extra = services.create_service(db, date="2026-01-06", venue_id=venue, note="Abendmesse")
-    groups = requests.build_groups(db, [data[0], extra])
+    groups = requests.build_groups(db, [data[0], extra], mode="month")
     assert groups[0].problems and groups[0].problem_dates == ["2026-01-06"]
     with pytest.raises(RequestError, match="Tageslimit"):
-        requests.create_requests(db, groups, template=load_template(), profile=PROFILE, options=FormOptions(),
-                                 data_dir=tmp_path)
+        requests.create_requests(db, groups, profile=PROFILE, options=FormOptions(), data_dir=tmp_path)
     assert not list(tmp_path.rglob("*.xlsx"))
 
 
@@ -93,23 +92,23 @@ def test_failed_generation_removes_written_files(db, data, tmp_path, monkeypatch
 
     monkeypatch.setattr(requests, "fill", flaky)
     with pytest.raises(RuntimeError):
-        requests.create_requests(db, requests.build_groups(db, data[:3]), template=load_template(), profile=PROFILE,
+        requests.create_requests(db, requests.build_groups(db, data[:3], mode="month"), profile=PROFILE,
                                  options=FormOptions(), data_dir=tmp_path)
     assert not list(tmp_path.rglob("*.xlsx"))
 
 
 def test_regenerate_and_manual(db, data, tmp_path):
-    count = requests.mark_manual(db, data[:2], "2026-02-01")
+    count = requests.mark_manual(db, data[:2], "2026-02-01", mode="month")
     assert count == 1 and status(db)[1] == "requested"
     rid = db.execute("SELECT id FROM pay_request").fetchone()[0]
-    rel = requests.regenerate(db, rid, template=load_template(), profile=PROFILE, data_dir=tmp_path)
+    rel = requests.regenerate(db, rid, profile=PROFILE, data_dir=tmp_path)
     assert (tmp_path / rel).exists()
     assert db.execute("SELECT file_sha256 IS NOT NULL FROM pay_request").fetchone()[0] == 1
 
 
 def test_month_abbreviations_follow_settings(db, data, tmp_path):
     settings.set(db, "form.filename_pattern", "{year}-{month}_{payer_short}.xlsx")
-    g = requests.build_groups(db, [data[3]])[0]
+    g = requests.build_groups(db, [data[3]], mode="month")[0]
     assert requests.file_name(db, PROFILE, g, tmp_path) == "requests/2026/2026-02_Eidenberg.xlsx"
 
 
@@ -139,8 +138,8 @@ def test_migration_from_v1_keeps_data(tmp_path):
             VALUES ('r', 1, 'p', '2025-01', 'submitted', 'imported', 'x', 'x');
         INSERT INTO request_item (request_id, service_id, amount_cents, created_at) VALUES ('r', 's', 2000, 'x');
     """)
-    assert migrate(conn) == [2, 3]
-    assert schema_version(conn) == 3
+    assert migrate(conn) == [2, 3, 4]
+    assert schema_version(conn) == 4
     assert tuple(conn.execute("SELECT number, form_json FROM pay_request").fetchone()) == (1, None)
     assert tuple(conn.execute("SELECT number, settlement, status FROM v_service").fetchone()) == (1, "form", "requested")
     assert conn.execute("SELECT default_settlement FROM venue").fetchone()[0] == "form"

@@ -76,10 +76,10 @@
 {% if v.requests %}
 <h2>Anforderungen</h2>
 <table>
-  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Monat</th><th>Status</th><th>eingereicht</th><th class="num">Summe*</th><th>Dienste*</th></tr></thead>
+  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Summe*</th><th>Dienste*</th></tr></thead>
   <tbody>
   {% for r in v.requests %}
-    <tr><td class="num">{{ r.nr }}</td><td>{{ r.payer }}</td><td>{{ r.period[5:] }}/{{ r.period[:4] }}</td><td>{{ r.status }}</td>
+    <tr><td class="num">{{ r.nr }}</td><td>{{ r.payer }}</td><td>{{ r.label }} <span class="muted">({{ r.form }})</span></td><td>{{ r.status }}</td>
       <td>{{ r.submitted_on|date_de if r.submitted_on else "" }}</td><td class="num">{{ r.total|cents }}</td><td>{{ r.services|join(", ") }}</td></tr>
   {% endfor %}
   </tbody>

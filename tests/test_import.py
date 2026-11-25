@@ -123,11 +123,23 @@ def test_second_import_continues_and_rejects_existing_numbers(db, tmp_path):
 
 
 def test_warnings_for_day_limit_and_zero_fee_details(db, tmp_path):
-    text = "nr;date;venue;fee;paid_on\n1;01.06.2025;A;;\n2;01.06.2025;B;;\n3;02.06.2025;A;0;x\n"
+    text = ("nr;date;time;venue;fee;paid_on\n1;01.06.2025;09:00;A;;\n2;01.06.2025;18:00;A;;\n"
+            "3;01.06.2025;10:00;B;;\n4;02.06.2025;10:00;A;0;x\n")
     report = import_csv(db, write(tmp_path, "s.csv", text), auto_venues=True)
     assert report.ok
     messages = " | ".join(w.message for w in report.warnings)
-    assert "Tageslimit" in messages and "Betrag 0 €" in messages
+    assert "Tageslimit" in messages and "(A)" in messages and "Betrag 0 €" in messages
+    assert "(B)" not in messages  # per payer: B has only 20 € that day
+
+
+def test_day_limit_over_all_payers_when_configured(db, tmp_path):
+    from dienstbuch.domain import settings
+
+    settings.set(db, "limit_scope", "total")
+    text = "nr;date;time;venue\n1;01.06.2025;09:00;A\n2;01.06.2025;10:00;B\n"
+    report = import_csv(db, write(tmp_path, "s.csv", text), auto_venues=True)
+    messages = " | ".join(w.message for w in report.warnings)
+    assert "Tageslimit" in messages and "pro Tag sind" in messages
 
 
 def test_not_utf8(db, tmp_path):

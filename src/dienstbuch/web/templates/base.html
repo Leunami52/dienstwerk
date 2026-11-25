@@ -37,6 +37,25 @@
   {% if merge_notices %}
     <div class="banner banner-info" role="status">Beim Zusammenführen von Änderungen anderer Geräte gab es {{ merge_notices }} Hinweis(e). <a href="{{ url_for('sync.index') }}">Ansehen</a></div>
   {% endif %}
+  {% if quarter %}
+    {% for r in quarter.due %}
+      <div class="banner banner-info quarter-banner" role="status">
+        <strong>Quartal {{ r.label }} ist vorbei</strong> – {{ r.count }} offiziell bezahlte{{ "r" if r.count == 1 }} Dienst{{ "e" if r.count != 1 }}
+        ({{ r.total|cents }}) {{ "ist" if r.count == 1 else "sind" }} noch nicht eingereicht. Bitte bis <strong>{{ r.deadline.strftime('%d.%m.%Y') }}</strong>
+        die Quartalsformulare erstellen und einreichen.
+        {% if r.drafts %}({{ r.drafts }} davon schon als Entwurf – nach dem Abgeben <a href="{{ url_for('requests.index', status='draft') }}">als „eingereicht“ markieren</a>.){% endif %}
+        {% if r.count > r.drafts %}<a href="{{ url_for('requests.new', quartal=r.key) }}">Jetzt erstellen</a>{% endif %}
+      </div>
+    {% endfor %}
+    {% if quarter.overdue %}
+      <div class="banner banner-error quarter-banner" role="alert">
+        <strong>Überfällig:</strong> Für
+        {% for r in quarter.overdue %}<a href="{{ url_for('requests.new', quartal=r.key) if r.count > r.drafts else url_for('requests.index', status='draft') }}">{{ r.label }}</a>
+          ({{ r.count }} Dienst{{ "e" if r.count != 1 }}, {{ r.total|cents }}{% if r.drafts %}, davon {{ r.drafts }} im Entwurf{% endif %}){{ ", " if not loop.last }}{% endfor %}
+        wurde die 2-Wochen-Frist nach Quartalsende überschritten – die Quartalsformulare sind noch nicht eingereicht.
+      </div>
+    {% endif %}
+  {% endif %}
   <div id="reload-banner" class="banner banner-info" role="status" hidden>Auf einem anderen Gerät wurde etwas geändert. <a href="">Seite neu laden</a> (nicht gespeicherte Eingaben gehen verloren).</div>
 
   {% with messages = get_flashed_messages(with_categories=true) %}

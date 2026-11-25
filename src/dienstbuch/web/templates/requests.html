@@ -5,7 +5,7 @@
   <h2>Anforderungen</h2>
   <a href="{{ url_for('requests.new') }}" role="button">Neue Anforderung erstellen{% if open_count %} ({{ open_count }} offene Dienste){% endif %}</a>
 </div>
-<p class="muted">Eine Anforderung ist ein Formular für einen Zahler und einen Monat. Erzeugte Formulare sind zuerst
+<p class="muted">Eine Anforderung ist ein Formular für einen Zahler und einen Monat (Monatsformular) oder ein Quartal (Quartalsformular, bis zu 8 Tage). Erzeugte Formulare sind zuerst
   <em>Entwürfe</em>. Die Dienste gelten erst als angefordert, wenn du die Anforderung als „eingereicht“ markierst.</p>
 
 <form method="get" class="filters">
@@ -18,13 +18,13 @@
 
 <div class="overflow-auto">
 <table class="striped">
-  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Monat</th><th>Status</th><th>eingereicht</th><th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th><th>Datei</th></tr></thead>
+  <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th><th>Datei</th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
       <td class="num"><a href="{{ url_for('requests.detail', request_id=r.id) }}">{{ r.number }}</a></td>
       <td>{{ r.payer_short }}</td>
-      <td>{{ r.period[5:] }}/{{ r.period[:4] }}</td>
+      <td>{{ r|request_period }}{% if r.form_type == 'quarter' %} <small class="muted">Quartal</small>{% endif %}</td>
       <td><span class="badge rq-{{ r.status }}">{{ labels[r.status] }}</span>{% if r.origin != 'generated' %} <small class="muted">({{ "importiert" if r.origin == 'imported' else "von Hand" }})</small>{% endif %}</td>
       <td>{{ r.submitted_on|date_de if r.submitted_on else ("unbekannt" if r.status == 'submitted' else "") }}</td>
       <td class="num">{{ r.count }}</td>

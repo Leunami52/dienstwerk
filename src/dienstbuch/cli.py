@@ -243,13 +243,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         gaps = rules.number_gaps(conn)
         if gaps:
             print(f"Lücken in der Nummerierung:   {', '.join(str(a) if a == b else f'{a}–{b}' for a, b in gaps)}")
-        for date, _total in rules.day_totals_over_limit(conn):
-            if advice := rules.day_limit_advice(conn, date):
+        for date, payer_id, _total in rules.day_totals_over_limit(conn):
+            if advice := rules.day_limit_advice(conn, date, payer_id=payer_id):
                 print(f"Warnung: Tageslimit – {rules.advice_text(advice)}")
         year_limit = int(settings.get(conn, "limit_year_cents"))
-        for year, t in rules.year_totals(conn).items():
-            marker = "  ← über der Jahresgrenze!" if max(t.values()) > year_limit else ""
-            print(f"{year}: Dienste {fmt_cents(t['by_service_date'])}, erhalten {fmt_cents(t['by_payment_date'])}"
+        scope = "pro Zahler" if rules.limit_per_payer(conn) else "für alle Zahler zusammen"
+        print(f"Grenzen gelten {scope}.")
+        for u in rules.year_limit_usage(conn):
+            marker = "  ← über der Jahresgrenze!" if u["used"] > year_limit else ""
+            who = f" {u['payer']}" if u["payer"] else ""
+            print(f"{u['year']}{who}: Dienste {fmt_cents(u['by_service_date'])}, erhalten {fmt_cents(u['by_payment_date'])}"
                   f" (Grenze {fmt_cents(year_limit)}){marker}")
         for p in rules.payment_mismatches(conn):
             print(f"Warnung: Zahlung vom {fmt_date(p['received_on']) or '?'} über {fmt_cents(p['amount_cents'])} "

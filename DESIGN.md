@@ -4,7 +4,7 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v1.0** (released 2026-11-24, schema version 3). M1–M4 + launcher implemented; decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
+Status: **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
 
 ---
 
@@ -38,9 +38,13 @@ transparency and simplicity do.
 From `Monat_Formular_kleines_Freiwilligenpauschale_Diözese-Linz.xlsx`:
 
 1. **One form = one payer × one calendar month.** Example file name: `Muster_Eidenberg_2026_Jul.xlsx`.
+   There is also a **quarterly form** ("QUARTALS-Aufzeichnung", 1–8 Tage): one per payer × quarter, 8 rows of
+   date + amount (left column B11–B14, then right column O11–O14), no month/year fields, same personal-data
+   cells and checkboxes. **It is preferred** (§8.1).
 2. **Amounts are entered per calendar day, not per service.** Several services on the same day for the
    same payer are summed into one day cell.
-3. **Legal limits** (printed on the form, enforced by its cell validation): **max €30 per day**,
+3. **Legal limits** (printed on the form, enforced by its cell validation; applied **per payer** by default,
+   or for all payers together – setting `limit_scope`, §8.4): **max €30 per day**,
    **max €1,000 per calendar year** (kleines Freiwilligenpauschale). Both values are stored as
    settings, because the law may change.
 4. The form asks for personal data (name, social security number, birth date, address, IBAN, optional BIC),
@@ -540,6 +544,16 @@ UI strings live in one place so the language (English/German) can be switched ea
 
 ### 8.1 Request form generation (R9)
 
+**Which form (1.1):** services of a quarter that has **already ended** go on the **quarterly form**; services of
+the running quarter on the monthly form ("Formular: automatisch"; can be overridden to always monthly or always
+quarterly). A quarterly form holds up to **8 days**. More days are split **chronologically** into several forms,
+"Teil 1", "Teil 2" … Rows are always in date order, and several services of one day share a row (day sum). File
+names follow the monthly pattern with `{mon}` = `Q1`…`Q4`, plus `_Teil1`… when split, e.g.
+`Muster_Eidenberg_2026_Q1_Teil1.xlsx`. Requests store `form_type` ('month'|'quarter'), `part`/`parts`
+(migration `0004`), with `period` = first month of the quarter. The quarterly template is
+`forms/templates/linz_kfp_q_v1/` (verified against `Muster_Eidenberg_2026_Jän-Mär.xlsx`). Its date
+cells are pre-formatted `mm-dd-yy`, so dates are written as text `TT.MM.JJJJ`, as in the example.
+
 1. **Selection.** Pick services manually or by filter (payer, year); "all services from check-out(s) #…"
    follows with M4. All open services are pre-ticked. Only `open` services can be selected by default. An **emergency toggle** also allows `draft`/`requested` ones.
    `settled` (€0) services are always excluded.
@@ -696,6 +710,28 @@ You can start transcribing paper records into CSV now, using the guide. M1 will 
 
 ---
 
+### 8.4 Quarter countdown and reminders (1.1)
+
+- The **overview** shows a countdown to the end of the running quarter and the submission target (quarter end
+  + 14 days), plus how many officially paid services of the quarter are not yet requested.
+- A **banner on every page** reminds about ended quarters with officially paid (form-settled, fee > 0) services
+  that are not yet submitted (open, or only in a draft): within 14 days after the quarter's end as a notice ("bitte
+  bis … einreichen", link to a pre-selection of that quarter's services); afterwards as a red **"Überfällig"**
+  warning. Cash services without the form are never reminded.
+
+**Limits per payer or in total** (setting `limit_scope`, default `payer`): the daily limit (€30) and the yearly
+limit (€1,000) count each payer separately, or all payers together. Applied everywhere: entry dialog, live
+warnings, import, `doctor`, overview (yearly bar shows the payer with the highest share), request preview.
+
+**Dates and times in the UI** are always `TT.MM.JJJJ` and 24-hour `HH:MM`. They're text fields (native browser
+date/time fields follow the browser's locale, e.g. MM/DD/YYYY and AM/PM), with a calendar button that opens the
+browser's date picker and writes the result back in German format. Shorthand is completed ("6.1." → 06.01. of
+the current year, "6.1.25", "930" → 09:30), and the server accepts the same.
+
+**Check-out data format v2** (1.1): requests carry form type and part. v1 check-outs (1.0) are still read and
+restore their requests as monthly. Snapshots only gain these fields for quarterly requests, so existing monthly
+entries don't appear as "changed".
+
 ## 12. Decisions (2026-11-24)
 
 1. **File name month format**: German abbreviations `Jän Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez`.
@@ -706,3 +742,9 @@ You can start transcribing paper records into CSV now, using the guide. M1 will 
 4. **Signature**: your name is typed into the signature field.
 5. **UI language**: German (UI and CLI messages; code and identifiers stay English).
 6. **Name**: `dienstbuch`.
+7. **Quarterly form preferred** (2026-11-26): ended quarters → quarterly form automatically; split into
+   parts of 8 days chronologically; file names `…_Q1.xlsx` / `…_Q1_Teil1.xlsx`.
+8. **Reminders**: notice within 2 weeks after a quarter ends, "überfällig" warning afterwards, only for
+   officially paid services.
+9. **Limits per payer** by default; switchable to "all payers together".
+10. **German date/time format everywhere** (TT.MM.JJJJ, 24 h), independent of the browser.

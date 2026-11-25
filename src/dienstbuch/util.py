@@ -187,3 +187,31 @@ def base45_decode(text: str) -> bytes:
         else:
             raise ValueError("Ungültige Länge der base45-Daten")
     return bytes(out)
+
+
+# ---------------------------------------------------------------- lenient input for the web forms (always German format)
+
+_DATE_SHORT = re.compile(r"^(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?$")
+
+
+def parse_date_input(text: str, today: dt.date | None = None) -> str:
+    """Like parse_date, plus shorthand typed into forms: '6.1.' / '6.1' (current year), '6.1.25'."""
+    s = text.strip()
+    m = _DATE_SHORT.match(s)
+    if m and (m.group(3) is None or len(m.group(3)) == 2):
+        year = (today or dt.date.today()).year if m.group(3) is None else 2000 + int(m.group(3))
+        s = f"{int(m.group(1))}.{int(m.group(2))}.{year}"
+    return parse_date(s)
+
+
+def parse_time_input(text: str) -> str:
+    """Like parse_time, plus shorthand: '930' → 09:30, '18' → 18:00, '9h30', '9 Uhr'."""
+    s = text.strip().lower().replace("uhr", "").strip().replace("h", ":")
+    if re.fullmatch(r"\d{3,4}", s):
+        s = f"{s[:-2]}:{s[-2:]}"
+    elif re.fullmatch(r"\d{1,2}:?", s):
+        s = f"{s.rstrip(':')}:00"
+    try:
+        return parse_time(s)
+    except ValueError:
+        raise ValueError(f"„{text}“ ist keine gültige Uhrzeit (erwartet HH:MM, 24-Stunden)") from None

@@ -1,4 +1,4 @@
-# Things to try – version 1.0
+# Things to try – version 1.1
 
 Please note anything that is wrong, confusing or badly worded. For errors, copy the terminal output.
 You've tried parts already – sections J and K are new in 0.9. **First reinstall once** (new libraries): `uv tool install --editable --reinstall .`
@@ -139,3 +139,17 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 58. `dienstbuch launcher install`, then start "Dienstbuch" from the application menu: the browser opens.
     Clicking it again opens the browser on the running instance. *Beenden* stops it.
 59. Rename the data folder temporarily and start from the menu: you should get a notification instead of nothing.
+
+## M. New in 1.1
+
+60. **Dates/times:** every date field shows `TT.MM.JJJJ`, every time `HH:MM` (24 h) – also in your browser. Try the
+    calendar button, and shorthand: "6.1." (→ this year), "6.1.25", "930", "18".
+61. **Quarterly form:** select services from an *ended* quarter → the preview offers a *Quartalsformular*
+    (`…_2026_Q3.xlsx`); with more than 8 days → `…_Q3_Teil1.xlsx`, `…_Teil2.xlsx`, dates in chronological order.
+    Open a generated file in Excel/LibreOffice: is it what you'd hand in?
+62. Services of the *running* quarter still get monthly forms; "Formular: Monatsformular/Quartalsformular" overrides.
+63. **Reminder banner:** an ended quarter with unsubmitted official services shows a notice (first 2 weeks) or the red
+    "Überfällig" banner; its link pre-selects that quarter. After marking the forms "eingereicht" the banner disappears.
+64. **Countdown** on the Übersicht: days until the quarter ends and the submission date.
+65. **Limits:** *Einstellungen → Tageslimit und Jahresgrenze gelten … pro Zahler / für alle zusammen.* Two €20
+    services of different payers on one day: no warning per payer, a warning "für alle zusammen".

@@ -45,6 +45,7 @@ class DayService:
     fee_cents: int
     status: str = "open"
     settlement: str = "form"
+    payer_id: str | None = None
 
     @property
     def label(self) -> str:
@@ -73,6 +74,8 @@ class DayLimitAdvice:
     previous_total: int
     recommended: DayService | None
     options: list[DayService] = field(default_factory=list)  # services that can move to the previous day
+    payer_id: str | None = None        # set when limits apply per payer
+    payer: str | None = None           # short name, for texts
 
     @property
     def total(self) -> int:
@@ -98,21 +101,27 @@ def day_limit_advice(
     *,
     pending: DayService | None = None,
     exclude_id: str | None = None,
+    payer_id: str | None = None,
 ) -> DayLimitAdvice | None:
     """None if the day is within the limit; otherwise what can be done about it.
 
     `pending` is a service about to be saved; `exclude_id` the stored version of a service being edited.
     Only services settled through the form count – cash paid without the form has no limit.
+    With per-payer limits (setting `limit_scope`), only services of the same payer count; the payer comes
+    from `pending` or `payer_id`.
     """
     if pending is not None and pending.settlement != "form":
         return None
     limit = int(settings.get(conn, "limit_day_cents"))
+    per_payer = limit_per_payer(conn)
+    payer_id = (pending.payer_id if pending is not None and pending.payer_id else payer_id) if per_payer else None
+    payer_sql, payer_params = (" AND payer_id = ?", (payer_id,)) if payer_id else ("", ())
     services = [
         DayService(r["id"], r["number"], r["start_time"], r["venue_name"], r["note"], r["fee_cents"], r["status"],
-                   r["settlement"])
+                   r["settlement"], r["payer_id"])
         for r in conn.execute(
-            "SELECT * FROM v_service WHERE date = ? AND settlement = 'form' "
-            "ORDER BY start_time IS NULL, start_time, number", (date,)
+            "SELECT * FROM v_service WHERE date = ? AND settlement = 'form'" + payer_sql +
+            " ORDER BY start_time IS NULL, start_time, number", (date, *payer_params)
         )
         if r["id"] != exclude_id
     ]
@@ -122,8 +131,8 @@ def day_limit_advice(
         return None
     previous_total = conn.execute(
         "SELECT COALESCE(SUM(fee_cents), 0) FROM service WHERE deleted_at IS NULL AND settlement = 'form' "
-        "AND date = ? AND id IS NOT ?",
-        (previous_day(date), exclude_id),
+        "AND date = ? AND id IS NOT ?" + payer_sql,
+        (previous_day(date), exclude_id, *payer_params),
     ).fetchone()[0]
     options = [s for s in services if s.movable and previous_total + s.fee_cents <= limit]
     recommended = (
@@ -134,11 +143,17 @@ def day_limit_advice(
     if recommended is not None:
         options.remove(recommended)
         options.insert(0, recommended)
-    return DayLimitAdvice(date, limit, services, previous_total, recommended, options)
+    payer_short = None
+    if payer_id:
+        row = conn.execute("SELECT short_name FROM payer WHERE id = ?", (payer_id,)).fetchone()
+        payer_short = row[0] if row else None
+    return DayLimitAdvice(date, limit, services, previous_total, recommended, options, payer_id, payer_short)
 
 
 def advice_text(a: DayLimitAdvice) -> str:
-    text = (f"{day_label(a.date)}: zusammen {fmt_cents(a.total)} – pro Tag sind höchstens "
+    who = f" ({a.payer})" if a.payer else ""
+    per = "pro Tag und Zahler" if a.payer else "pro Tag"
+    text = (f"{day_label(a.date)}{who}: zusammen {fmt_cents(a.total)} – {per} sind höchstens "
             f"{fmt_cents(a.limit)} erlaubt.")
     if a.recommended is not None:
         number = f" (Nr. {a.recommended.number})" if a.recommended.number else ""
@@ -149,15 +164,58 @@ def advice_text(a: DayLimitAdvice) -> str:
     return text
 
 
-def day_totals_over_limit(conn: sqlite3.Connection) -> list[tuple[str, int]]:
-    """Days whose form-settled fees exceed the daily limit (kleines Freiwilligenpauschale: €30)."""
+def limit_per_payer(conn: sqlite3.Connection) -> bool:
+    """Whether the daily/yearly limits apply per payer (default) or to all payers together."""
+    return settings.get(conn, "limit_scope") != "total"
+
+
+def day_totals_over_limit(conn: sqlite3.Connection) -> list[tuple[str, str | None, int]]:
+    """(date, payer id or None, total) of days whose form-settled fees exceed the daily limit."""
     limit = int(settings.get(conn, "limit_day_cents"))
+    if limit_per_payer(conn):
+        rows = conn.execute(
+            "SELECT date, payer_id, SUM(fee_cents) FROM service WHERE deleted_at IS NULL AND settlement = 'form' "
+            "GROUP BY date, payer_id HAVING SUM(fee_cents) > ? ORDER BY date", (limit,))
+        return [(r[0], r[1], r[2]) for r in rows]
     rows = conn.execute(
         "SELECT date, SUM(fee_cents) FROM service WHERE deleted_at IS NULL AND settlement = 'form' "
-        "GROUP BY date HAVING SUM(fee_cents) > ? ORDER BY date",
-        (limit,),
-    )
-    return [(r[0], r[1]) for r in rows]
+        "GROUP BY date HAVING SUM(fee_cents) > ? ORDER BY date", (limit,))
+    return [(r[0], None, r[1]) for r in rows]
+
+
+def year_limit_usage(conn: sqlite3.Connection) -> list[dict]:
+    """Yearly-limit usage per year – and per payer when limits apply per payer.
+
+    Each entry: year, payer_id, payer (short name or None), by_service_date, by_payment_date, used (the larger).
+    Only form-settled services count (cash without the form has no limit).
+    """
+    if not limit_per_payer(conn):
+        return [dict(year=y, payer_id=None, payer=None, used=max(t.values()), **t) for y, t in year_totals(conn).items()]
+    usage: dict[tuple[str, str], dict] = {}
+    for year, pid, short, total in conn.execute(
+        "SELECT substr(s.date, 1, 4), s.payer_id, p.short_name, SUM(s.fee_cents) FROM service s "
+        "JOIN payer p ON p.id = s.payer_id WHERE s.deleted_at IS NULL AND s.settlement = 'form' GROUP BY 1, 2"
+    ):
+        usage[(year, pid)] = {"year": year, "payer_id": pid, "payer": short, "by_service_date": total, "by_payment_date": 0}
+    for year, pid, short, total in conn.execute(
+        "SELECT substr(pm.received_on, 1, 4), s.payer_id, p.short_name, SUM(s.fee_cents) FROM service s "
+        "JOIN payment pm ON pm.id = s.payment_id AND pm.deleted_at IS NULL JOIN payer p ON p.id = s.payer_id "
+        "WHERE s.deleted_at IS NULL AND s.settlement = 'form' AND pm.received_on IS NOT NULL GROUP BY 1, 2"
+    ):
+        usage.setdefault((year, pid), {"year": year, "payer_id": pid, "payer": short, "by_service_date": 0})["by_payment_date"] = total
+    out = [dict(u, used=max(u["by_service_date"], u.get("by_payment_date", 0))) for u in usage.values()]
+    return sorted(out, key=lambda u: (u["year"], u["payer"] or ""))
+
+
+def year_used_for(conn: sqlite3.Connection, year: str, payer_id: str | None, exclude_id: str | None = None) -> int:
+    """Form-settled fees of `year` (for the payer when limits apply per payer), excluding one service."""
+    query = ("SELECT COALESCE(SUM(fee_cents), 0) FROM service WHERE deleted_at IS NULL AND settlement = 'form' "
+             "AND substr(date, 1, 4) = ? AND id IS NOT ?")
+    params: list = [year, exclude_id]
+    if limit_per_payer(conn) and payer_id:
+        query += " AND payer_id = ?"
+        params.append(payer_id)
+    return conn.execute(query, params).fetchone()[0]
 
 
 def year_totals(conn: sqlite3.Connection) -> dict[str, dict[str, int]]:

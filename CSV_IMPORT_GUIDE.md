@@ -77,6 +77,9 @@ Rules:
 
 - **Fee 0** → the service counts as settled ("paid, no pay date"). `requested`/`paid_on` are ignored.
 - **Paid but `requested` empty** is fine. The service simply shows as paid.
+- Requests rebuilt from the import are recorded as **monthly** forms (one per payer and month). The CSV can't say
+  that a form was quarterly; that only matters for display. Forms you generate in the app pick the quarterly
+  form automatically.
 - **At most €30 per day** (legal limit). If two services on one day add up to more, e.g. Osternacht and
   Ostersonntag, the import warns you and suggests dating the night service on the previous day (Saturday).
   Otherwise only €30 are paid for that day.

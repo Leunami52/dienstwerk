@@ -12,6 +12,7 @@ DEFAULTS: dict[str, object] = {
     # Legal limits of the kleines Freiwilligenpauschale (as printed on the form)
     "limit_day_cents": 3000,
     "limit_year_cents": 100000,
+    "limit_scope": "payer",  # "payer": limits apply per paying entity; "total": all payers together
     # Request form
     "form.activity": "",  # e.g. "Organist:in"; empty = leave the field empty
     "form.filename_pattern": "{surname}_{payer_short}_{year}_{mon}.xlsx",

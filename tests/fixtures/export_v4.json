@@ -1,0 +1,528 @@
+{
+ "app_version": "1.0.0",
+ "dataset_id": "fixture",
+ "format": "dienstbuch-export",
+ "format_version": 1,
+ "generation": "",
+ "schema_version": 4,
+ "tables": {
+  "checkout": [
+   {
+    "created_at": "2026-11-25T23:07:35.417Z",
+    "deleted_at": null,
+    "file_name": "checkouts/2025/checkout-0001-full.pdf",
+    "file_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "kind": "full",
+    "note": null,
+    "number": 1,
+    "source_checkout_ids": null,
+    "updated_at": "2026-11-25T23:07:35.417Z"
+   }
+  ],
+  "checkout_item": [
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e6c0-772c-aee7-adf20b208f5c",
+    "snapshot_hash": "6f81cbb55fe45c95db1c13217e8e1e756134610fbd3bffe56adbf85775f6f842",
+    "snapshot_json": "{\"date\":\"2025-01-06\",\"deleted\":false,\"fee\":2000,\"note\":\"Hl. Drei Könige\",\"nr\":1,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":{\"amount\":4000,\"key\":\"AE06B1B25F\",\"method\":\"transfer\",\"note\":null,\"payer\":\"Eidenberg\",\"received_on\":\"2025-03-01\",\"reference\":\"Ref 1\"},\"requests\":[{\"amount\":2000,\"form\":\"quarter\",\"nr\":1,\"origin\":\"manual\",\"part\":null,\"parts\":null,\"payer\":\"Eidenberg\",\"period\":\"2025-01\",\"status\":\"submitted\",\"submitted_on\":\"2025-02-01\"}],\"settlement\":\"form\",\"time\":\"09:30\",\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e6cf-7311-9813-35f816164fb7",
+    "snapshot_hash": "bf2d60254e8ef755c8119ee0f3a421a291cf2162985d654311c49547273a6f91",
+    "snapshot_json": "{\"date\":\"2025-01-12\",\"deleted\":false,\"fee\":2000,\"note\":null,\"nr\":2,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":{\"amount\":4000,\"key\":\"AE06B1B25F\",\"method\":\"transfer\",\"note\":null,\"payer\":\"Eidenberg\",\"received_on\":\"2025-03-01\",\"reference\":\"Ref 1\"},\"requests\":[{\"amount\":2000,\"form\":\"quarter\",\"nr\":1,\"origin\":\"manual\",\"part\":null,\"parts\":null,\"payer\":\"Eidenberg\",\"period\":\"2025-01\",\"status\":\"submitted\",\"submitted_on\":\"2025-02-01\"}],\"settlement\":\"form\",\"time\":\"09:30\",\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e6de-74b0-85cb-24eb9decfda9",
+    "snapshot_hash": "b599d90804cc432f4965f820dde29abed33274115c5b7a9de54f3bda91484c6c",
+    "snapshot_json": "{\"date\":\"2025-01-19\",\"deleted\":false,\"fee\":2500,\"note\":null,\"nr\":3,\"payer\":{\"name\":\"Pfarrteilgemeinde Musterort\",\"parent\":null,\"short\":\"Musterort\"},\"payment\":{\"amount\":1500,\"key\":\"ED2CA0F227\",\"method\":\"unknown\",\"note\":null,\"payer\":\"Musterort\",\"received_on\":null,\"reference\":null},\"requests\":[{\"amount\":2500,\"form\":\"quarter\",\"nr\":2,\"origin\":\"manual\",\"part\":null,\"parts\":null,\"payer\":\"Musterort\",\"period\":\"2025-01\",\"status\":\"submitted\",\"submitted_on\":\"2025-02-01\"}],\"settlement\":\"form\",\"time\":\"10:00\",\"venue\":{\"full_name\":null,\"municipality\":null,\"name\":\"Musterort\",\"payer\":\"Musterort\",\"payer_name\":\"Pfarrteilgemeinde Musterort\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e6ed-779f-843f-e248c49ff6da",
+    "snapshot_hash": "53ae6e27716fdb28fe5f3220dcc0b524d42325918eb7a553f211733784e54018",
+    "snapshot_json": "{\"date\":\"2025-02-02\",\"deleted\":false,\"fee\":2000,\"note\":\"Lichtmess; mit Chor\",\"nr\":4,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":null,\"requests\":[{\"amount\":2000,\"nr\":3,\"origin\":\"generated\",\"payer\":\"Eidenberg\",\"period\":\"2025-02\",\"status\":\"draft\",\"submitted_on\":null}],\"settlement\":\"form\",\"time\":null,\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e6fd-707f-8912-ba03f77c03c6",
+    "snapshot_hash": "7e3afcecab4952346c34eae9d33d89d8d0cfab2d7237bf0f7c705e05920fa9c0",
+    "snapshot_json": "{\"date\":\"2025-02-09\",\"deleted\":false,\"fee\":5000,\"note\":\"Begräbnis\",\"nr\":5,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":{\"amount\":5000,\"key\":\"268F0B37A3\",\"method\":\"cash\",\"note\":null,\"payer\":\"Eidenberg\",\"received_on\":\"2025-02-09\",\"reference\":null},\"requests\":[],\"settlement\":\"cash\",\"time\":\"14:00\",\"venue\":{\"full_name\":null,\"municipality\":null,\"name\":\"Friedhofskapelle\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"cash\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e70c-7287-a3f5-1b023cce8474",
+    "snapshot_hash": "447a55fd14719bb2cfd35a78c35c218acecca31f7c3cff4e389ff2567b3f4b73",
+    "snapshot_json": "{\"date\":\"2025-03-02\",\"deleted\":false,\"fee\":2500,\"note\":null,\"nr\":6,\"payer\":{\"name\":\"Pfarrteilgemeinde Musterort\",\"parent\":null,\"short\":\"Musterort\"},\"payment\":null,\"requests\":[{\"amount\":2500,\"nr\":4,\"origin\":\"manual\",\"payer\":\"Musterort\",\"period\":\"2025-03\",\"status\":\"void\",\"submitted_on\":null}],\"settlement\":\"form\",\"time\":\"10:00\",\"venue\":{\"full_name\":null,\"municipality\":null,\"name\":\"Musterort\",\"payer\":\"Musterort\",\"payer_name\":\"Pfarrteilgemeinde Musterort\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e71b-7269-9e0f-8ee65d5f4be6",
+    "snapshot_hash": "a0a457ee14989d1f6dba3e4847a04a3d8098742c85c4e1c337f017eefc63a1a3",
+    "snapshot_json": "{\"date\":\"2025-03-09\",\"deleted\":false,\"fee\":2000,\"note\":null,\"nr\":7,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":null,\"requests\":[],\"settlement\":\"form\",\"time\":\"09:30\",\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e72a-7370-9427-27a76e3dee07",
+    "snapshot_hash": "fd74ba4eb74a4093b0e143bf98265a85e8821a1afb23f32e8593316134fbe416",
+    "snapshot_json": "{\"date\":\"2025-04-19\",\"deleted\":false,\"fee\":2000,\"note\":\"Osternacht\",\"nr\":8,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":null,\"requests\":[],\"settlement\":\"form\",\"time\":\"21:00\",\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e739-77bb-82cb-4f0eb89810c8",
+    "snapshot_hash": "26d4cb519c4f1e1131dcde3dc249095bd791a3ce5928af5401b4f35a608624b4",
+    "snapshot_json": "{\"date\":\"2025-04-20\",\"deleted\":false,\"fee\":2000,\"note\":\"Ostersonntag\",\"nr\":9,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":null,\"requests\":[],\"settlement\":\"form\",\"time\":\"10:00\",\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   },
+   {
+    "change": "new",
+    "checkout_id": "01a214f6-e879-7622-8a22-a45a5dc3080a",
+    "service_id": "01a214f6-e749-725f-a0af-d124213702f3",
+    "snapshot_hash": "1818e960dcf7a078da341a04748c51836bc3ddd3954daef4308e5e0fc395b4e1",
+    "snapshot_json": "{\"date\":\"2025-05-01\",\"deleted\":false,\"fee\":0,\"note\":\"Probe\",\"nr\":10,\"payer\":{\"name\":\"Pfarrteilgemeinde Eidenberg\",\"parent\":\"Pfarre Großtal\",\"short\":\"Eidenberg\"},\"payment\":null,\"requests\":[],\"settlement\":\"form\",\"time\":null,\"venue\":{\"full_name\":\"Pfarrkirche Eidenberg\",\"municipality\":null,\"name\":\"Eidenberg\",\"payer\":\"Eidenberg\",\"payer_name\":\"Pfarrteilgemeinde Eidenberg\",\"settlement\":\"form\"}}"
+   }
+  ],
+  "generation_log": [
+   {
+    "device": "laptop",
+    "id": "g1",
+    "merged_ids": null,
+    "parent_id": null,
+    "written_at": "2025-06-01T00:00:00.000Z"
+   }
+  ],
+  "merge_log": [
+   {
+    "acknowledged": 0,
+    "details_json": "{\"summary\": [\"Beispiel\"]}",
+    "device": "desktop",
+    "happened_at": "2025-06-01T00:00:00.000Z",
+    "id": "m1"
+   }
+  ],
+  "pay_request": [
+   {
+    "created_at": "2026-11-25T23:07:35.159Z",
+    "deleted_at": null,
+    "file_name": null,
+    "file_sha256": null,
+    "form_json": null,
+    "form_type": "quarter",
+    "id": "01a214f6-e777-7117-a850-35acc9f41362",
+    "note": null,
+    "number": 1,
+    "origin": "manual",
+    "part": null,
+    "parts": null,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "period": "2025-01",
+    "status": "submitted",
+    "submitted_on": "2025-02-01",
+    "template_id": null,
+    "updated_at": "2026-11-25T23:07:35.159Z"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.204Z",
+    "deleted_at": null,
+    "file_name": null,
+    "file_sha256": null,
+    "form_json": null,
+    "form_type": "quarter",
+    "id": "01a214f6-e7a4-73a0-901f-d608bb10cfae",
+    "note": null,
+    "number": 2,
+    "origin": "manual",
+    "part": null,
+    "parts": null,
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "period": "2025-01",
+    "status": "submitted",
+    "submitted_on": "2025-02-01",
+    "template_id": null,
+    "updated_at": "2026-11-25T23:07:35.204Z"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.234Z",
+    "deleted_at": null,
+    "file_name": "requests/2025/x.xlsx",
+    "file_sha256": null,
+    "form_json": "{\"activity\": \"Organist:in\", \"sign_date\": \"2025-03-01\", \"payment_method\": \"transfer\"}",
+    "form_type": "month",
+    "id": "01a214f6-e7c2-70a3-a802-1e4222c22a5b",
+    "note": null,
+    "number": 3,
+    "origin": "generated",
+    "part": null,
+    "parts": null,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "period": "2025-02",
+    "status": "draft",
+    "submitted_on": null,
+    "template_id": null,
+    "updated_at": "2026-11-25T23:07:35.234Z"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.265Z",
+    "deleted_at": null,
+    "file_name": null,
+    "file_sha256": null,
+    "form_json": null,
+    "form_type": "month",
+    "id": "01a214f6-e7e1-75b5-8558-6ea46321c83e",
+    "note": null,
+    "number": 4,
+    "origin": "manual",
+    "part": null,
+    "parts": null,
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "period": "2025-03",
+    "status": "void",
+    "submitted_on": null,
+    "template_id": null,
+    "updated_at": "2026-11-25T23:07:35.265Z"
+   }
+  ],
+  "payer": [
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.885Z",
+    "default_fee_cents": null,
+    "deleted_at": null,
+    "id": "01a214f6-e665-76b0-b36b-bfeab1404c4b",
+    "name": "Pfarre Großtal",
+    "note": null,
+    "parent_id": null,
+    "short_name": "Pfarre Großtal",
+    "updated_at": "2026-11-25T23:07:34.885Z"
+   },
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.900Z",
+    "default_fee_cents": null,
+    "deleted_at": null,
+    "id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "name": "Pfarrteilgemeinde Eidenberg",
+    "note": null,
+    "parent_id": "01a214f6-e665-76b0-b36b-bfeab1404c4b",
+    "short_name": "Eidenberg",
+    "updated_at": "2026-11-25T23:07:34.900Z"
+   },
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.915Z",
+    "default_fee_cents": 2500,
+    "deleted_at": null,
+    "id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "name": "Pfarrteilgemeinde Musterort",
+    "note": null,
+    "parent_id": null,
+    "short_name": "Musterort",
+    "updated_at": "2026-11-25T23:07:34.915Z"
+   }
+  ],
+  "payment": [
+   {
+    "amount_cents": 4000,
+    "created_at": "2026-11-25T23:07:35.295Z",
+    "deleted_at": null,
+    "id": "01a214f6-e7ff-74d7-9e58-18ae06b1b25f",
+    "method": "transfer",
+    "note": null,
+    "origin": "manual",
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "received_on": "2025-03-01",
+    "reference": "Ref 1",
+    "updated_at": "2026-11-25T23:07:35.295Z"
+   },
+   {
+    "amount_cents": 1500,
+    "created_at": "2026-11-25T23:07:35.341Z",
+    "deleted_at": null,
+    "id": "01a214f6-e82d-7229-bb27-57ed2ca0f227",
+    "method": "unknown",
+    "note": null,
+    "origin": "manual",
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "received_on": null,
+    "reference": null,
+    "updated_at": "2026-11-25T23:07:35.341Z"
+   },
+   {
+    "amount_cents": 5000,
+    "created_at": "2026-11-25T23:07:35.371Z",
+    "deleted_at": null,
+    "id": "01a214f6-e84b-7340-9073-e9268f0b37a3",
+    "method": "cash",
+    "note": null,
+    "origin": "manual",
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "received_on": "2025-02-09",
+    "reference": null,
+    "updated_at": "2026-11-25T23:07:35.371Z"
+   }
+  ],
+  "request_item": [
+   {
+    "amount_cents": 2000,
+    "created_at": "2026-11-25T23:07:35.174Z",
+    "request_id": "01a214f6-e777-7117-a850-35acc9f41362",
+    "service_id": "01a214f6-e6c0-772c-aee7-adf20b208f5c"
+   },
+   {
+    "amount_cents": 2000,
+    "created_at": "2026-11-25T23:07:35.189Z",
+    "request_id": "01a214f6-e777-7117-a850-35acc9f41362",
+    "service_id": "01a214f6-e6cf-7311-9813-35f816164fb7"
+   },
+   {
+    "amount_cents": 2500,
+    "created_at": "2026-11-25T23:07:35.219Z",
+    "request_id": "01a214f6-e7a4-73a0-901f-d608bb10cfae",
+    "service_id": "01a214f6-e6de-74b0-85cb-24eb9decfda9"
+   },
+   {
+    "amount_cents": 2000,
+    "created_at": "2026-11-25T23:07:35.249Z",
+    "request_id": "01a214f6-e7c2-70a3-a802-1e4222c22a5b",
+    "service_id": "01a214f6-e6ed-779f-843f-e248c49ff6da"
+   },
+   {
+    "amount_cents": 2500,
+    "created_at": "2026-11-25T23:07:35.280Z",
+    "request_id": "01a214f6-e7e1-75b5-8558-6ea46321c83e",
+    "service_id": "01a214f6-e70c-7287-a3f5-1b023cce8474"
+   }
+  ],
+  "service": [
+   {
+    "created_at": "2026-11-25T23:07:34.976Z",
+    "date": "2025-01-06",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e6c0-772c-aee7-adf20b208f5c",
+    "note": "Hl. Drei Könige",
+    "number": 1,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": "01a214f6-e7ff-74d7-9e58-18ae06b1b25f",
+    "settlement": "form",
+    "start_time": "09:30",
+    "updated_at": "2026-11-25T23:07:35.310Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:34.991Z",
+    "date": "2025-01-12",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e6cf-7311-9813-35f816164fb7",
+    "note": null,
+    "number": 2,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": "01a214f6-e7ff-74d7-9e58-18ae06b1b25f",
+    "settlement": "form",
+    "start_time": "09:30",
+    "updated_at": "2026-11-25T23:07:35.325Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.006Z",
+    "date": "2025-01-19",
+    "deleted_at": null,
+    "fee_cents": 2500,
+    "id": "01a214f6-e6de-74b0-85cb-24eb9decfda9",
+    "note": null,
+    "number": 3,
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "payment_id": "01a214f6-e82d-7229-bb27-57ed2ca0f227",
+    "settlement": "form",
+    "start_time": "10:00",
+    "updated_at": "2026-11-25T23:07:35.356Z",
+    "venue_id": "01a214f6-e6a1-7217-8182-669962a5c1e7"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.021Z",
+    "date": "2025-02-02",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e6ed-779f-843f-e248c49ff6da",
+    "note": "Lichtmess; mit Chor",
+    "number": 4,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": null,
+    "updated_at": "2026-11-25T23:07:35.021Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.037Z",
+    "date": "2025-02-09",
+    "deleted_at": null,
+    "fee_cents": 5000,
+    "id": "01a214f6-e6fd-707f-8912-ba03f77c03c6",
+    "note": "Begräbnis",
+    "number": 5,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": "01a214f6-e84b-7340-9073-e9268f0b37a3",
+    "settlement": "cash",
+    "start_time": "14:00",
+    "updated_at": "2026-11-25T23:07:35.386Z",
+    "venue_id": "01a214f6-e6b1-7478-96d6-0824ded89f9e"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.052Z",
+    "date": "2025-03-02",
+    "deleted_at": null,
+    "fee_cents": 2500,
+    "id": "01a214f6-e70c-7287-a3f5-1b023cce8474",
+    "note": null,
+    "number": 6,
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": "10:00",
+    "updated_at": "2026-11-25T23:07:35.052Z",
+    "venue_id": "01a214f6-e6a1-7217-8182-669962a5c1e7"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.067Z",
+    "date": "2025-03-09",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e71b-7269-9e0f-8ee65d5f4be6",
+    "note": null,
+    "number": 7,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": "09:30",
+    "updated_at": "2026-11-25T23:07:35.067Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.082Z",
+    "date": "2025-04-19",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e72a-7370-9427-27a76e3dee07",
+    "note": "Osternacht",
+    "number": 8,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": "21:00",
+    "updated_at": "2026-11-25T23:07:35.082Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.097Z",
+    "date": "2025-04-20",
+    "deleted_at": null,
+    "fee_cents": 2000,
+    "id": "01a214f6-e739-77bb-82cb-4f0eb89810c8",
+    "note": "Ostersonntag",
+    "number": 9,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": "10:00",
+    "updated_at": "2026-11-25T23:07:35.097Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.113Z",
+    "date": "2025-05-01",
+    "deleted_at": null,
+    "fee_cents": 0,
+    "id": "01a214f6-e749-725f-a0af-d124213702f3",
+    "note": "Probe",
+    "number": 10,
+    "payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": null,
+    "updated_at": "2026-11-25T23:07:35.113Z",
+    "venue_id": "01a214f6-e692-7234-98d4-8b772e390a3a"
+   },
+   {
+    "created_at": "2026-11-25T23:07:35.128Z",
+    "date": "2025-05-04",
+    "deleted_at": "2026-11-25T23:07:35.143Z",
+    "fee_cents": 2500,
+    "id": "01a214f6-e758-700b-b401-142232a700d6",
+    "note": "doppelt erfasst",
+    "number": 11,
+    "payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "payment_id": null,
+    "settlement": "form",
+    "start_time": null,
+    "updated_at": "2026-11-25T23:07:35.143Z",
+    "venue_id": "01a214f6-e6a1-7217-8182-669962a5c1e7"
+   }
+  ],
+  "setting": [
+   {
+    "key": "form.activity",
+    "updated_at": "2026-11-25T23:07:35.401Z",
+    "value": "\"Organist:in\""
+   }
+  ],
+  "venue": [
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.930Z",
+    "default_fee_cents": null,
+    "default_payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "default_settlement": "form",
+    "default_time": "09:30",
+    "deleted_at": null,
+    "full_name": "Pfarrkirche Eidenberg",
+    "id": "01a214f6-e692-7234-98d4-8b772e390a3a",
+    "municipality": null,
+    "name": "Eidenberg",
+    "note": null,
+    "updated_at": "2026-11-25T23:07:34.930Z"
+   },
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.945Z",
+    "default_fee_cents": null,
+    "default_payer_id": "01a214f6-e683-751e-b0ba-92a8a00e1e6c",
+    "default_settlement": "form",
+    "default_time": null,
+    "deleted_at": null,
+    "full_name": null,
+    "id": "01a214f6-e6a1-7217-8182-669962a5c1e7",
+    "municipality": null,
+    "name": "Musterort",
+    "note": null,
+    "updated_at": "2026-11-25T23:07:34.945Z"
+   },
+   {
+    "active": 1,
+    "created_at": "2026-11-25T23:07:34.961Z",
+    "default_fee_cents": 5000,
+    "default_payer_id": "01a214f6-e674-71a1-97e0-5780a5c1d1d2",
+    "default_settlement": "cash",
+    "default_time": null,
+    "deleted_at": null,
+    "full_name": null,
+    "id": "01a214f6-e6b1-7478-96d6-0824ded89f9e",
+    "municipality": null,
+    "name": "Friedhofskapelle",
+    "note": null,
+    "updated_at": "2026-11-25T23:07:34.961Z"
+   }
+  ]
+ }
+}

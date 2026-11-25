@@ -12,10 +12,11 @@ from .. import __version__
 from ..config import Device
 from ..db.migrate import SCHEMA_VERSION
 from ..db.migrate import SchemaTooNew
+from ..domain.quarters import quarter_status
 from ..domain.services import STATUS_LABELS
 from ..sync.store import ReadOnly, Store, StoreError
 from ..util import fmt_cents, fmt_date
-from .helpers import amount_input, weekday_short
+from .helpers import amount_input, date_input, datetime_de, request_period, weekday_short
 
 NAV = [
     ("services.index", "Dienste"),
@@ -116,15 +117,18 @@ def create_app(
 
     app.jinja_env.filters.update(
         date_de=fmt_date, cents=fmt_cents, amount_input=amount_input, weekday=weekday_short,
+        date_input=date_input, datetime_de=datetime_de, request_period=request_period,
     )
 
     @app.context_processor
     def _globals() -> dict:
         store = g.get("store")
         notices = 0
+        quarter = None
         if store is not None and store.has_working():
             with store.read() as conn:
                 notices = conn.execute("SELECT COUNT(*) FROM merge_log WHERE acknowledged = 0").fetchone()[0]
+                quarter = quarter_status(conn)
         return {
             "csrf_token": csrf_token,
             "nav": NAV,
@@ -134,6 +138,7 @@ def create_app(
             "dirty": store.dirty if store is not None else False,
             "data_dir_available": store.data_dir_available if store is not None else True,
             "merge_notices": notices,
+            "quarter": quarter,
             "device_name": app.config["DEVICE"].name,
             "app_version": __version__,
             "schema_version": SCHEMA_VERSION,

@@ -12,6 +12,8 @@
     <a href="{{ url_for('settings.profile') }}">Jetzt eintragen</a> (werden nur auf diesem Gerät gespeichert).</div>
 {% endif %}
 
+{% if quarter_label %}<div class="banner banner-info">Vorausgewählt: alle noch nicht angeforderten Dienste aus {{ quarter_label }}.
+  <a href="{{ url_for('requests.new') }}">Alle Quartale anzeigen</a></div>{% endif %}
 {% if checkout_number %}<div class="banner banner-info">Vorausgewählt: die noch anforderbaren Dienste aus Check-out Nr. {{ checkout_number }}.</div>{% endif %}
 <form method="get" class="filters">
   <select name="zahler" aria-label="Zahler">
@@ -22,6 +24,10 @@
     <option value="">Alle Jahre</option>
     {% for y in years %}<option value="{{ y }}"{% if args.get('jahr') == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
   </select>
+  <select name="form_mode" aria-label="Formular">
+    {% for key, label in modes.items() %}<option value="{{ key }}"{% if mode == key %} selected{% endif %}>Formular: {{ label }}</option>{% endfor %}
+  </select>
+  {% if quarter_key %}<input type="hidden" name="quartal" value="{{ quarter_key }}">{% endif %}
   <label class="inline-check"><input type="checkbox" name="notfall" value="1"{% if include %} checked{% endif %}> Notfall: auch bereits angeforderte Dienste anzeigen</label>
   <button type="submit" class="secondary">Anzeigen</button>
 </form>
@@ -30,12 +36,13 @@
   {{ csrf() }}
   {% if include %}<input type="hidden" name="notfall" value="1">{% endif %}
   <input type="hidden" name="zahler" value="{{ args.get('zahler', '') }}"><input type="hidden" name="jahr" value="{{ args.get('jahr', '') }}">
+  <input type="hidden" name="form_mode" value="{{ mode }}">{% if quarter_key %}<input type="hidden" name="quartal" value="{{ quarter_key }}">{% endif %}
 
-  {% for (payer, period), rows in groups.items() %}
+  {% for grp in groups %}{% set rows = grp.rows %}
     <article class="select-group">
       <header>
         <label><input type="checkbox" data-group-toggle{% if all_checked %} checked{% endif %}>
-          <strong>{{ payer }}</strong> – {{ period[5:] }}/{{ period[:4] }}</label>
+          <strong>{{ grp.payer }}</strong> – {{ grp.label }} <span class="badge {{ 'st-requested' if grp.form_label == 'Quartalsformular' else '' }}">{{ grp.form_label }}</span></label>
         <span class="muted">{{ rows|length }} Dienst{{ "e" if rows|length != 1 }} · {{ rows|sum(attribute='fee_cents')|cents }}</span>
       </header>
       <table>
@@ -67,7 +74,7 @@
         <small>Standard in den <a href="{{ url_for('settings.index') }}">Einstellungen</a>.</small>
       </label>
       <label>Datum (Unterschrift)
-        <input type="date" name="sign_date" value="{{ values.sign_date }}">
+        <input type="text" name="sign_date" value="{{ values.sign_date|date_input }}" class="date-de" inputmode="numeric" placeholder="TT.MM.JJJJ">
       </label>
       <label>Zahlungsart
         <select name="payment_method">
@@ -80,7 +87,9 @@
       <button type="submit">Vorschau</button>
       <button type="submit" formaction="{{ url_for('requests.manual') }}" class="secondary outline">Nur als angefordert markieren (Formular von Hand ausgefüllt)</button>
     </div>
-    <small class="muted">Pro Zahler und Monat entsteht ein eigenes Formular.</small>
+    <small class="muted">Pro Zahler entsteht je Monat bzw. Quartal ein eigenes Formular. Automatisch gilt: Dienste aus bereits
+      abgeschlossenen Quartalen kommen auf das <strong>Quartalsformular</strong> (höchstens 8 Tage, sonst „Teil 1“, „Teil 2“ …),
+      Dienste aus dem laufenden Quartal auf das Monatsformular.</small>
   </article>
   {% endif %}
 </form>

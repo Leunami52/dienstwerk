@@ -89,14 +89,14 @@ def test_full_request_and_payment_flow(web):
 
     resp = web.client.post("/anforderungen/vorschau", data={"csrf_token": TOKEN, "service_id": web.ids,
                                                             "activity": "Organist:in", "sign_date": "2026-02-02",
-                                                            "payment_method": "transfer"})
+                                                            "payment_method": "transfer", "form_mode": "month"})
     preview = resp.get_data(as_text=True)
     assert "Muster_Eidenberg_2026_Jän.xlsx" in preview and "Muster_Musterort_2026_Jän.xlsx" in preview
     assert "2 Formulare" in preview and "disabled" not in preview.split("erzeugen (als Entwurf)")[0][-200:]
 
     resp = web.client.post("/anforderungen/erzeugen", data={"csrf_token": TOKEN, "service_id": web.ids,
                                                             "activity": "Organist:in", "sign_date": "2026-02-02",
-                                                            "payment_method": "transfer"})
+                                                            "payment_method": "transfer", "form_mode": "month"})
     page = follow(web, resp)
     assert "Formular erzeugt: Muster_Eidenberg_2026_Jän.xlsx" in page and "herunterladen" in page
     assert sorted(p.name for p in (web.data / "requests" / "2026").iterdir()) == [

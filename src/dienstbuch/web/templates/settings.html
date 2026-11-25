@@ -10,12 +10,20 @@
 <form method="post" action="{{ url_for('settings.save') }}">
   {{ csrf() }}
   <article>
-    <header><strong>Beträge</strong></header>
+    <header><strong>Beträge und Grenzen</strong></header>
     <div class="grid">
       {{ field("default_fee", "Standardbetrag pro Dienst (€)", v, e, hint="Standard: " ~ defaults.default_fee ~ " – Orte und Zahler können eigene Beträge haben", attrs='inputmode="decimal"') }}
       {{ field("limit_day", "Tageslimit (€)", v, e, hint="laut Formular: " ~ defaults.limit_day, attrs='inputmode="decimal"') }}
       {{ field("limit_year", "Jahresgrenze (€)", v, e, hint="laut Formular: " ~ defaults.limit_year, attrs='inputmode="decimal"') }}
     </div>
+    <fieldset>
+      <legend>Tageslimit und Jahresgrenze gelten …</legend>
+      <label><input type="radio" name="limit_scope" value="payer"{% if v.limit_scope != 'total' %} checked{% endif %}>
+        <strong>pro Zahler</strong> – jede Pfarre bzw. Pfarrteilgemeinde wird getrennt gezählt (Standard)</label>
+      <label><input type="radio" name="limit_scope" value="total"{% if v.limit_scope == 'total' %} checked{% endif %}>
+        <strong>für alle Zahler zusammen</strong></label>
+      <small class="muted">Bar bezahlte Dienste ohne Formular zählen in beiden Fällen nicht.</small>
+    </fieldset>
   </article>
   <article>
     <header><strong>Anforderungsformular</strong></header>

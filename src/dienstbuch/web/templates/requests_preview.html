@@ -13,14 +13,15 @@
 
 {% for grp, name in groups %}
 <article>
-  <header><strong>{{ name }}</strong> <span class="muted">– {{ grp.payer_name }}, {{ grp.period[5:] }}/{{ grp.period[:4] }}</span></header>
+  <header><strong>{{ name }}</strong> <span class="muted">– {{ grp.payer_name }}, {{ grp.label }}</span>
+    <span class="badge {{ 'st-requested' if grp.form_type == 'quarter' else '' }}">{{ grp.form_label }}</span></header>
   {% if grp.problems %}
     <div class="banner banner-warning">
       <strong>Tageslimit überschritten – so kann das Formular nicht erzeugt werden.</strong>
       <ul>{% for p in grp.problems %}{% set advice = grp.advices[loop.index0] %}
         <li>{{ p }} <a href="{{ url_for('services.index', datum=advice.date) }}">Dienste dieses Tages ansehen</a>
           <form method="post" action="{{ url_for('services.resolve_day_limit') }}" class="limit-actions">
-            {{ csrf() }}<input type="hidden" name="date" value="{{ advice.date }}"><input type="hidden" name="next" value="{{ back_url }}">
+            {{ csrf() }}<input type="hidden" name="date" value="{{ advice.date }}"><input type="hidden" name="payer_id" value="{{ advice.payer_id or '' }}"><input type="hidden" name="next" value="{{ back_url }}">
             {% if advice.recommended %}<button name="action" value="shift:{{ advice.recommended.key }}">„{{ advice.recommended.label }}“ auf den Vortag verschieben</button>{% endif %}
             {% set target = advice.recommended or (advice.services|selectattr("fee_cents")|list|last) %}
             {% for s in advice.services if s.status == 'open' %}<button name="action" value="cash:{{ s.key }}" class="secondary outline">„{{ s.label }}“ war bar, ohne Formular</button>{% endfor %}
@@ -30,12 +31,22 @@
       <small>Danach kommst du zur Auswahl zurück und kannst die Vorschau erneut öffnen.</small>
     </div>
   {% endif %}
+  {% if grp.form_type == 'quarter' %}
+  <div class="quarter-grid">
+    {% set entries = grp.entries %}
+    {% for i in range(8) %}
+      {% set e = entries[i] if i < entries|length else none %}
+      <div class="day{% if e %} filled{% endif %}"><span>{{ i + 1 }}.</span>{% if e %} {{ e[0] }} <strong>{{ e[1]|cents }}</strong>{% endif %}</div>
+    {% endfor %}
+  </div>
+  {% else %}
   <div class="day-grid">
     {% for day in range(1, 32) %}
       {% set amount = grp.day_amounts.get(day) %}
       <div class="day{% if amount %} filled{% endif %}"><span>{{ day }}.</span>{% if amount %} <strong>{{ amount|cents }}</strong>{% endif %}</div>
     {% endfor %}
   </div>
+  {% endif %}
   <p>Gesamt: <strong>{{ grp.total|cents }}</strong> · {{ grp.services|length }} Dienst{{ 'e' if grp.services|length != 1 }}:
     {% for s in grp.services %}Nr. {{ s.number }}{{ ", " if not loop.last }}{% endfor %}</p>
 </article>
@@ -47,7 +58,7 @@
   <form method="post" action="{{ url_for('requests.generate') }}">
     {{ csrf() }}
     {% for id in ids %}<input type="hidden" name="service_id" value="{{ id }}">{% endfor %}
-    {% for k in ["activity", "sign_date", "payment_method", "notfall", "zahler", "jahr"] %}
+    {% for k in ["activity", "sign_date", "payment_method", "notfall", "zahler", "jahr", "form_mode", "quartal"] %}
       {% if form.get(k) %}<input type="hidden" name="{{ k }}" value="{{ form.get(k) }}">{% endif %}
     {% endfor %}
     <div class="actions">

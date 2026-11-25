@@ -48,7 +48,7 @@
       </div>
       <div class="grid">
         {{ field("default_fee", "Standardbetrag (€, optional)", v, e, hint="leer = Standard aus den Einstellungen", attrs='inputmode="decimal"') }}
-        {{ field("default_time", "Üblicher Beginn (optional)", v, e, type="time") }}
+        {{ field("default_time", "Üblicher Beginn (optional)", v, e, hint="HH:MM, 24 Stunden", attrs='class="time-de" inputmode="numeric" placeholder="HH:MM" autocomplete="off"') }}
         <label>Abrechnung neuer Dienste
           <select name="default_settlement">
             <option value="form"{% if v.get('default_settlement') != 'cash' %} selected{% endif %}>über Formular (Freiwilligenpauschale)</option>

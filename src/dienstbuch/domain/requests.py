@@ -1,4 +1,11 @@
-"""Payment requests: grouping services into forms (one per payer × month), generating files, lifecycle."""
+"""Payment requests: grouping services into forms, generating files, lifecycle.
+
+Two official forms exist (DESIGN.md §8.1):
+  * monthly form – one per payer × month, one cell per day of the month;
+  * quarterly form – one per payer × quarter, up to 8 days (rows); more days → several parts ("Teil 1", …).
+Services of a quarter that has already ended go on quarterly forms automatically (preferred); services of
+the current quarter on monthly forms. The form type can be overridden.
+"""
 
 from __future__ import annotations
 
@@ -9,16 +16,29 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..forms.xlsx_filler import FormData, FormTemplate, fill
+from ..forms.xlsx_filler import TEMPLATE_FOR, FormData, FormTemplate, fill, load_template
 from ..profile import Profile
 from ..util import atomic_write_bytes, fmt_date, today_iso
-from . import repo, rules, settings
+from . import quarters, repo, rules, settings
 
 _UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
+QUARTER_ROWS = 8          # rows (days) on the quarterly form "1–8 Tage"
+FORM_MODES = {"auto": "automatisch", "month": "Monatsformular", "quarter": "Quartalsformular"}
 
 
 class RequestError(Exception):
     pass
+
+
+def period_label(form_type: str, period: str, part: int | None = None, parts: int | None = None) -> str:
+    """'07/2026' for a month, 'Q1/2026' (+ ' – Teil 1/2') for a quarter."""
+    year, month = int(period[:4]), int(period[5:7])
+    if form_type == "quarter":
+        text = quarters.quarter_label(year, (month - 1) // 3 + 1)
+        if parts and parts > 1:
+            text += f" – Teil {part}/{parts}"
+        return text
+    return f"{month:02d}/{year}"
 
 
 @dataclass
@@ -42,8 +62,11 @@ class FormGroup:
     payer_id: str
     payer_short: str
     payer_name: str
-    period: str                                  # 'YYYY-MM'
-    services: list[sqlite3.Row] = field(default_factory=list)
+    period: str                                  # 'YYYY-MM' (quarter: its first month)
+    form_type: str = "month"                     # 'month' | 'quarter'
+    part: int | None = None                      # quarterly form split into several parts
+    parts: int | None = None
+    services: list = field(default_factory=list)  # rows with at least "date" and "fee_cents"
     problems: list[str] = field(default_factory=list)
     problem_dates: list[str] = field(default_factory=list)
     advices: list = field(default_factory=list)   # rules.DayLimitAdvice per problem
@@ -54,7 +77,19 @@ class FormGroup:
 
     @property
     def month(self) -> int:
-        return int(self.period[5:])
+        return int(self.period[5:7])
+
+    @property
+    def quarter(self) -> int:
+        return (self.month - 1) // 3 + 1
+
+    @property
+    def label(self) -> str:
+        return period_label(self.form_type, self.period, self.part, self.parts)
+
+    @property
+    def form_label(self) -> str:
+        return "Quartalsformular" if self.form_type == "quarter" else "Monatsformular"
 
     @property
     def day_amounts(self) -> dict[int, int]:
@@ -65,6 +100,15 @@ class FormGroup:
         return dict(sorted(days.items()))
 
     @property
+    def dates(self) -> list[str]:
+        return sorted({s["date"] for s in self.services})
+
+    @property
+    def entries(self) -> list[tuple[str, int]]:
+        """Quarterly form rows: (TT.MM.JJJJ, cents per day), chronological."""
+        return [(fmt_date(d), sum(s["fee_cents"] for s in self.services if s["date"] == d)) for d in self.dates]
+
+    @property
     def total(self) -> int:
         return sum(s["fee_cents"] for s in self.services)
 
@@ -72,7 +116,7 @@ class FormGroup:
 # ---------------------------------------------------------------- selection & grouping
 
 def selectable(conn: sqlite3.Connection, *, include_requested: bool = False, payer_id: str | None = None,
-               year: str | None = None) -> list[sqlite3.Row]:
+               year: str | None = None, quarter: tuple[int, int] | None = None) -> list[sqlite3.Row]:
     statuses = ("open", "draft", "requested") if include_requested else ("open",)
     query = (f"SELECT * FROM v_service WHERE fee_cents > 0 AND settlement = 'form' "
              f"AND status IN ({', '.join('?' * len(statuses))})")
@@ -83,12 +127,28 @@ def selectable(conn: sqlite3.Connection, *, include_requested: bool = False, pay
     if year:
         query += " AND substr(date, 1, 4) = ?"
         params.append(year)
+    if quarter:
+        start, end = quarters.quarter_bounds(*quarter)
+        query += " AND date BETWEEN ? AND ?"
+        params += [start.isoformat(), end.isoformat()]
     return conn.execute(query + " ORDER BY payer_short, date, start_time, number", params).fetchall()
 
 
-def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_requested: bool = False) -> list[FormGroup]:
+def form_key(date: str, *, mode: str = "auto", today=None) -> tuple[str, str]:
+    """(form type, period) a service of this date goes on."""
+    form_type = quarters.form_type_for(date, mode=mode, today=today)
+    if form_type == "quarter":
+        year, q = quarters.quarter_of(date)
+        return form_type, f"{year}-{quarters.first_month(q):02d}"
+    return form_type, date[:7]
+
+
+def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_requested: bool = False,
+                 mode: str = "auto", today=None) -> list[FormGroup]:
     if not service_ids:
         raise RequestError("Bitte mindestens einen Dienst auswählen.")
+    if mode not in FORM_MODES:
+        raise RequestError(f"Unbekannte Formularart {mode}")
     placeholders = ", ".join("?" * len(service_ids))
     rows = conn.execute(f"SELECT * FROM v_service WHERE id IN ({placeholders}) ORDER BY date, start_time, number",
                         service_ids).fetchall()
@@ -105,16 +165,28 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             raise RequestError(f"Nr. {r['number']} ist {what.get(r['status'], r['status'])}."
                                + ("" if r["status"] == "paid" else " (Notfall-Option „auch bereits angeforderte“ verwenden.)"))
 
-    groups: dict[tuple[str, str], FormGroup] = {}
+    collected: dict[tuple[str, str, str], list] = {}
     for r in rows:
-        key = (r["payer_id"], r["date"][:7])
-        if key not in groups:
-            groups[key] = FormGroup(r["payer_id"], r["payer_short"], r["payer_name"], r["date"][:7])
-        groups[key].services.append(r)
+        form_type, period = form_key(r["date"], mode=mode, today=today)
+        collected.setdefault((r["payer_id"], form_type, period), []).append(r)
+
+    groups: list[FormGroup] = []
+    for (payer_id, form_type, period), services in collected.items():
+        first = services[0]
+        if form_type == "month":
+            groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "month", services=services))
+            continue
+        dates = sorted({s["date"] for s in services})
+        chunks = [dates[i:i + QUARTER_ROWS] for i in range(0, len(dates), QUARTER_ROWS)]
+        for i, chunk in enumerate(chunks, 1):
+            part_services = [s for s in services if s["date"] in chunk]
+            groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "quarter",
+                                    part=i if len(chunks) > 1 else None, parts=len(chunks) if len(chunks) > 1 else None,
+                                    services=part_services))
     day_limit = int(settings.get(conn, "limit_day_cents"))
-    for g in groups.values():
-        for date in sorted({s["date"] for s in g.services}):
-            advice = rules.day_limit_advice(conn, date)
+    for g in groups:
+        for date in g.dates:
+            advice = rules.day_limit_advice(conn, date, payer_id=g.payer_id)
             in_group = sum(s["fee_cents"] for s in g.services if s["date"] == date)
             if advice is not None:
                 g.problems.append(rules.advice_text(advice))
@@ -123,7 +195,7 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             elif in_group > day_limit:  # pragma: no cover - implied by the advice above
                 g.problems.append(f"{fmt_date(date)}: mehr als das Tageslimit.")
                 g.problem_dates.append(date)
-    return sorted(groups.values(), key=lambda g: (g.period, g.payer_short))
+    return sorted(groups, key=lambda g: (g.period, g.form_type, g.payer_short, g.part or 0))
 
 
 # ---------------------------------------------------------------- files
@@ -134,13 +206,19 @@ def _existing_file_names(conn: sqlite3.Connection) -> set[str]:
 
 def file_name(conn: sqlite3.Connection, profile: Profile, group: FormGroup, data_dir: Path,
               reserved: set[str] | None = None) -> str:
-    """Relative path like 'requests/2026/Muster_Eidenberg_2026_Jul.xlsx', unique on disk and in the database."""
+    """Relative path like 'requests/2026/Muster_Eidenberg_2026_Jul.xlsx' or '…_2026_Q1_Teil1.xlsx', unique."""
     pattern = str(settings.get(conn, "form.filename_pattern"))
     abbr = list(settings.get(conn, "form.month_abbr"))
+    if group.form_type == "quarter":
+        mon = month = f"Q{group.quarter}"
+    else:
+        mon, month = abbr[group.month - 1], f"{group.month:02d}"
     name = pattern.format(surname=profile.surname, given_name=profile.given_name, payer_short=group.payer_short,
-                          year=group.year, mon=abbr[group.month - 1], month=f"{group.month:02d}")
+                          year=group.year, mon=mon, month=month)
     name = _UNSAFE.sub("-", name).strip() or "Anforderung.xlsx"
     stem, suffix = (name[:-5], ".xlsx") if name.lower().endswith(".xlsx") else (name, ".xlsx")
+    if group.parts and group.parts > 1:
+        stem += f"_Teil{group.part}"
     taken = _existing_file_names(conn) | (reserved or set())
     candidate, n = f"requests/{group.year}/{stem}{suffix}", 1
     while candidate in taken or (data_dir / candidate).exists():
@@ -149,15 +227,24 @@ def file_name(conn: sqlite3.Connection, profile: Profile, group: FormGroup, data
     return candidate
 
 
-def form_data(conn: sqlite3.Connection, profile: Profile, year: int, month: int, day_amounts: dict[int, int],
-              options: FormOptions) -> FormData:
-    names = list(settings.get(conn, "form.month_names"))
-    return FormData(
+def form_data(conn: sqlite3.Connection, profile: Profile, group: FormGroup, options: FormOptions) -> FormData:
+    common = dict(
         name=profile.form_name, svnr=profile.svnr, birth_date=profile.birth_date, address=profile.address,
-        activity=options.activity, month_name=names[month - 1], year=year, day_amounts=day_amounts,
-        payment_method=options.payment_method, iban=profile.iban, bic=profile.bic,
+        activity=options.activity, payment_method=options.payment_method, iban=profile.iban, bic=profile.bic,
         sign_date=fmt_date(options.sign_date), signature=profile.signature,
     )
+    if group.form_type == "quarter":
+        return FormData(**common, entries=group.entries)
+    names = list(settings.get(conn, "form.month_names"))
+    return FormData(**common, month_name=names[group.month - 1], year=group.year, day_amounts=group.day_amounts)
+
+
+class _Templates(dict):
+    """Loads (and verifies) each official template once, on demand."""
+
+    def __missing__(self, key: str) -> FormTemplate:
+        self[key] = load_template(key)
+        return self[key]
 
 
 @dataclass
@@ -168,22 +255,25 @@ class Created:
     group: FormGroup
 
 
-def create_requests(conn: sqlite3.Connection, groups: list[FormGroup], *, template: FormTemplate, profile: Profile,
-                    options: FormOptions, data_dir: Path) -> list[Created]:
+def create_requests(conn: sqlite3.Connection, groups: list[FormGroup], *, profile: Profile, options: FormOptions,
+                    data_dir: Path, templates: dict[str, FormTemplate] | None = None) -> list[Created]:
     """Generate one form per group, write the files, and record the requests as drafts.
 
+    `templates` maps template ids to loaded templates (loaded on demand otherwise).
     Runs inside the caller's transaction; on any error the files written so far are removed again.
     """
     if any(g.problems for g in groups):
         raise RequestError("Zuerst das Tageslimit klären (siehe Hinweise).")
+    loaded = _Templates(templates or {})
     written: list[Path] = []
     reserved: set[str] = set()
     created = []
     try:
         for g in groups:
+            template = loaded[TEMPLATE_FOR[g.form_type]]
             rel = file_name(conn, profile, g, data_dir, reserved)
             reserved.add(rel)
-            content = fill(template, form_data(conn, profile, g.year, g.month, g.day_amounts, options))
+            content = fill(template, form_data(conn, profile, g, options))
             atomic_write_bytes(data_dir / rel, content)
             written.append(data_dir / rel)
             number = repo.next_number(conn, "pay_request")
@@ -191,6 +281,7 @@ def create_requests(conn: sqlite3.Connection, groups: list[FormGroup], *, templa
                 "number": number, "payer_id": g.payer_id, "period": g.period, "status": "draft",
                 "origin": "generated", "file_name": rel, "file_sha256": hashlib.sha256(content).hexdigest(),
                 "template_id": template.id, "form_json": options.to_json(),
+                "form_type": g.form_type, "part": g.part, "parts": g.parts,
             })
             for s in g.services:
                 repo.insert(conn, "request_item", {"request_id": request_id, "service_id": s["id"], "amount_cents": s["fee_cents"]})
@@ -202,23 +293,20 @@ def create_requests(conn: sqlite3.Connection, groups: list[FormGroup], *, templa
     return created
 
 
-def regenerate(conn: sqlite3.Connection, request_id: str, *, template: FormTemplate, profile: Profile,
-               data_dir: Path, options: FormOptions | None = None) -> str:
+def regenerate(conn: sqlite3.Connection, request_id: str, *, profile: Profile, data_dir: Path,
+               options: FormOptions | None = None, templates: dict[str, FormTemplate] | None = None) -> str:
     """(Re)create the file of an existing request from its stored amounts, e.g. when a copy got lost."""
     req = load(conn, request_id)
-    items = conn.execute(
-        "SELECT s.date, i.amount_cents FROM request_item i JOIN service s ON s.id = i.service_id WHERE i.request_id = ?",
-        (request_id,)).fetchall()
-    days: dict[int, int] = {}
-    for it in items:
-        days[int(it["date"][8:])] = days.get(int(it["date"][8:]), 0) + it["amount_cents"]
+    items = [{"date": r["date"], "fee_cents": r["amount_cents"]} for r in conn.execute(
+        "SELECT s.date, i.amount_cents FROM request_item i JOIN service s ON s.id = i.service_id "
+        "WHERE i.request_id = ? ORDER BY s.date", (request_id,))]
     options = options or FormOptions.from_json(req["form_json"])
     payer = conn.execute("SELECT short_name, name FROM payer WHERE id = ?", (req["payer_id"],)).fetchone()
-    rel = req["file_name"]
-    if not rel:
-        group = FormGroup(req["payer_id"], payer["short_name"], payer["name"], req["period"])
-        rel = file_name(conn, profile, group, data_dir)
-    content = fill(template, form_data(conn, profile, int(req["period"][:4]), int(req["period"][5:]), days, options))
+    group = FormGroup(req["payer_id"], payer["short_name"], payer["name"], req["period"], req["form_type"],
+                      req["part"], req["parts"], services=items)
+    template = _Templates(templates or {})[req["template_id"] or TEMPLATE_FOR[req["form_type"]]]
+    rel = req["file_name"] or file_name(conn, profile, group, data_dir)
+    content = fill(template, form_data(conn, profile, group, options))
     atomic_write_bytes(data_dir / rel, content)
     repo.update(conn, "pay_request", request_id, {
         "file_name": rel, "file_sha256": hashlib.sha256(content).hexdigest(), "template_id": template.id,
@@ -253,13 +341,15 @@ def void(conn: sqlite3.Connection, request_id: str) -> None:
     repo.update(conn, "pay_request", request_id, {"status": "void"})
 
 
-def mark_manual(conn: sqlite3.Connection, service_ids: list[str], date: str, *, include_requested: bool = False) -> int:
+def mark_manual(conn: sqlite3.Connection, service_ids: list[str], date: str, *, include_requested: bool = False,
+                mode: str = "auto") -> int:
     """Record services as requested on paper filled out by hand (no file). Returns the number of requests."""
-    groups = build_groups(conn, service_ids, include_requested=include_requested)
+    groups = build_groups(conn, service_ids, include_requested=include_requested, mode=mode)
     for g in groups:
         request_id = repo.insert(conn, "pay_request", {
             "number": repo.next_number(conn, "pay_request"), "payer_id": g.payer_id, "period": g.period,
             "status": "submitted", "submitted_on": date, "origin": "manual",
+            "form_type": g.form_type, "part": g.part, "parts": g.parts,
         })
         for s in g.services:
             repo.insert(conn, "request_item", {"request_id": request_id, "service_id": s["id"], "amount_cents": s["fee_cents"]})

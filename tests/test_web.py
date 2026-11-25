@@ -84,7 +84,7 @@ def test_save_and_next_keeps_date_and_venue(web):
     resp = entry(web, then="next", date="2024-12-24")
     assert "date=2024-12-24" in resp.headers["Location"] and "batch=1" in resp.headers["Location"]
     page = web.client.get(resp.headers["Location"]).get_data(as_text=True)
-    assert 'value="2024-12-24"' in page
+    assert 'value="24.12.2024"' in page  # always German format in the field
 
 
 def test_validation_errors_keep_input(web):

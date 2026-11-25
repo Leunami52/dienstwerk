@@ -7,10 +7,15 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from ..domain import payments
 from ..domain.payments import METHOD_LABELS, PaymentError
 from ..profile import load_profile
-from ..util import fmt_cents, fmt_date, parse_amount_cents, parse_date, today_iso
-from .helpers import amount_input
+from ..util import fmt_cents, fmt_date, parse_amount_cents, parse_date_input, today_iso
+from .helpers import amount_input, request_period
 
 bp = Blueprint("payments", __name__)
+
+
+def _request_label(conn, request_id: str) -> str:
+    row = conn.execute("SELECT period, form_type, part, parts FROM pay_request WHERE id = ?", (request_id,)).fetchone()
+    return request_period(row) if row else ""
 
 
 @bp.get("/zahlungen")
@@ -44,7 +49,7 @@ def _candidates(conn, include_open: bool, payer_id: str | None):
         key = r["request_id"] or ("cash" if r["settlement"] == "cash" else "none")
         if key not in groups:
             if r["request_id"]:
-                label = (f"Anforderung Nr. {r['request_number']} – {r['payer_short']}, {r['date'][5:7]}/{r['date'][:4]}"
+                label = (f"Anforderung Nr. {r['request_number']} – {r['payer_short']}, {_request_label(conn, r['request_id'])}"
                          + (" (Entwurf)" if r["request_status"] == "draft" else ""))
             else:
                 label = "Bar, ohne Formular" if key == "cash" else "Über Formular, noch nicht angefordert"
@@ -77,7 +82,7 @@ def create():
     errors: dict[str, str] = {}
     received_on = amount = None
     try:
-        received_on = parse_date(form.get("received_on", "")) if form.get("received_on", "").strip() else None
+        received_on = parse_date_input(form.get("received_on", "")) if form.get("received_on", "").strip() else None
     except ValueError as e:
         errors["received_on"] = str(e)
     if form.get("amount", "").strip():
@@ -162,7 +167,7 @@ def _add_candidates(conn, payment_id: str, *, others: bool, payer_id: str | None
                      f"über {fmt_cents(r['cur_amount'])} – wird hierher verschoben")
         elif r["request_id"]:
             key = "req:" + r["request_id"]
-            label = f"Anforderung Nr. {r['request_number']} – {r['payer_short']}, {r['date'][5:7]}/{r['date'][:4]}"
+            label = f"Anforderung Nr. {r['request_number']} – {r['payer_short']}, {_request_label(conn, r['request_id'])}"
         elif r["settlement"] == "cash":
             key, label = "cash", "Bar, ohne Formular"
         else:
@@ -220,7 +225,7 @@ def update(payment_id: str):
     errors: dict[str, str] = {}
     values: dict = {"reference": form.get("reference", "").strip() or None, "note": form.get("note", "").strip() or None}
     try:
-        values["received_on"] = parse_date(form["received_on"]) if form.get("received_on", "").strip() else None
+        values["received_on"] = parse_date_input(form["received_on"]) if form.get("received_on", "").strip() else None
     except ValueError as e:
         errors["received_on"] = str(e)
     try:

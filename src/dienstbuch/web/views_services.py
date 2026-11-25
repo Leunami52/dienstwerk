@@ -9,7 +9,7 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template
 
 from ..domain import repo, rules, services, settings, stats
 from ..domain.rules import DayService, day_label
-from ..util import fmt_cents, fmt_date, parse_amount_cents, parse_date, parse_time, today_iso
+from ..util import fmt_cents, fmt_date, parse_amount_cents, parse_date_input, parse_time_input, today_iso
 from .helpers import amount_input, safe_next, valid_iso_date
 
 bp = Blueprint("services", __name__)
@@ -54,12 +54,12 @@ def _parse_form(conn: sqlite3.Connection, form, *, service_id: str | None = None
         errors["date"] = "Datum fehlt."
     else:
         try:
-            date = parse_date(form["date"])
+            date = parse_date_input(form["date"])
         except ValueError as e:
             errors["date"] = str(e)
     if form.get("start_time", "").strip():
         try:
-            start_time = parse_time(form["start_time"])
+            start_time = parse_time_input(form["start_time"])
         except ValueError as e:
             errors["start_time"] = str(e)
     venue = conn.execute(
@@ -98,7 +98,7 @@ def _parse_form(conn: sqlite3.Connection, form, *, service_id: str | None = None
 
 
 def _pending(p: ParsedService, status: str = "open", number: int | None = None) -> DayService:
-    return DayService("pending", number, p.start_time, p.venue_name, p.note, p.fee_cents, status, p.settlement)
+    return DayService("pending", number, p.start_time, p.venue_name, p.note, p.fee_cents, status, p.settlement, p.payer_id)
 
 
 def _service_status(conn: sqlite3.Connection, service_id: str | None) -> str:
@@ -125,15 +125,15 @@ def _warnings(conn: sqlite3.Connection, p: ParsedService, service_id: str | None
         return out  # cash without the form: no daily or yearly limit
     year = p.date[:4]
     limit = int(settings.get(conn, "limit_year_cents"))
-    total = conn.execute(
-        "SELECT COALESCE(SUM(fee_cents), 0) FROM service WHERE deleted_at IS NULL AND settlement = 'form' "
-        "AND substr(date, 1, 4) = ? AND id IS NOT ?",
-        (year, service_id),
-    ).fetchone()[0] + p.fee_cents
+    total = rules.year_used_for(conn, year, p.payer_id, service_id) + p.fee_cents
+    who = ""
+    if rules.limit_per_payer(conn):
+        row = conn.execute("SELECT short_name FROM payer WHERE id = ?", (p.payer_id,)).fetchone()
+        who = f" ({row[0]})" if row else ""
     if total > limit:
-        out.append(f"{year}: zusammen {fmt_cents(total)} – über der Jahresgrenze von {fmt_cents(limit)}.")
+        out.append(f"{year}{who}: zusammen {fmt_cents(total)} – über der Jahresgrenze von {fmt_cents(limit)}.")
     elif total >= limit * 0.9:
-        out.append(f"{year}: Jahresgrenze zu {round(100 * total / limit)} % ausgeschöpft "
+        out.append(f"{year}{who}: Jahresgrenze zu {round(100 * total / limit)} % ausgeschöpft "
                    f"({fmt_cents(total)} von {fmt_cents(limit)}).")
     return out
 
@@ -444,7 +444,8 @@ def resolve_day_limit():
     date, action = request.form.get("date", ""), request.form.get("action", "")
     target = safe_next(request.form.get("next"), url_for("overview.index"))
     with g.store.transaction() as conn:
-        advice = rules.day_limit_advice(conn, date) if valid_iso_date(date) else None
+        advice = (rules.day_limit_advice(conn, date, payer_id=request.form.get("payer_id") or None)
+                  if valid_iso_date(date) else None)
         if advice is None:
             flash("Für diesen Tag ist nichts mehr zu tun.", "info")
             return redirect(target)

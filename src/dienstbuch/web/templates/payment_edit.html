@@ -12,7 +12,7 @@
     {{ csrf() }}
     <div class="grid">
       <label>Erhalten am
-        <input type="date" name="received_on" value="{{ v.received_on }}"{% if e.received_on %} aria-invalid="true"{% endif %}>
+        <input type="text" name="received_on" value="{{ v.received_on|date_input }}" class="date-de" inputmode="numeric" placeholder="TT.MM.JJJJ" autocomplete="off"{% if e.received_on %} aria-invalid="true"{% endif %}>
         {{ error_for("received_on", e) }}
       </label>
       {{ field("amount", "Betrag (€)", v, e, attrs='inputmode="decimal" required') }}

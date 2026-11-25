@@ -36,16 +36,25 @@ def index():
         limit_year = int(settings.get(conn, "limit_year_cents"))
         limit_issues = [
             (date, rules.advice_text(advice), advice)
-            for date, _ in rules.day_totals_over_limit(conn)
-            if (selected is None or date.startswith(selected)) and (advice := rules.day_limit_advice(conn, date))
+            for date, payer_id, _ in rules.day_totals_over_limit(conn)
+            if (selected is None or date.startswith(selected))
+            and (advice := rules.day_limit_advice(conn, date, payer_id=payer_id))
         ]
         months = stats.per_month(conn, selected) if selected else None
+        per_payer_limit = rules.limit_per_payer(conn)
+        usage = rules.year_limit_usage(conn)
+        limit_by_year: dict[str, dict] = {}
+        for u in usage:
+            if u["year"] not in limit_by_year or u["used"] > limit_by_year[u["year"]]["used"]:
+                limit_by_year[u["year"]] = u
+        limit_by_payer = {u["payer_id"]: u["used"] for u in usage if u["year"] == selected} if per_payer_limit else {}
         return render_template(
             "overview.html", years=years, year=year, totals=stats.totals(conn, selected),
             per_year=stats.per_year(conn), per_venue=stats.per_venue(conn, selected),
             per_payer=stats.per_payer(conn, selected), months=months, months_short=MONTHS_SHORT,
             month_max=max((m["total"] for m in months), default=0) if months else 0,
             limit_year=limit_year, limit_issues=limit_issues, mismatches=rules.payment_mismatches(conn),
+            limit_by_year=limit_by_year, limit_by_payer=limit_by_payer, per_payer_limit=per_payer_limit,
         )
 
 
@@ -64,6 +73,7 @@ def _render(conn, form=None, errors=None, status_code: int = 200):
         "limit_year": amount_input(int(settings.get(conn, "limit_year_cents"))),
         "activity": settings.get(conn, "form.activity"),
         "filename_pattern": settings.get(conn, "form.filename_pattern"),
+        "limit_scope": settings.get(conn, "limit_scope"),
     }
     defaults = {
         "default_fee": amount_input(settings.DEFAULTS["default_fee_cents"]),
@@ -85,6 +95,7 @@ def save():
         except ValueError as e:
             errors[field] = str(e)
     parsed["form.activity"] = form.get("activity", "").strip()
+    parsed["limit_scope"] = "total" if form.get("limit_scope") == "total" else "payer"
     pattern = form.get("filename_pattern", "").strip()
     try:
         fields = {name for _, name, _, _ in string.Formatter().parse(pattern) if name is not None}

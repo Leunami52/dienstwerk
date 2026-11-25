@@ -7,7 +7,7 @@ import sqlite3
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from ..domain import catalog, repo
-from ..util import parse_amount_cents, parse_time
+from ..util import parse_amount_cents, parse_time_input
 from .helpers import amount_input
 
 bp = Blueprint("catalog", __name__)
@@ -68,7 +68,7 @@ def _parse_venue(conn: sqlite3.Connection, form, venue_id: str | None) -> tuple[
     time = None
     if form.get("default_time", "").strip():
         try:
-            time = parse_time(form["default_time"])
+            time = parse_time_input(form["default_time"])
         except ValueError as e:
             errors["default_time"] = str(e)
     new_payer = None

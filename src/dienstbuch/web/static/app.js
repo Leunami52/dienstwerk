@@ -3,6 +3,56 @@
   "use strict";
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
+  // Date and time fields: always TT.MM.JJJJ and 24-hour HH:MM, independent of the browser's language.
+  // Shorthand is completed when leaving the field: "6.1." → 06.01.<this year>, "6.1.25" → 06.01.2025, "930" → 09:30.
+  const pad = (n) => String(n).padStart(2, "0");
+  const normDate = (value) => {
+    const s = value.trim();
+    let m = s.match(/^(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?$/);
+    if (m) {
+      const year = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : String(new Date().getFullYear());
+      return `${pad(m[1])}.${pad(m[2])}.${year}`;
+    }
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : value;
+  };
+  const normTime = (value) => {
+    const s = value.trim().toLowerCase().replace("uhr", "").trim();
+    let m = s.match(/^(\d{1,2})[:.h](\d{2})$/) || s.match(/^(\d{1,2})(\d{2})$/);
+    if (m) return `${pad(m[1])}:${m[2]}`;
+    m = s.match(/^(\d{1,2})$/);
+    return m ? `${pad(m[1])}:00` : value;
+  };
+  for (const input of document.querySelectorAll("input.time-de")) {
+    input.addEventListener("change", () => { input.value = normTime(input.value); });
+  }
+  for (const input of document.querySelectorAll("input.date-de")) {
+    input.addEventListener("change", () => { input.value = normDate(input.value); });
+    // Calendar button: the browser's own date picker, result written back in German format.
+    const wrap = document.createElement("span");
+    wrap.className = "date-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    const picker = Object.assign(document.createElement("input"), { type: "date", tabIndex: -1, className: "date-picker" });
+    picker.setAttribute("aria-hidden", "true");
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "date-btn", title: "Kalender öffnen" });
+    button.setAttribute("aria-label", "Kalender öffnen");
+    button.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    wrap.append(input, button, picker);
+    button.addEventListener("click", () => {
+      const m = input.value.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      picker.value = m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+      try { picker.showPicker(); } catch (_) { picker.focus(); picker.click(); }
+    });
+    picker.addEventListener("change", () => {
+      if (!picker.value) return;
+      const [y, mo, d] = picker.value.split("-");
+      input.value = `${d}.${mo}.${y}`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+    });
+  }
+
   // Quick entry: choosing a venue pre-fills fee, start time and payer (unless edited by hand).
   const entry = document.getElementById("erfassen-form");
   const venueData = document.getElementById("venue-data");

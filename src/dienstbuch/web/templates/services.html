@@ -19,11 +19,11 @@
     <script type="application/json" id="venue-data">{{ entry.venue_json|tojson }}</script>
     <div class="grid entry-grid">
       <label>Datum
-        <input type="date" name="date" value="{{ v.date }}" required{% if e.date %} aria-invalid="true"{% endif %}{% if entry.batch %} autofocus{% endif %}>
+        <input type="text" name="date" value="{{ v.date|date_input }}" class="date-de" inputmode="numeric" placeholder="TT.MM.JJJJ" autocomplete="off" required{% if e.date %} aria-invalid="true"{% endif %}{% if entry.batch %} autofocus{% endif %}>
         {{ error_for("date", e) }}
       </label>
       <label>Beginn
-        <input type="time" name="start_time" value="{{ v.start_time }}"{% if e.start_time %} aria-invalid="true"{% endif %}>
+        <input type="text" name="start_time" value="{{ v.start_time }}" class="time-de" inputmode="numeric" placeholder="HH:MM" autocomplete="off"{% if e.start_time %} aria-invalid="true"{% endif %}>
         {{ error_for("start_time", e) }}
       </label>
       <label>Ort

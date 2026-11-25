@@ -162,3 +162,22 @@ button.link.quick { font-size: .85em; margin: 0; }
 button.small { width: auto; padding: .2rem .6rem; font-size: .85em; margin: .4rem 0 0; }
 
 button.link.quit { margin: 0; }
+
+/* quarterly form preview: 8 rows in two columns like the form (left column first) */
+.quarter-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column;
+  gap: 2px; margin-bottom: 1rem; font-size: .9em; }
+
+/* quarter countdown */
+.countdown { display: flex; gap: 1.2rem; align-items: center; }
+.countdown-days { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 5rem;
+  padding: .4rem .8rem; border-radius: var(--pico-border-radius); background: var(--db-info-bg); color: var(--db-info-fg); }
+.countdown-days strong { font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.error-text { color: var(--db-error-fg); }
+.quarter-banner a { white-space: nowrap; }
+
+/* German date fields with calendar button */
+.date-wrap { position: relative; display: flex; gap: .4rem; align-items: flex-start; }
+.date-wrap input.date-de { flex: 1; min-width: 0; }
+.date-btn { width: auto; padding: 0 .75rem; height: calc(1rem * var(--pico-line-height) + var(--pico-form-element-spacing-vertical) * 2 + var(--pico-border-width) * 2);
+  display: inline-flex; align-items: center; margin-bottom: var(--pico-spacing); }
+.date-picker { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; margin: 0; }

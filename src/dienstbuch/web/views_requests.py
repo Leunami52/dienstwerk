@@ -9,9 +9,10 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from ..domain import requests as req
 from ..domain import settings, stats
 from ..domain.requests import FormOptions, RequestError
-from ..forms.xlsx_filler import FormError, load_template
+from ..domain import quarters
+from ..forms.xlsx_filler import FormError
 from ..profile import load_profile, missing_fields
-from ..util import parse_date, today_iso
+from ..util import parse_date_input, today_iso
 from .helpers import valid_iso_date
 
 bp = Blueprint("requests", __name__)
@@ -23,7 +24,7 @@ def _options(form) -> tuple[FormOptions, dict]:
     errors = {}
     sign_date = form.get("sign_date", "").strip()
     try:
-        sign_date = parse_date(sign_date) if sign_date else today_iso()
+        sign_date = parse_date_input(sign_date) if sign_date else today_iso()
     except ValueError as e:
         errors["sign_date"] = str(e)
     method = form.get("payment_method", "transfer")
@@ -36,7 +37,13 @@ def _options(form) -> tuple[FormOptions, dict]:
 def _selection_url(ids: list[str], form) -> str:
     return url_for("requests.new", d=ids, notfall=form.get("notfall") or None, zahler=form.get("zahler") or None,
                    jahr=form.get("jahr") or None, activity=form.get("activity"), sign_date=form.get("sign_date"),
-                   payment_method=form.get("payment_method"))
+                   payment_method=form.get("payment_method"), form_mode=_mode(form) if _mode(form) != "auto" else None,
+                   quartal=form.get("quartal") or None)
+
+
+def _mode(form) -> str:
+    mode = form.get("form_mode", "auto")
+    return mode if mode in req.FORM_MODES else "auto"
 
 
 # ---------------------------------------------------------------- list & detail
@@ -104,7 +111,7 @@ def download(request_id: str):
 @bp.post("/anforderungen/<request_id>/eingereicht")
 def submit(request_id: str):
     try:
-        date = parse_date(request.form.get("date", "")) if request.form.get("date") else today_iso()
+        date = parse_date_input(request.form.get("date", "")) if request.form.get("date") else today_iso()
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("requests.detail", request_id=request_id))
@@ -143,10 +150,8 @@ def regenerate(request_id: str):
         flash(f"Persönliche Daten unvollständig: {', '.join(missing)}.", "error")
         return redirect(url_for("settings.profile"))
     try:
-        template = load_template(row["template_id"] or "linz_kfp_v1")
         with g.store.transaction() as conn:
-            rel = req.regenerate(conn, request_id, template=template, profile=profile,
-                                 data_dir=current_app.config["DATA_DIR"])
+            rel = req.regenerate(conn, request_id, profile=profile, data_dir=current_app.config["DATA_DIR"])
     except (FormError, RequestError) as e:
         flash(str(e), "error")
         return redirect(url_for("requests.detail", request_id=request_id))
@@ -161,8 +166,11 @@ def new():
     args = request.args
     include = bool(args.get("notfall"))
     years_selected = args.get("jahr") or None
+    mode = _mode(args)
+    quarter = quarters.parse_quarter_key(args.get("quartal"))
     with g.store.read() as conn:
-        rows = req.selectable(conn, include_requested=include, payer_id=args.get("zahler") or None, year=years_selected)
+        rows = req.selectable(conn, include_requested=include, payer_id=args.get("zahler") or None, year=years_selected,
+                              quarter=quarter)
         payers = conn.execute("SELECT id, short_name FROM payer WHERE deleted_at IS NULL ORDER BY short_name").fetchall()
         years = stats.years(conn)
         default_activity = settings.get(conn, "form.activity")
@@ -178,15 +186,22 @@ def new():
         preselected &= {r["id"] for r in rows}
         if not preselected:
             flash("Keiner der Dienste aus diesem Check-out kann noch angefordert werden.", "info")
-    groups: dict[tuple[str, str], list] = {}
+    groups: dict[tuple, dict] = {}
     for r in rows:
-        groups.setdefault((r["payer_short"], r["date"][:7]), []).append(r)
+        form_type, period = req.form_key(r["date"], mode=mode)
+        key = (r["payer_short"], period, form_type)
+        if key not in groups:
+            groups[key] = {"payer": r["payer_short"], "label": req.period_label(form_type, period),
+                           "form_label": "Quartalsformular" if form_type == "quarter" else "Monatsformular", "rows": []}
+        groups[key]["rows"].append(r)
     values = {
         "activity": args.get("activity", default_activity),
-        "sign_date": args.get("sign_date") if valid_iso_date(args.get("sign_date")) else today_iso(),
+        "sign_date": args.get("sign_date") or today_iso(),
         "payment_method": args.get("payment_method") or profile.payment_method or "transfer",
     }
-    return render_template("requests_new.html", groups=groups, preselected=preselected,
+    return render_template("requests_new.html", groups=[groups[k] for k in sorted(groups)], preselected=preselected,
+                           mode=mode, modes=req.FORM_MODES, quarter_key=args.get("quartal") if quarter else None,
+                           quarter_label=quarters.quarter_label(*quarter) if quarter else None,
                            all_checked=not preselected and not args.get("checkout"), checkout_number=checkout_number,
                            include=include, payers=payers, years=years, args=args, values=values,
                            missing=missing_fields(profile, values["payment_method"]))
@@ -201,7 +216,7 @@ def preview():
     profile = load_profile()
     try:
         with g.store.read() as conn:
-            groups = req.build_groups(conn, ids, include_requested=include)
+            groups = req.build_groups(conn, ids, include_requested=include, mode=_mode(form))
             reserved: set[str] = set()
             names = []
             for grp in groups:
@@ -230,10 +245,9 @@ def generate():
         flash(f"Persönliche Daten unvollständig: {', '.join(missing)}.", "error")
         return redirect(url_for("settings.profile"))
     try:
-        template = load_template()
         with g.store.transaction() as conn:
-            groups = req.build_groups(conn, ids, include_requested=include)
-            created = req.create_requests(conn, groups, template=template, profile=profile, options=options,
+            groups = req.build_groups(conn, ids, include_requested=include, mode=_mode(form))
+            created = req.create_requests(conn, groups, profile=profile, options=options,
                                           data_dir=current_app.config["DATA_DIR"])
     except (RequestError, FormError) as e:
         flash(str(e), "error")
@@ -252,9 +266,9 @@ def manual():
     form = request.form
     ids = form.getlist("service_id")
     try:
-        date = parse_date(form.get("sign_date", "")) if form.get("sign_date") else today_iso()
+        date = parse_date_input(form.get("sign_date", "")) if form.get("sign_date") else today_iso()
         with g.store.transaction() as conn:
-            count = req.mark_manual(conn, ids, date, include_requested=bool(form.get("notfall")))
+            count = req.mark_manual(conn, ids, date, include_requested=bool(form.get("notfall")), mode=_mode(form))
     except (ValueError, RequestError) as e:
         flash(str(e), "error")
         return redirect(_selection_url(ids, form))

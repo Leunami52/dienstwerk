@@ -2,8 +2,9 @@
 
 Personal tracking of paid church services, payment requests and payments. Design: [DESIGN.md](DESIGN.md).
 
-Status: **1.0** (schema version 3): services, safe sync, CSV import, request forms, (bulk) payments, cash without
-the form, archival check-outs (PDF, restorable even from the paper printout), desktop launcher.
+Status: **1.1** (schema version 4): services, safe sync, CSV import, monthly and **quarterly** request forms (with
+quarter countdown and reminders), (bulk) payments, cash without the form, limits per payer or in total, archival
+check-outs (PDF, restorable even from the paper printout), desktop launcher.
 
 From 1.0 on, every later version reads and migrates the data of all earlier versions automatically. This is
 enforced by the frozen sample data in `tests/fixtures/` (see DESIGN.md §9).

@@ -8,7 +8,7 @@
     <tbody>
       <tr><th>Datenordner</th><td>{{ data_dir }} {% if data_dir_available %}<span class="badge st-paid">erreichbar</span>{% else %}<span class="badge st-deleted">nicht erreichbar</span>{% endif %}</td></tr>
       <tr><th>Dieses Gerät</th><td>{{ device_name }}</td></tr>
-      <tr><th>Letzter Stand</th><td>{{ info.written_at[:16].replace('T', ' ') if info.written_at else "–" }} UTC von {{ info.written_by or "–" }}</td></tr>
+      <tr><th>Letzter Stand</th><td>{{ info.written_at|datetime_de }} von {{ info.written_by or "–" }}</td></tr>
       <tr><th>Nicht übertragene Änderungen</th><td>{{ "ja" if dirty else "nein" }}</td></tr>
       <tr><th>Geräte bisher</th><td>{{ info.devices|join(", ") }}</td></tr>
       <tr><th>Versionen / Sicherungen</th><td>{{ info.generations }} Versionen, {{ snapshots }} Sicherungen im Verlauf</td></tr>
@@ -26,7 +26,7 @@
   {% endif %}
   {% for log in logs %}
     <section class="merge-log{% if not log.acknowledged %} unread{% endif %}">
-      <strong>{{ log.happened_at[:16].replace('T', ' ') }} UTC</strong> auf {{ log.device }}{% if not log.acknowledged %} <span class="pill">neu</span>{% endif %}
+      <strong>{{ log.happened_at|datetime_de }}</strong> auf {{ log.device }}{% if not log.acknowledged %} <span class="pill">neu</span>{% endif %}
       <ul>{% for line in log.summary %}<li>{{ line }}</li>{% endfor %}</ul>
     </section>
   {% else %}

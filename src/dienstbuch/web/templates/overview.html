@@ -13,6 +13,20 @@
   </form>
 </div>
 
+{% if quarter %}
+<article class="countdown">
+  <div class="countdown-days"><strong>{{ quarter.days_left }}</strong><small>Tag{{ "e" if quarter.days_left != 1 }}</small></div>
+  <div>
+    <strong>Das laufende Quartal {{ quarter.label }} endet {% if quarter.days_left == 0 %}heute{% elif quarter.days_left == 1 %}morgen{% else %}in {{ quarter.days_left }} Tagen{% endif %}</strong>
+    ({{ quarter.end.strftime('%d.%m.%Y') }}).<br>
+    Danach die Quartalsformulare erstellen und bis <strong>{{ quarter.deadline.strftime('%d.%m.%Y') }}</strong> einreichen
+    {%- if quarter.current_count %} – derzeit {{ quarter.current_count }} offiziell bezahlte{{ "r" if quarter.current_count == 1 }} Dienst{{ "e" if quarter.current_count != 1 }} ({{ quarter.current_total|cents }}) in diesem Quartal{% endif %}.
+    {% if quarter.overdue %}<br><span class="error-text">Noch offen aus früheren Quartalen: {% for r in quarter.overdue %}{{ r.label }}{{ ", " if not loop.last }}{% endfor %} (überfällig).</span>
+    {% elif quarter.due %}<br>Jetzt fällig: {% for r in quarter.due %}<a href="{{ url_for('requests.new', quartal=r.key) }}">{{ r.label }}</a>{{ ", " if not loop.last }}{% endfor %}.{% endif %}
+  </div>
+</article>
+{% endif %}
+
 <div class="tiles">
   <article class="tile"><small>Dienste</small><strong>{{ totals.count }}</strong>
     {% if totals.unpaid_count %}<small class="muted">davon {{ totals.unpaid_count }} ohne Bezahlung</small>{% endif %}</article>
@@ -31,7 +45,7 @@
   {% for date, text, advice in limit_issues %}
     <li>{{ text }} <a href="{{ url_for('services.index', datum=date) }}">Dienste dieses Tages</a>
       <form method="post" action="{{ url_for('services.resolve_day_limit') }}" class="limit-actions">
-        {{ csrf_field() }}<input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        {{ csrf_field() }}<input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="payer_id" value="{{ advice.payer_id or '' }}"><input type="hidden" name="next" value="{{ request.full_path }}">
         {% if advice.recommended %}<button name="action" value="shift:{{ advice.recommended.key }}">„{{ advice.recommended.label }}“ auf den Vortag</button>{% endif %}
         {% set last = advice.services|selectattr("fee_cents")|list|last %}
         {% set target = advice.recommended or last %}
@@ -74,13 +88,13 @@
 {% endif %}
 
 <article>
-  <header><strong>Jahre und Jahresgrenze ({{ limit_year|cents }})</strong></header>
+  <header><strong>Jahre und Jahresgrenze ({{ limit_year|cents }} {{ "pro Zahler" if per_payer_limit else "für alle Zahler zusammen" }})</strong></header>
   <div class="overflow-auto">
   <table>
     <thead><tr><th>Jahr</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">bezahlt</th><th class="num">angefordert</th><th class="num">offen</th><th class="num">bar o. Formular</th><th class="num">erhalten im Jahr</th><th>Jahresgrenze</th></tr></thead>
     <tbody>
     {% for y in per_year %}
-      {% set used = [y.form_total, y.received]|max %}
+      {% set u = limit_by_year.get(y.year) %}{% set used = u.used if u else 0 %}
       {% set pct = (100 * used / limit_year)|round|int if limit_year else 0 %}
       <tr>
         <td><a href="{{ url_for('overview.index', jahr=y.year) }}">{{ y.year }}</a></td>
@@ -88,7 +102,7 @@
         <td class="num">{{ y.requested|cents }}</td><td class="num">{{ y.open|cents }}</td><td class="num">{{ y.cash|cents }}</td><td class="num">{{ y.received|cents }}</td>
         <td class="meter-cell">
           <div class="meter" title="{{ pct }} % der Jahresgrenze"><div class="meter-fill{% if pct > 100 %} over{% endif %}" style="width: {{ [pct, 100]|min }}%"></div></div>
-          <small>{{ pct }} %{% if pct > 100 %} – überschritten!{% endif %}</small>
+          <small>{{ pct }} %{% if u and u.payer %} ({{ u.payer }}){% endif %}{% if pct > 100 %} – überschritten!{% endif %}</small>
         </td>
       </tr>
     {% else %}
@@ -98,7 +112,9 @@
   </table>
   </div>
   <small class="muted">Gemessen wird der größere Wert aus „Summe der Dienste des Jahres“ und „im Jahr erhalten“ –
-    jeweils <strong>ohne</strong> bar bezahlte Dienste ohne Formular (für die gilt kein Limit).</small>
+    jeweils <strong>ohne</strong> bar bezahlte Dienste ohne Formular (für die gilt kein Limit).
+    {% if per_payer_limit %}Die Grenze gilt pro Zahler; angezeigt wird der Zahler mit dem höchsten Anteil.{% endif %}
+    Umstellen unter <a href="{{ url_for('settings.index') }}">Einstellungen</a>.</small>
 </article>
 
 <div class="grid">
@@ -117,11 +133,11 @@
 <article>
   <header><strong>Nach Zahler{% if year != 'alle' %} ({{ year }}){% endif %}</strong></header>
   <table>
-    <thead><tr><th>Zahler</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">noch nicht bezahlt</th></tr></thead>
+    <thead><tr><th>Zahler</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">noch nicht bezahlt</th>{% if limit_by_payer %}<th class="num">Jahresgrenze</th>{% endif %}</tr></thead>
     <tbody>
     {% for p in per_payer %}
       <tr><td><a href="{{ url_for('services.index', zahler=p.payer_id, jahr=year if year != 'alle' else '') }}">{{ p.payer_short }}</a></td>
-        <td class="num">{{ p.count }}</td><td class="num">{{ p.total|cents }}</td><td class="num">{{ (p.open + p.requested)|cents }}</td></tr>
+        <td class="num">{{ p.count }}</td><td class="num">{{ p.total|cents }}</td><td class="num">{{ (p.open + p.requested)|cents }}</td>{% if limit_by_payer %}<td class="num">{{ ((100 * limit_by_payer.get(p.payer_id, 0) / limit_year)|round|int) if limit_year else 0 }} %</td>{% endif %}</tr>
     {% else %}<tr><td colspan="4" class="muted">–</td></tr>{% endfor %}
     </tbody>
   </table>

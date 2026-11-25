@@ -18,7 +18,7 @@ from ..util import atomic_write_bytes, atomic_write_text, parse_utc, utc_now
 from . import repo
 
 PAYLOAD_FORMAT = "dbco"
-PAYLOAD_VERSION = 1
+PAYLOAD_VERSION = 2   # v2 (1.1): requests carry form type and part (quarterly forms); v1 is still read
 KIND_LABELS = {"full": "vollständig", "delta": "neu und geändert", "combined": "Rekonstruktion"}
 CHANGE_LABELS = {"new": "neu", "changed": "geändert", "removed": "gelöscht", "unchanged": ""}
 _CHANGE_CODES = {"new": "n", "changed": "c", "removed": "r", "unchanged": "u"}
@@ -49,13 +49,17 @@ def service_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
     requests: dict[str, list[dict]] = {}
     for r in conn.execute(
         "SELECT i.service_id, i.amount_cents, r.number, r.period, r.status, r.submitted_on, r.origin, "
+        "r.form_type, r.part, r.parts, "
         "rp.short_name AS payer FROM request_item i JOIN pay_request r ON r.id = i.request_id AND r.deleted_at IS NULL "
         "JOIN payer rp ON rp.id = r.payer_id ORDER BY r.number"
     ):
-        requests.setdefault(r["service_id"], []).append({
+        entry = {
             "nr": r["number"], "payer": r["payer"], "period": r["period"], "status": r["status"],
             "submitted_on": r["submitted_on"], "origin": r["origin"], "amount": r["amount_cents"],
-        })
+        }
+        if r["form_type"] == "quarter":  # only then – keeps snapshots of monthly requests unchanged
+            entry.update(form="quarter", part=r["part"], parts=r["parts"])
+        requests.setdefault(r["service_id"], []).append(entry)
     snapshots = {}
     for s in conn.execute(
         "SELECT s.*, v.name AS v_name, v.full_name AS v_full, v.municipality AS v_municipality, "
@@ -162,7 +166,8 @@ def build_payload(number: int, kind: str, created_at: str, source_numbers: list[
         venues[v["name"]] = [v["name"], v["full_name"], v["municipality"], v["payer"], v["settlement"]]
         for r in s["requests"]:
             payer(r["payer"])
-            reqs[r["nr"]] = [r["nr"], r["payer"], r["period"], r["status"], r["submitted_on"], r["origin"]]
+            reqs[r["nr"]] = [r["nr"], r["payer"], r["period"], r["status"], r["submitted_on"], r["origin"],
+                             r.get("form", "month"), r.get("part"), r.get("parts")]
         pm = s["payment"]
         if pm:
             payer(pm["payer"])
