@@ -6,11 +6,13 @@
 
 pub mod db;
 pub mod domain;
+pub mod forms;
 pub mod fsutil;
 pub mod input;
 pub mod io;
 pub mod migrations;
 pub mod model;
+pub mod profile;
 pub mod sync;
 pub mod types;
 

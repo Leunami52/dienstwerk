@@ -384,3 +384,205 @@ fn business_logic_gives_the_same_results_as_python() {
         compare_domain(&copy, "2026-11-26");
     }
 }
+
+fn rust_generate(path: &Path, data_dir: &Path, today: &str, mode: &str) -> Value {
+    use dienstwerk_core::domain::form_rules::Mode;
+    use dienstwerk_core::domain::requests::{self, FormOptions};
+    use dienstwerk_core::model::ServiceView;
+    use dienstwerk_core::profile::Profile;
+    use dienstwerk_core::types::{Date, FormType, PaymentMethod, ServiceStatus, Settlement};
+    use serde_json::json;
+
+    let profile = Profile {
+        surname: "Muster".into(),
+        given_name: "Maria".into(),
+        svnr: "1237010180".into(),
+        birth_date: "01.01.1980".into(),
+        address: "Hauptstraße 1, 4000 Musterort".into(),
+        iban: "AT61 1904 3002 3457 3201".into(),
+        bic: "BKAUATWW".into(),
+        ..Profile::default()
+    };
+    let mode = match mode {
+        "auto" => Mode::Auto,
+        other => Mode::Fixed(FormType::parse(other).unwrap()),
+    };
+    let today = Date::parse_iso(today).unwrap();
+    let mut conn = dienstwerk_core::db::connect(path).unwrap();
+    let tx = conn.transaction().unwrap();
+    let rows: Vec<ServiceView> = ServiceView::all(&tx)
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.settlement == Settlement::Form && s.fee.0 > 0 && s.status == ServiceStatus::Open)
+        .collect();
+    let plan = requests::plan(&tx, &rows, mode, false, today).unwrap();
+    let ids: Vec<String> = rows
+        .iter()
+        .filter(|r| plan[&r.id].blocked.is_none())
+        .map(|r| r.id.clone())
+        .collect();
+    let groups = if ids.is_empty() {
+        Vec::new()
+    } else {
+        requests::build_groups(&tx, &ids, false, mode, today).unwrap()
+    };
+    let ok: Vec<_> = groups.iter().filter(|g| g.problems.is_empty()).cloned().collect();
+    let options = |activity: &str, method| FormOptions {
+        activity: activity.into(),
+        sign_date: today,
+        payment_method: method,
+    };
+    requests::create_requests(
+        &tx,
+        &ok,
+        &profile,
+        &options("Organist:in", PaymentMethod::Transfer),
+        data_dir,
+    )
+    .unwrap();
+    let paper: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT id FROM pay_request WHERE file_name IS NULL AND deleted_at IS NULL ORDER BY number")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    for rid in paper {
+        let o = options("Kantor:in", PaymentMethod::Cash);
+        requests::regenerate(&tx, &rid, &profile, data_dir, Some(o), today).unwrap();
+    }
+    let reqs = request_rows(&tx);
+    tx.commit().unwrap();
+    json!({
+        "groups": groups.iter().map(|g| json!([g.payer_short, g.period, g.form_type.as_str(), g.part, g.parts, g.seq,
+            g.services.iter().map(|s| s.number).collect::<Vec<_>>(), g.problems.len()])).collect::<Vec<_>>(),
+        "requests": reqs,
+    })
+}
+
+/// All requests with their items, as `python_generate.py` prints them.
+fn request_rows(conn: &rusqlite::Connection) -> Vec<Value> {
+    use serde_json::json;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, number, payer_id, period, status, origin, file_name, template_id, form_json, form_type, part,
+                    parts, seq FROM pay_request ORDER BY number",
+        )
+        .unwrap();
+    let rows: Vec<(String, Vec<Value>)> = stmt
+        .query_map([], |r| {
+            let id: String = r.get(0)?;
+            let mut row: Vec<Value> = Vec::new();
+            for i in 1..13 {
+                row.push(match r.get_ref(i)? {
+                    rusqlite::types::ValueRef::Null => Value::Null,
+                    rusqlite::types::ValueRef::Integer(n) => n.into(),
+                    v => v.as_str().unwrap().into(),
+                });
+            }
+            Ok((id, row))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    rows.into_iter()
+        .map(|(id, mut row)| {
+            let mut items = conn
+                .prepare("SELECT service_id, amount_cents FROM request_item WHERE request_id = ?1 ORDER BY service_id")
+                .unwrap();
+            let items: Vec<Value> = items
+                .query_map([&id], |r| Ok(json!([r.get::<_, String>(0)?, r.get::<_, i64>(1)?])))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            row.push(Value::Array(items));
+            Value::Array(row)
+        })
+        .collect()
+}
+
+/// Every part of an XLSX file, decompressed, in archive order.
+fn xlsx_parts(path: &Path) -> Vec<(String, Vec<u8>)> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
+    (0..zip.len())
+        .map(|i| {
+            let mut f = zip.by_index(i).unwrap();
+            let mut data = Vec::new();
+            f.read_to_end(&mut data).unwrap();
+            (f.name().unwrap().into_owned(), data)
+        })
+        .collect()
+}
+
+/// Python and Rust generate requests from copies of the same database: same groups, same request rows and
+/// files with identical parts. Returns the number of files compared.
+fn compare_generation(db: &Path, today: &str, mode: &str) -> usize {
+    let tmp = tempfile::tempdir().unwrap();
+    let (py_db, rs_db) = (tmp.path().join("py.sqlite"), tmp.path().join("rs.sqlite"));
+    fs::copy(db, &py_db).unwrap();
+    fs::copy(db, &rs_db).unwrap();
+    let (py_dir, rs_dir) = (tmp.path().join("py"), tmp.path().join("rs"));
+    fs::create_dir_all(&py_dir).unwrap();
+    fs::create_dir_all(&rs_dir).unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/interop/python_generate.py");
+    let out = Command::new("uv")
+        .args(["run", "--quiet", "--project"])
+        .arg(repo())
+        .arg("python")
+        .arg(script)
+        .arg(&py_db)
+        .arg(&py_dir)
+        .args([today, mode])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let python: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rust = rust_generate(&rs_db, &rs_dir, today, mode);
+    assert_eq!(rust["groups"], python["groups"], "groups differ ({mode}, {today})");
+    assert_eq!(
+        rust["requests"], python["requests"],
+        "requests differ ({mode}, {today})"
+    );
+    let mut files = 0;
+    for r in python["requests"].as_array().unwrap() {
+        let Some(name) = r[5].as_str() else { continue };
+        let (py_file, rs_file) = (py_dir.join(name), rs_dir.join(name));
+        assert_eq!(
+            py_file.exists(),
+            rs_file.exists(),
+            "{name}: written by only one version"
+        );
+        if !py_file.exists() {
+            continue; // a request of the database whose file isn't part of this run
+        }
+        let (p, q) = (xlsx_parts(&py_dir.join(name)), xlsx_parts(&rs_dir.join(name)));
+        assert!(p == q, "{name} differs ({mode}, {today})");
+        files += 1;
+    }
+    files
+}
+
+#[test]
+fn generating_requests_gives_the_same_results_as_python() {
+    if std::env::var("DIENSTWERK_INTEROP").as_deref() != Ok("1") {
+        eprintln!("skipped (set DIENSTWERK_INTEROP=1 to run against the Python version)");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let fixture = tmp.path().join("v5.sqlite");
+    fs::copy(repo().join("tests/fixtures/schema_v5.sqlite"), &fixture).unwrap();
+    let rich = python_built_database(tmp.path());
+    let mut files = 0;
+    for today in ["2025-10-20", "2026-01-10", "2026-11-26"] {
+        for mode in ["auto", "month", "twoday"] {
+            files += compare_generation(&fixture, today, mode);
+            files += compare_generation(&rich, today, mode);
+        }
+    }
+    eprintln!("{files} generated files compared");
+    assert!(files >= 30, "only {files} files compared");
+    if let Ok(real) = std::env::var("DIENSTWERK_INTEROP_DB") {
+        let n = compare_generation(Path::new(&real), "2026-11-26", "auto");
+        eprintln!("real data copy: {n} generated files compared");
+    }
+}

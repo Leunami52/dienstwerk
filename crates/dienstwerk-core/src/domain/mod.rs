@@ -24,6 +24,10 @@ pub enum DomainError {
     Db(#[from] crate::db::DbError),
     #[error(transparent)]
     Store(#[from] crate::sync::store::StoreError),
+    #[error(transparent)]
+    Form(#[from] crate::forms::FormError),
+    #[error("Datei kann nicht geschrieben werden: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 pub type Result<T, E = DomainError> = std::result::Result<T, E>;

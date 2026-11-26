@@ -47,4 +47,4 @@ jobs:
       - name: Toolchain from rust-toolchain.toml
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: DIENSTWERK_INTEROP=1 cargo test --test interop_python -- --nocapture
+      - run: DIENSTWERK_INTEROP=1 cargo test --test interop_python --test interop_forms -- --nocapture
