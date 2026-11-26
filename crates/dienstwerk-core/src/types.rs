@@ -310,3 +310,80 @@ mod tests {
         assert_eq!(good.iso(), "2026-11-26");
     }
 }
+
+// ---------------------------------------------------------------- conversions into generic SQL values (repo)
+
+impl From<Cents> for rusqlite::types::Value {
+    fn from(c: Cents) -> Self {
+        rusqlite::types::Value::Integer(c.0)
+    }
+}
+
+impl From<Date> for rusqlite::types::Value {
+    fn from(d: Date) -> Self {
+        rusqlite::types::Value::Text(d.iso())
+    }
+}
+
+impl From<TimeOfDay> for rusqlite::types::Value {
+    fn from(t: TimeOfDay) -> Self {
+        rusqlite::types::Value::Text(t.text())
+    }
+}
+
+impl From<Timestamp> for rusqlite::types::Value {
+    fn from(t: Timestamp) -> Self {
+        rusqlite::types::Value::Text(t.0)
+    }
+}
+
+macro_rules! vocabulary_into_value {
+    ($($name:ident),+) => {$(
+        impl From<$name> for rusqlite::types::Value {
+            fn from(v: $name) -> Self {
+                rusqlite::types::Value::Text(v.as_str().to_owned())
+            }
+        }
+    )+};
+}
+vocabulary_into_value!(
+    Settlement,
+    ServiceStatus,
+    PaymentMethod,
+    PaymentOrigin,
+    RequestStatus,
+    RequestOrigin,
+    FormType,
+    CheckoutKind,
+    CheckoutChange
+);
+
+impl Date {
+    /// Today in local civil time is not available without a time-zone database; Dienstwerk uses the date of
+    /// the computer's clock in UTC+local offset as reported by the system (see `today`).
+    pub fn from_ymd(year: i16, month: i8, day: i8) -> Option<Date> {
+        jiff::civil::Date::new(year, month, day).ok().map(Date)
+    }
+
+    pub fn year(&self) -> i16 {
+        self.0.year()
+    }
+
+    pub fn month(&self) -> i8 {
+        self.0.month()
+    }
+
+    pub fn day(&self) -> i8 {
+        self.0.day()
+    }
+
+    /// The day before / after.
+    pub fn add_days(&self, days: i32) -> Option<Date> {
+        self.0.checked_add(jiff::Span::new().days(days)).ok().map(Date)
+    }
+
+    /// Monday = 0 … Sunday = 6 (as Python's `weekday()`).
+    pub fn weekday_index(&self) -> usize {
+        usize::try_from(self.0.weekday().to_monday_zero_offset()).unwrap_or(0)
+    }
+}

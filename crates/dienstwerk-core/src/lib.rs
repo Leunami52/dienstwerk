@@ -5,7 +5,9 @@
 //! uses them, so both always agree.
 
 pub mod db;
+pub mod domain;
 pub mod fsutil;
+pub mod input;
 pub mod migrations;
 pub mod model;
 pub mod sync;
