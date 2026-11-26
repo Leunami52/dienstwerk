@@ -9,7 +9,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from ..domain import requests as req
 from ..domain import settings, stats
 from ..domain.requests import FormOptions, RequestError
-from ..domain import quarters
+from ..domain import form_rules, quarters
 from ..forms.xlsx_filler import FormError
 from ..profile import load_profile, missing_fields
 from ..util import parse_date_input, today_iso
@@ -87,10 +87,11 @@ def detail(request_id: str):
             "FROM request_item i JOIN service s ON s.id = i.service_id JOIN venue v ON v.id = s.venue_id "
             "LEFT JOIN payment pm ON pm.id = s.payment_id AND pm.deleted_at IS NULL "
             "WHERE i.request_id = ? ORDER BY s.date, s.start_time", (request_id,)).fetchall()
+        overlaps = [o for o in form_rules.overlaps(conn) if request_id in (o.a.request_id, o.b.request_id)]
     file_exists = bool(row["file_name"]) and (current_app.config["DATA_DIR"] / row["file_name"]).exists()
     options = FormOptions.from_json(row["form_json"]) if row["form_json"] else None
     return render_template("request_detail.html", row=row, payer=payer, items=items, labels=STATUS_LABELS,
-                           file_exists=file_exists, options=options, today=today_iso(),
+                           file_exists=file_exists, options=options, today=today_iso(), overlaps=overlaps,
                            total=sum(i["amount_cents"] for i in items),
                            paid_count=sum(1 for i in items if i["paid_on"] or i["payment_id"]))
 
@@ -186,20 +187,30 @@ def new():
         preselected &= {r["id"] for r in rows}
         if not preselected:
             flash("Keiner der Dienste aus diesem Check-out kann noch angefordert werden.", "info")
+    with g.store.read() as conn:
+        choices = req.plan(conn, rows, mode=mode, emergency=include)
     groups: dict[tuple, dict] = {}
+    blocked = []
     for r in rows:
-        form_type, period = req.form_key(r["date"], mode=mode)
-        key = (r["payer_short"], period, form_type)
+        choice = choices[r["id"]]
+        if choice.blocked:
+            blocked.append((r, choice))
+            continue
+        key = (r["payer_short"], choice.period, choice.form_type)
         if key not in groups:
-            groups[key] = {"payer": r["payer_short"], "label": req.period_label(form_type, period),
-                           "form_label": "Quartalsformular" if form_type == "quarter" else "Monatsformular", "rows": []}
+            groups[key] = {"payer": r["payer_short"], "label": req.period_label(choice.form_type, choice.period),
+                           "form_label": choice.form_label, "form_type": choice.form_type, "rows": [], "warnings": []}
         groups[key]["rows"].append(r)
+        if choice.warning and choice.warning not in groups[key]["warnings"]:
+            groups[key]["warnings"].append(choice.warning)
+    preselected -= {r["id"] for r, _ in blocked}
     values = {
         "activity": args.get("activity", default_activity),
         "sign_date": args.get("sign_date") or today_iso(),
         "payment_method": args.get("payment_method") or profile.payment_method or "transfer",
     }
     return render_template("requests_new.html", groups=[groups[k] for k in sorted(groups)], preselected=preselected,
+                           blocked=blocked,
                            mode=mode, modes=req.FORM_MODES, quarter_key=args.get("quartal") if quarter else None,
                            quarter_label=quarters.quarter_label(*quarter) if quarter else None,
                            all_checked=not preselected and not args.get("checkout"), checkout_number=checkout_number,

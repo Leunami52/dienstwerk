@@ -9,7 +9,7 @@ from flask import Blueprint, flash, g, jsonify, redirect, render_template, reque
 
 from ..db.migrate import SchemaTooNew
 from ..db.schema import get_meta
-from ..domain import rules, settings, stats
+from ..domain import form_rules, rules, settings, stats
 from ..profile import LABELS as PROFILE_LABELS
 from ..profile import Profile, iban_valid, load_profile, missing_fields, normalize_iban, profile_path, save_profile, svnr_warnings
 from ..util import parse_amount_cents, parse_date
@@ -55,6 +55,7 @@ def index():
             month_max=max((m["total"] for m in months), default=0) if months else 0,
             limit_year=limit_year, limit_issues=limit_issues, mismatches=rules.payment_mismatches(conn),
             limit_by_year=limit_by_year, limit_by_payer=limit_by_payer, per_payer_limit=per_payer_limit,
+            overlaps=form_rules.overlaps(conn),
         )
 
 

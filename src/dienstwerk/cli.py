@@ -14,7 +14,7 @@ from .config import Config, load_config, load_or_create_device, save_config, sta
 from .db.connection import connect
 from .db.migrate import SCHEMA_VERSION, SchemaTooNew, schema_version
 from .db.schema import get_meta
-from .domain import rules, settings
+from .domain import form_rules, rules, settings
 from .domain.services import STATUS_LABELS
 from .io import exports, json_export
 from .io.csv_import import ImportReport, import_csv
@@ -254,6 +254,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             who = f" {u['payer']}" if u["payer"] else ""
             print(f"{u['year']}{who}: Dienste {fmt_cents(u['by_service_date'])}, erhalten {fmt_cents(u['by_payment_date'])}"
                   f" (Grenze {fmt_cents(year_limit)}){marker}")
+        for o in form_rules.overlaps(conn):
+            print(f"Warnung: Überschneidung – {o.text}")
         for p in rules.payment_mismatches(conn):
             print(f"Warnung: Zahlung vom {fmt_date(p['received_on']) or '?'} über {fmt_cents(p['amount_cents'])} "
                   f"– zugeordnete Dienste ergeben {fmt_cents(p['expected_cents'])}")

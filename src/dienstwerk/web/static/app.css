@@ -144,7 +144,9 @@ button.link.quick { font-size: .85em; margin: 0; }
 .filters input[type="checkbox"], .inline-check input[type="checkbox"] { width: 1.25em; flex: none; }
 .select-group table { table-layout: fixed; }
 .select-group td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c-check { width: 2.5rem; } .c-nr { width: 3.5rem; } .c-date { width: 8rem; } .c-time { width: 4.5rem; }
+.select-group.blocked-group td:not(.nowrap) { white-space: normal; overflow: visible; }
+.select-group.blocked-group td:first-child { width: auto; }
+.c-check { width: 2.5rem; } .c-nr { width: 3.5rem; } .c-date { width: 9.5rem; } .c-time { width: 4.5rem; }
 .c-venue { width: 22%; } .c-fee { width: 6.5rem; } .c-badge { width: 8.5rem; }
 
 /* CSV import */

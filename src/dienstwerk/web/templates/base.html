@@ -42,7 +42,7 @@
       <div class="banner banner-info quarter-banner" role="status">
         <strong>Quartal {{ r.label }} ist vorbei</strong> – {{ r.count }} offiziell bezahlte{{ "r" if r.count == 1 }} Dienst{{ "e" if r.count != 1 }}
         ({{ r.total|cents }}) {{ "ist" if r.count == 1 else "sind" }} noch nicht eingereicht. Bitte bis <strong>{{ r.deadline.strftime('%d.%m.%Y') }}</strong>
-        die Quartalsformulare erstellen und einreichen.
+        die Formulare erstellen und einreichen.
         {% if r.drafts %}({{ r.drafts }} davon schon als Entwurf – nach dem Abgeben <a href="{{ url_for('requests.index', status='draft') }}">als „eingereicht“ markieren</a>.){% endif %}
         {% if r.count > r.drafts %}<a href="{{ url_for('requests.new', quartal=r.key) }}">Jetzt erstellen</a>{% endif %}
       </div>
@@ -52,7 +52,7 @@
         <strong>Überfällig:</strong> Für
         {% for r in quarter.overdue %}<a href="{{ url_for('requests.new', quartal=r.key) if r.count > r.drafts else url_for('requests.index', status='draft') }}">{{ r.label }}</a>
           ({{ r.count }} Dienst{{ "e" if r.count != 1 }}, {{ r.total|cents }}{% if r.drafts %}, davon {{ r.drafts }} im Entwurf{% endif %}){{ ", " if not loop.last }}{% endfor %}
-        wurde die 2-Wochen-Frist nach Quartalsende überschritten – die Quartalsformulare sind noch nicht eingereicht.
+        wurde die 2-Wochen-Frist nach Quartalsende überschritten – die Formulare sind noch nicht eingereicht.
       </div>
     {% endif %}
   {% endif %}

@@ -4,7 +4,8 @@ Two official forms exist (DESIGN.md §8.1):
   * monthly form – one per payer × month, one cell per day of the month;
   * quarterly form – one per payer × quarter, up to 8 days (rows); more days → several parts ("Teil 1", …).
 Services of a quarter that has already ended go on quarterly forms automatically (preferred); services of
-the current quarter on monthly forms. The form type can be overridden.
+an ended month of the current quarter on monthly forms. The form type can be overridden. Which form is allowed
+at all (time frame passed, no overlap per venue) is decided in `form_rules`.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 from ..forms.xlsx_filler import TEMPLATE_FOR, FormData, FormTemplate, fill, load_template
 from ..profile import Profile
 from ..util import atomic_write_bytes, fmt_date, today_iso
-from . import quarters, repo, rules, settings
+from . import form_rules, quarters, repo, rules, settings
 
 _UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
 QUARTER_ROWS = 8          # rows (days) on the quarterly form "1–8 Tage"
@@ -69,6 +70,7 @@ class FormGroup:
     services: list = field(default_factory=list)  # rows with at least "date" and "fee_cents"
     problems: list[str] = field(default_factory=list)
     problem_dates: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)    # overlaps accepted in emergency mode
     advices: list = field(default_factory=list)   # rules.DayLimitAdvice per problem
 
     @property
@@ -134,13 +136,12 @@ def selectable(conn: sqlite3.Connection, *, include_requested: bool = False, pay
     return conn.execute(query + " ORDER BY payer_short, date, start_time, number", params).fetchall()
 
 
-def form_key(date: str, *, mode: str = "auto", today=None) -> tuple[str, str]:
-    """(form type, period) a service of this date goes on."""
-    form_type = quarters.form_type_for(date, mode=mode, today=today)
-    if form_type == "quarter":
-        year, q = quarters.quarter_of(date)
-        return form_type, f"{year}-{quarters.first_month(q):02d}"
-    return form_type, date[:7]
+def plan(conn: sqlite3.Connection, rows: list[sqlite3.Row], *, mode: str = "auto", emergency: bool = False,
+         today=None) -> dict[str, form_rules.Choice]:
+    """The form each service (by id) goes on – or why it can't be requested (yet)."""
+    occ = form_rules.occupancy(conn)
+    return {r["id"]: form_rules.choose(occ, date=r["date"], venue_id=r["venue_id"], mode=mode, emergency=emergency,
+                                       today=today) for r in rows}
 
 
 def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_requested: bool = False,
@@ -165,16 +166,26 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             raise RequestError(f"Nr. {r['number']} ist {what.get(r['status'], r['status'])}."
                                + ("" if r["status"] == "paid" else " (Notfall-Option „auch bereits angeforderte“ verwenden.)"))
 
+    choices = plan(conn, rows, mode=mode, emergency=include_requested, today=today)
+    blocked = [f"Nr. {r['number']} ({fmt_date(r['date'])}): {choices[r['id']].blocked}" for r in rows if choices[r["id"]].blocked]
+    if blocked:
+        raise RequestError(" ".join(blocked))
     collected: dict[tuple[str, str, str], list] = {}
+    warnings: dict[tuple[str, str, str], list[str]] = {}
     for r in rows:
-        form_type, period = form_key(r["date"], mode=mode, today=today)
-        collected.setdefault((r["payer_id"], form_type, period), []).append(r)
+        choice = choices[r["id"]]
+        key = (r["payer_id"], choice.form_type, choice.period)
+        collected.setdefault(key, []).append(r)
+        if choice.warning and choice.warning not in warnings.setdefault(key, []):
+            warnings[key].append(choice.warning)
 
     groups: list[FormGroup] = []
     for (payer_id, form_type, period), services in collected.items():
         first = services[0]
+        group_warnings = warnings.get((payer_id, form_type, period), [])
         if form_type == "month":
-            groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "month", services=services))
+            groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "month", services=services,
+                                    warnings=list(group_warnings)))
             continue
         dates = sorted({s["date"] for s in services})
         chunks = [dates[i:i + QUARTER_ROWS] for i in range(0, len(dates), QUARTER_ROWS)]
@@ -182,7 +193,7 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             part_services = [s for s in services if s["date"] in chunk]
             groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "quarter",
                                     part=i if len(chunks) > 1 else None, parts=len(chunks) if len(chunks) > 1 else None,
-                                    services=part_services))
+                                    services=part_services, warnings=list(group_warnings)))
     day_limit = int(settings.get(conn, "limit_day_cents"))
     for g in groups:
         for date in g.dates:
@@ -342,9 +353,9 @@ def void(conn: sqlite3.Connection, request_id: str) -> None:
 
 
 def mark_manual(conn: sqlite3.Connection, service_ids: list[str], date: str, *, include_requested: bool = False,
-                mode: str = "auto") -> int:
+                mode: str = "auto", today=None) -> int:
     """Record services as requested on paper filled out by hand (no file). Returns the number of requests."""
-    groups = build_groups(conn, service_ids, include_requested=include_requested, mode=mode)
+    groups = build_groups(conn, service_ids, include_requested=include_requested, mode=mode, today=today)
     for g in groups:
         request_id = repo.insert(conn, "pay_request", {
             "number": repo.next_number(conn, "pay_request"), "payer_id": g.payer_id, "period": g.period,

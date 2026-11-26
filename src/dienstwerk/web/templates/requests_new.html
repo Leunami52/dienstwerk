@@ -45,6 +45,7 @@
           <strong>{{ grp.payer }}</strong> – {{ grp.label }} <span class="badge {{ 'st-requested' if grp.form_label == 'Quartalsformular' else '' }}">{{ grp.form_label }}</span></label>
         <span class="muted">{{ rows|length }} Dienst{{ "e" if rows|length != 1 }} · {{ rows|sum(attribute='fee_cents')|cents }}</span>
       </header>
+      {% for w in grp.warnings %}<p class="banner banner-warning">Notfall – {{ w }}</p>{% endfor %}
       <table>
         <colgroup><col class="c-check"><col class="c-nr"><col class="c-date"><col class="c-time"><col class="c-venue"><col><col class="c-fee"><col class="c-badge"></colgroup>
         <tbody>
@@ -62,8 +63,29 @@
       </table>
     </article>
   {% else %}
-    <p class="muted">Keine offenen Dienste{% if args.get('zahler') or args.get('jahr') %} für diese Auswahl{% endif %} – alles ist bereits angefordert.</p>
+    {% if not blocked %}<p class="muted">Keine offenen Dienste{% if args.get('zahler') or args.get('jahr') %} für diese Auswahl{% endif %} – alles ist bereits angefordert.</p>{% endif %}
   {% endfor %}
+
+  {% if blocked %}
+    <article class="select-group blocked-group">
+      <header><strong>Noch nicht anforderbar</strong>
+        <span class="muted">{{ blocked|length }} Dienst{{ "e" if blocked|length != 1 }}</span></header>
+      <table>
+        <colgroup><col class="c-nr"><col class="c-date"><col class="c-venue"><col class="c-fee"><col></colgroup>
+        <tbody>
+        {% for r, choice in blocked %}
+          <tr>
+            <td class="num">{{ r.number }}</td>
+            <td class="nowrap"><span class="muted">{{ r.date|weekday }}</span> {{ r.date|date_de }}</td>
+            <td>{{ r.venue_name }}{% if r.note %} <span class="muted">– {{ r.note }}</span>{% endif %}</td>
+            <td class="num">{{ r.fee_cents|cents }}</td>
+            <td class="muted">{{ choice.blocked }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </article>
+  {% endif %}
 
   {% if groups %}
   <article>
@@ -89,7 +111,9 @@
     </div>
     <small class="muted">Pro Zahler entsteht je Monat bzw. Quartal ein eigenes Formular. Automatisch gilt: Dienste aus bereits
       abgeschlossenen Quartalen kommen auf das <strong>Quartalsformular</strong> (höchstens 8 Tage, sonst „Teil 1“, „Teil 2“ …),
-      Dienste aus dem laufenden Quartal auf das Monatsformular.</small>
+      Dienste aus abgeschlossenen Monaten des laufenden Quartals auf das Monatsformular. Ein Formular gibt es erst, wenn sein
+      Zeitraum vorbei ist. Pro Ort dürfen sich Zeiträume nicht überschneiden: Wurde für einen Ort in einem Quartal schon ein
+      Monatsformular verwendet, bleibt das ganze Quartal bei Monatsformularen.</small>
   </article>
   {% endif %}
 </form>

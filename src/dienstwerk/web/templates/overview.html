@@ -38,6 +38,18 @@
     {% if totals.open %}<a href="{{ url_for('services.index', status='offen', jahr=year if year != 'alle' else '') }}"><small>anzeigen</small></a>{% endif %}</article>
 </div>
 
+{% if overlaps %}
+<article class="banner-warning">
+  <header><strong>Überschneidende Anforderungen</strong></header>
+  <p>Für denselben Ort gibt es Formulare mit überlappendem Zeitraum. Ist eines davon ein verlorenes oder ersetztes
+    Formular, bitte dieses verwerfen.</p>
+  <ul>{% for o in overlaps %}
+    <li>{{ o.text }} <a href="{{ url_for('requests.detail', request_id=o.a.request_id) }}">Nr. {{ o.a.number }}</a> ·
+      <a href="{{ url_for('requests.detail', request_id=o.b.request_id) }}">Nr. {{ o.b.number }}</a></li>
+  {% endfor %}</ul>
+</article>
+{% endif %}
+
 {% if limit_issues %}
 <article class="banner-warning">
   <header><strong>Tageslimit überschritten</strong></header>

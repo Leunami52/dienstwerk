@@ -15,6 +15,7 @@
 <article>
   <header><strong>{{ name }}</strong> <span class="muted">– {{ grp.payer_name }}, {{ grp.label }}</span>
     <span class="badge {{ 'st-requested' if grp.form_type == 'quarter' else '' }}">{{ grp.form_label }}</span></header>
+  {% for w in grp.warnings %}<div class="banner banner-warning">Notfall – {{ w }} Bitte das ersetzte Formular danach verwerfen.</div>{% endfor %}
   {% if grp.problems %}
     <div class="banner banner-warning">
       <strong>Tageslimit überschritten – so kann das Formular nicht erzeugt werden.</strong>

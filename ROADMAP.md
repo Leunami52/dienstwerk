@@ -106,7 +106,7 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
 
 - [x] **A0 Rename to Dienstwerk** (D11): package, command, per-device folders, launcher, data folder and file
       identifiers; automatic takeover of everything named "dienstbuch"; tests in `tests/test_legacy_name.py`.
-- [ ] **A1 Form rules** (§3.2, §3.3): occupancy model, "not before end of period", the overlap matrix, auto-mode
+- [x] **A1 Form rules** (§3.2, §3.3): occupancy model, "not before end of period", the overlap matrix, auto-mode
       selection that respects locks, override with warning, overlap check in `doctor` and on the overview. Tests:
       the full matrix (each new form type × each existing type × same/different venue × voided).
 - [ ] **A2 Two-day form**: template `linz_kfp_2t_v1` (hash + cell map from §3.1), grouping into pairs of services

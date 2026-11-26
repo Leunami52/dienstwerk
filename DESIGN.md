@@ -544,9 +544,10 @@ UI strings live in one place so the language (English/German) can be switched ea
 
 ### 8.1 Request form generation (R9)
 
-**Which form (1.1):** services of a quarter that has **already ended** go on the **quarterly form**; services of
-the running quarter on the monthly form ("Formular: automatisch"; can be overridden to always monthly or always
-quarterly). A quarterly form holds up to **8 days**. More days are split **chronologically** into several forms,
+**Which form (1.1, rules from 1.2 in §8.5):** services of a quarter that has **already ended** go on the
+**quarterly form**; services of an ended month of the running quarter on the monthly form ("Formular:
+automatisch"; can be overridden to always monthly or always quarterly). A form is only possible once its time
+frame has passed, and time frames of one venue must not overlap (§8.5). A quarterly form holds up to **8 days**. More days are split **chronologically** into several forms,
 "Teil 1", "Teil 2" … Rows are always in date order, and several services of one day share a row (day sum). File
 names follow the monthly pattern with `{mon}` = `Q1`…`Q4`, plus `_Teil1`… when split, e.g.
 `Muster_Eidenberg_2026_Q1_Teil1.xlsx`. Requests store `form_type` ('month'|'quarter'), `part`/`parts`
@@ -755,6 +756,26 @@ the current year, "6.1.25", "930" → 09:30), and the server accepts the same.
 **Check-out data format v2** (1.1): requests carry form type and part. v1 check-outs (1.0) are still read and
 restore their requests as monthly. Snapshots only gain these fields for quarterly requests, so existing monthly
 entries don't appear as "changed".
+
+
+### 8.5 Form rules (1.2): time frames and overlaps
+
+Implemented in `domain/form_rules.py`; used for generated forms, "Nur als angefordert markieren", the selection
+page (services that can't be requested are listed separately with the reason) and the preview.
+
+- **Not before the time frame has passed:** monthly form from the 1st of the following month, quarterly form from
+  the 1st day after the quarter, two-day form from the day after its last service. No override.
+- **Occupancy:** every request that isn't voided occupies the months of its time frame (quarter: 3 months,
+  two-day form: the month(s) of its services) for every venue whose services are on it. Forms are still grouped
+  per payer; only the overlap check is per venue.
+- **Overlap:** two requests of one venue collide when they share a month; two-day forms never collide with each
+  other; parts of one quarterly form ("Teil 1/2", "Teil 2/2") belong together.
+- **Locks in "automatisch":** a monthly or two-day form in a quarter → the rest of that quarter goes on monthly
+  forms for that venue; a two-day form in a month → the rest of that month goes on two-day forms.
+- **Emergency option ("Notfall")** turns a collision into a warning (e.g. a replacement for a lost form; the
+  replaced request should then be voided).
+- **Existing overlaps** (imported data, emergency replacements) are reported by `doctor`, on the overview and on
+  the affected requests.
 
 ## 12. Decisions (2026-11-24)
 

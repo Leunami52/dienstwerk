@@ -166,3 +166,18 @@ On this device the switch is already done (command, menu entry, settings, data f
 69. **On every other device:** `uv tool uninstall dienstbuch`, then `uv tool install --editable .` in the repository
     folder and `dienstwerk launcher install`. Settings move over by themselves. If you use Syncthing ignore
     patterns there, change `.dienstbuch.sqlite.tmp` to `.dienstwerk.sqlite.tmp`.
+
+## O. Form rules (new in 1.2)
+
+70. **Not too early:** enter a service dated today. Under *Anforderungen → Neu* it appears under **Noch nicht
+    anforderbar** with "Monatsformular erst ab 01.…" and can't be ticked. Same for "Formular: Quartalsformular"
+    with a service of the running quarter.
+71. **One monthly form keeps the quarter monthly:** take a venue with services in two ended months of the running
+    (or a test) quarter. Request one month with "Formular: Monatsformular". Once the quarter has ended, the other
+    months of that quarter are offered as monthly forms (automatisch), not as a quarterly form; forcing
+    "Quartalsformular" lists them under *Noch nicht anforderbar* with "Überschneidung bei …".
+72. **No second form for the same period:** a forgotten service of a month/quarter that already has a form appears
+    with "Überschneidung …". With *Notfall* ticked it can be requested anyway; the preview shows a warning, and
+    afterwards the overview shows **Überschneidende Anforderungen** until one of the two is voided.
+73. Other venues of the same payer are not affected by these locks.
+74. `dienstwerk doctor` lists overlaps as warnings (on your current data: none).

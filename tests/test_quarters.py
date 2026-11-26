@@ -46,7 +46,7 @@ def _services(db, venue, dates, **kw):
 def test_finished_quarter_goes_on_quarterly_form_current_on_monthly(db, venues):
     a, _ = venues
     ids = _services(db, a, ["2026-01-11", "2026-02-08", "2026-03-15", "2026-04-02"])
-    groups = requests.build_groups(db, ids, today=TODAY)
+    groups = requests.build_groups(db, ids, today=dt.date(2026, 5, 3))  # Q1 ended, April ended, Q2 running
     assert [(g.form_type, g.label, len(g.services)) for g in groups] == [
         ("quarter", "Q1/2026", 3), ("month", "04/2026", 1)]
 
