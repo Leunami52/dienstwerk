@@ -196,8 +196,15 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
       same folder (fast-forward and merges both ways) and on the same device (shared working copy and
       `state.json`). Writing the exports after a publish is a hook filled in B4; creating a dataset from a JSON
       export (`restore`) moves to B4 with the export code.
-- [ ] **B4 Domain**: services, catalog, payments, settings, rules (limits per payer/total), quarters, requests incl.
+- [x] **B4 Domain**: services, catalog, payments, settings, rules (limits per payer/total), quarters, requests incl.
       §3 rules, CSV import/export (same messages, German), JSON export/restore.
+      *As built:* `input` (German parsing), `domain::{repo, settings, catalog, services, rules, stats, quarters,
+      form_rules, filenames, requests, payments}`, `io::{json_export, csv_export, csv_import, exports}`; the store
+      writes the exports after each publish and can restore a dataset from a JSON export. The JSON export is
+      byte-identical to Python's (checked against the frozen fixture); a cross-language test compares CSV/JSON
+      exports, limits, quarter status, the form chosen for every service, overlaps, gaps and mismatches on the
+      fixture and on a richer generated dataset for four different "today"s (also run once on a copy of the real
+      data: identical). Generating XLSX files (`create_requests`, `regenerate`) moves to B5 with the filler.
 - [ ] **B5 Forms & check-outs**: XLSX filling for all three templates (cell-by-cell comparison with Python
       output), check-out payload + QR (cross-tested with Python), restore, PDF rendering with Typst.
 - [ ] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on

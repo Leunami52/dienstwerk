@@ -210,3 +210,177 @@ fn python_and_rust_share_a_folder_and_a_device() {
     assert_eq!(notes(&py).len(), 7);
     assert!(notes(&py).contains(&"R4 on Python's device".to_owned()));
 }
+
+// ---------------------------------------------------------------- business logic: same results as Python
+
+fn rust_domain_report(path: &Path, today: &str) -> Value {
+    use dienstwerk_core::domain::form_rules::Mode;
+    use dienstwerk_core::domain::{form_rules, quarters, requests, rules};
+    use dienstwerk_core::io::{csv_export, json_export};
+    use dienstwerk_core::model::ServiceView;
+    use dienstwerk_core::types::Date;
+    use serde_json::json;
+
+    let conn = dienstwerk_core::db::connect(path).unwrap();
+    let today = Date::parse_iso(today).unwrap();
+    let qs = quarters::quarter_status(&conn, today).unwrap();
+    let rows: Vec<ServiceView> = ServiceView::all(&conn)
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.settlement == dienstwerk_core::types::Settlement::Form && s.fee.0 > 0)
+        .collect();
+    let plan = requests::plan(&conn, &rows, Mode::Auto, false, today).unwrap();
+    let export: Vec<String> = json_export::dumps(&conn)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with(" \"app_version\""))
+        .map(str::to_owned)
+        .collect();
+    let plan_json: serde_json::Map<String, Value> = rows
+        .iter()
+        .map(|r| {
+            let c = &plan[&r.id];
+            (
+                r.number.to_string(),
+                json!([c.form_type.as_str(), c.period, c.blocked, c.warning]),
+            )
+        })
+        .collect();
+    json!({
+        "services_csv": csv_export::services_csv(&conn).unwrap(),
+        "venues_csv": csv_export::venues_csv(&conn).unwrap(),
+        "json_export": export,
+        "quarter_status": [qs.year, qs.quarter, qs.days_left, qs.current_count, qs.current_total.0,
+            qs.reminders.iter().map(|r| json!([r.label(), r.count, r.total.0, r.drafts, r.overdue])).collect::<Vec<_>>()],
+        "year_usage": rules::year_limit_usage(&conn).unwrap().iter()
+            .map(|u| json!([u.year, u.payer, u.by_service_date.0, u.by_payment_date.0])).collect::<Vec<_>>(),
+        "day_over": rules::day_totals_over_limit(&conn).unwrap().iter()
+            .map(|(d, p, t)| json!([d.iso(), p, t.0])).collect::<Vec<_>>(),
+        "overlaps": form_rules::overlaps(&conn).unwrap().iter().map(form_rules::Overlap::text).collect::<Vec<_>>(),
+        "number_gaps": rules::number_gaps(&conn).unwrap().iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
+        "mismatches": rules::payment_mismatches(&conn).unwrap().iter()
+            .map(|m| json!([m.id, m.amount.0, m.expected.0])).collect::<Vec<_>>(),
+        "plan": plan_json,
+    })
+}
+
+fn python_domain_report(path: &Path, today: &str) -> Value {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/interop/python_domain.py");
+    let out = Command::new("uv")
+        .args(["run", "--quiet", "--project"])
+        .arg(repo())
+        .arg("python")
+        .arg(script)
+        .arg(path)
+        .arg(today)
+        .output()
+        .expect("uv not found");
+    assert!(
+        out.status.success(),
+        "python failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn compare_domain(path: &Path, today: &str) {
+    let (python, rust) = (python_domain_report(path, today), rust_domain_report(path, today));
+    for key in python.as_object().unwrap().keys() {
+        assert_eq!(
+            rust[key],
+            python[key],
+            "{key} differs for {} on {today}",
+            path.display()
+        );
+    }
+}
+
+/// A richer database than the fixture: the shipped CSV templates imported by the Python version, plus
+/// quarterly, monthly and two-day requests, overlaps and payments.
+fn python_built_database(dir: &Path) -> PathBuf {
+    let path = dir.join("rich.sqlite");
+    let script = format!(
+        r#"
+import datetime as dt
+from pathlib import Path
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import migrate
+from dienstwerk.domain import catalog, payments, requests, services
+from dienstwerk.io.csv_import import import_csv
+
+conn = connect(Path({path}))
+migrate(conn)
+root = Path({templates})
+report = import_csv(conn, root / "services.csv", root / "venues.csv")
+assert report.ok, report.errors
+v = catalog.ensure_venue(conn, "Interop")
+d = lambda s: services.create_service(conn, date=s, venue_id=v)
+q = [d(x) for x in ("2025-07-06", "2025-07-13", "2025-08-03", "2025-08-10", "2025-08-17", "2025-08-24", "2025-09-07", "2025-09-14", "2025-09-21")]
+requests.mark_manual(conn, q, "2025-10-02", today=dt.date(2025, 10, 2))
+m = [d("2025-10-05"), d("2025-10-12")]
+requests.mark_manual(conn, m[:1], "2025-11-01", mode="month", today=dt.date(2025, 11, 1))
+two = [d("2025-11-02"), d("2025-11-09"), d("2025-11-16")]
+requests.mark_manual(conn, two, "2025-12-01", mode="twoday", today=dt.date(2025, 12, 1))
+requests.mark_manual(conn, [d("2025-09-28")], "2025-10-10", mode="month", include_requested=True, today=dt.date(2025, 10, 10))
+d("2025-12-24"); d("2025-12-24"); d("2026-01-06"); d("2026-03-01")
+payments.record(conn, q[:3], received_on="2025-11-15", amount_cents=5000, method="transfer", reference="R-7")
+conn.commit()
+"#,
+        path = serde_json::to_string(&path.to_string_lossy()).unwrap(),
+        templates = serde_json::to_string(&repo().join("csv-templates").to_string_lossy()).unwrap(),
+    );
+    let out = Command::new("uv")
+        .args(["run", "--quiet", "--project"])
+        .arg(repo())
+        .args(["python", "-c", &script])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    path
+}
+
+#[test]
+fn business_logic_gives_the_same_results_as_python() {
+    if std::env::var("DIENSTWERK_INTEROP").as_deref() != Ok("1") {
+        eprintln!("skipped (set DIENSTWERK_INTEROP=1 to run against the Python version)");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let fixture = tmp.path().join("v5.sqlite");
+    fs::copy(repo().join("tests/fixtures/schema_v5.sqlite"), &fixture).unwrap();
+    let rich = python_built_database(tmp.path());
+    for today in ["2025-10-01", "2025-10-20", "2026-01-10", "2026-11-26"] {
+        compare_domain(&fixture, today);
+        compare_domain(&rich, today);
+    }
+    // The comparison must not be trivially equal: across the dates, the rich database exercises every rule.
+    let reports: Vec<Value> = ["2025-10-01", "2025-10-20", "2026-01-10", "2026-11-26"]
+        .iter()
+        .map(|t| rust_domain_report(&rich, t))
+        .collect();
+    let choices: Vec<&Value> = reports
+        .iter()
+        .flat_map(|r| r["plan"].as_object().unwrap().values())
+        .collect();
+    let kinds: std::collections::BTreeSet<&str> = choices.iter().filter_map(|c| c[0].as_str()).collect();
+    assert_eq!(kinds, ["month", "quarter", "twoday"].into());
+    let blocked = |text: &str| choices.iter().any(|c| c[2].as_str().is_some_and(|b| b.contains(text)));
+    assert!(
+        blocked("Überschneidung") && blocked("erst ab"),
+        "blocked for both reasons"
+    );
+    let any = |key: &str| reports.iter().any(|r| !r[key].as_array().unwrap().is_empty());
+    assert!(any("overlaps") && any("mismatches") && any("day_over"));
+    assert!(
+        reports
+            .iter()
+            .any(|r| !r["quarter_status"][5].as_array().unwrap().is_empty()),
+        "a quarter reminder"
+    );
+    // A copy of real data, if given (never in CI): DIENSTWERK_INTEROP_DB=/path/to/copy.sqlite
+    if let Ok(real) = std::env::var("DIENSTWERK_INTEROP_DB") {
+        let copy = tmp.path().join("real.sqlite");
+        fs::copy(real, &copy).unwrap();
+        compare_domain(&copy, "2026-11-26");
+    }
+}

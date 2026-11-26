@@ -210,14 +210,17 @@ impl Store {
             read_only: false,
             orphan_grace_seconds: ORPHAN_GRACE_SECONDS,
             state,
-            exporter: None,
+            exporter: Some(Box::new(|conn, dir| {
+                crate::io::exports::write_all(conn, dir).map(|_| ())
+            })),
             lock,
         })
     }
 
-    /// Write the human-readable exports after each publish.
-    pub fn set_exporter(&mut self, exporter: Exporter) {
-        self.exporter = Some(exporter);
+    /// Replace (or with `None` switch off) writing the human-readable exports after each publish
+    /// (default: `export/dienstwerk.json`, `services.csv`, `venues.csv`).
+    pub fn set_exporter(&mut self, exporter: Option<Exporter>) {
+        self.exporter = exporter;
     }
 
     // ------------------------------------------------------------ paths
@@ -437,6 +440,28 @@ impl Store {
             set_meta(tx, "generation", Some(""))?;
             Ok(())
         })?;
+        drop(conn);
+        self.state = State {
+            dirty: true,
+            ..State::default()
+        };
+        self.save_state()?;
+        self.publish_now()?;
+        Ok(())
+    }
+
+    /// Create a new dataset in an empty data folder from a JSON export.
+    pub fn restore(&mut self, export: &serde_json::Value) -> Result<()> {
+        if self.canonical_path().exists() {
+            return Err(StoreError::Other(format!(
+                "Im Datenordner {} existiert bereits ein Datenbestand.",
+                self.data_dir.display()
+            )));
+        }
+        fs::create_dir_all(&self.data_dir)?;
+        self.backup_local_dbs()?;
+        let mut conn = db::connect(&self.working_path())?;
+        crate::io::json_export::restore(&mut conn, export).map_err(|e| StoreError::Other(e.to_string()))?;
         drop(conn);
         self.state = State {
             dirty: true,
