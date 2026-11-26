@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test code: failing loudly is the point
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use dienstwerk_core::sync::store::{CANONICAL_NAME, Device, Store, StoreError};
@@ -13,9 +13,9 @@ use dienstwerk_core::types::{Timestamp, new_id};
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
-fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+#[path = "interop/shared.rs"]
+mod shared;
+use shared::{python_built_database, repo};
 
 fn python(command: &str, data: &Path, state: &Path, device: &str, extra: &[&str]) -> Value {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/interop/python_store.py");
@@ -293,50 +293,6 @@ fn compare_domain(path: &Path, today: &str) {
             path.display()
         );
     }
-}
-
-/// A richer database than the fixture: the shipped CSV templates imported by the Python version, plus
-/// quarterly, monthly and two-day requests, overlaps and payments.
-fn python_built_database(dir: &Path) -> PathBuf {
-    let path = dir.join("rich.sqlite");
-    let script = format!(
-        r#"
-import datetime as dt
-from pathlib import Path
-from dienstwerk.db.connection import connect
-from dienstwerk.db.migrate import migrate
-from dienstwerk.domain import catalog, payments, requests, services
-from dienstwerk.io.csv_import import import_csv
-
-conn = connect(Path({path}))
-migrate(conn)
-root = Path({templates})
-report = import_csv(conn, root / "services.csv", root / "venues.csv")
-assert report.ok, report.errors
-v = catalog.ensure_venue(conn, "Interop")
-d = lambda s: services.create_service(conn, date=s, venue_id=v)
-q = [d(x) for x in ("2025-07-06", "2025-07-13", "2025-08-03", "2025-08-10", "2025-08-17", "2025-08-24", "2025-09-07", "2025-09-14", "2025-09-21")]
-requests.mark_manual(conn, q, "2025-10-02", today=dt.date(2025, 10, 2))
-m = [d("2025-10-05"), d("2025-10-12")]
-requests.mark_manual(conn, m[:1], "2025-11-01", mode="month", today=dt.date(2025, 11, 1))
-two = [d("2025-11-02"), d("2025-11-09"), d("2025-11-16")]
-requests.mark_manual(conn, two, "2025-12-01", mode="twoday", today=dt.date(2025, 12, 1))
-requests.mark_manual(conn, [d("2025-09-28")], "2025-10-10", mode="month", include_requested=True, today=dt.date(2025, 10, 10))
-d("2025-12-24"); d("2025-12-24"); d("2026-01-06"); d("2026-03-01")
-payments.record(conn, q[:3], received_on="2025-11-15", amount_cents=5000, method="transfer", reference="R-7")
-conn.commit()
-"#,
-        path = serde_json::to_string(&path.to_string_lossy()).unwrap(),
-        templates = serde_json::to_string(&repo().join("csv-templates").to_string_lossy()).unwrap(),
-    );
-    let out = Command::new("uv")
-        .args(["run", "--quiet", "--project"])
-        .arg(repo())
-        .args(["python", "-c", &script])
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    path
 }
 
 #[test]

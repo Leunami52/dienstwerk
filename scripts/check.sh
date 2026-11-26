@@ -15,5 +15,5 @@ $quick && { echo; echo "quick checks ok"; exit 0; }
 step "cargo test";   cargo test --quiet --workspace
 step "cargo deny";   cargo deny --log-level error check
 step "pytest";       uv run pytest -q
-step "interop";      DIENSTWERK_INTEROP=1 cargo test --quiet --test interop_python --test interop_forms
+step "interop";      DIENSTWERK_INTEROP=1 cargo test --quiet --test interop_python --test interop_forms --test interop_checkouts
 echo; echo "all checks ok"

@@ -2,12 +2,14 @@
 //! payment requests and their form rules, payments.
 
 pub mod catalog;
+pub mod checkouts;
 pub mod filenames;
 pub mod form_rules;
 pub mod payments;
 pub mod quarters;
 pub mod repo;
 pub mod requests;
+pub mod restore;
 pub mod rules;
 pub mod services;
 pub mod settings;
