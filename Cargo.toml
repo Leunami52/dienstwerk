@@ -9,10 +9,6 @@ version = "2.0.0-alpha.0"
 edition = "2024"
 rust-version = "1.99"
 publish = false
-# License: open decision D10 (ROADMAP.md §2) – set before phase E.
-
-[workspace.dependencies]
-dienstwerk-core = { path = "crates/dienstwerk-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -4,7 +4,10 @@
 //! protocol, same export and check-out formats. Shared assets are embedded from the places the Python version
 //! uses them, so both always agree.
 
+pub mod db;
 pub mod migrations;
+pub mod model;
+pub mod types;
 
 /// Version of this program (2.0 pre-releases while the port is in progress).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

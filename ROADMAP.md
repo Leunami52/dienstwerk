@@ -164,9 +164,9 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 | Purpose | Crate | Note |
 |---|---|---|
 | SQLite | `rusqlite` (feature `bundled`) | SQLite compiled in → identical on all platforms |
-| Migrations | `rusqlite_migration` | runs the existing numbered `.sql` files, `user_version` like today |
+| Migrations | own runner (~40 lines, `db.rs`) | *as built:* instead of `rusqlite_migration`, which runs all pending migrations in one transaction – a table rebuild needs foreign keys off outside a transaction, exactly as the Python runner does it |
 | Serialization | `serde`, `serde_json`, `toml`, `csv` | |
-| Dates/times | `chrono` | widely used; German formatting done by own small helpers |
+| Dates/times | `jiff` | *as built:* `chrono` was declared unmaintained (RUSTSEC-2026-0543, found by `cargo deny` in B2); `jiff` is the recommended successor. German formatting by own small helpers |
 | UUIDs | `uuid` (v4 + v7) | |
 | XLSX form patching | `zip` + `quick-xml` | same approach as today (no XLSX library keeps form checkboxes) |
 | Compression / hashes | `flate2`, `sha2`, `hex` | |
@@ -185,7 +185,7 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 ### 5.4 Milestones
 
 - [x] **B1 Workspace & tooling**: workspace, lints, `cargo deny`, pre-commit checks, test fixtures shared with Python.
-- [ ] **B2 Database layer**: connection settings (rollback journal, foreign keys), migrations from the shared `.sql`
+- [x] **B2 Database layer**: connection settings (rollback journal, foreign keys), migrations from the shared `.sql`
       files, typed row models, `v_service` and status logic. Conformance: open all frozen fixtures.
 - [ ] **B3 Sync store & merge**: working copy, atomic publish (`rename` replaces atomically on Linux and Windows),
       generation graph, 3-way merge with all rules, conflict copies, orphan recovery, history retention, file lock
