@@ -2,13 +2,13 @@
 
 import pytest
 
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import migrate, schema_version
-from dienstbuch.domain import catalog, payments, requests, services, settings
-from dienstbuch.domain.payments import PaymentError
-from dienstbuch.domain.requests import FormOptions, RequestError
-from dienstbuch.forms.xlsx_filler import load_template
-from dienstbuch.profile import Profile
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import migrate, schema_version
+from dienstwerk.domain import catalog, payments, requests, services, settings
+from dienstwerk.domain.payments import PaymentError
+from dienstwerk.domain.requests import FormOptions, RequestError
+from dienstwerk.forms.xlsx_filler import load_template
+from dienstwerk.profile import Profile
 
 PROFILE = Profile(surname="Muster", given_name="Maria", svnr="1237010180", birth_date="01.01.1980",
                   address="Hauptstraße 1, 4000 Musterort", iban="AT61 1904 3002 3457 3201")

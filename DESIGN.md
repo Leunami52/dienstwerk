@@ -1,10 +1,10 @@
-# Dienstbuch — Design
+# Dienstwerk — Design
 
 A personal system for tracking paid church services (organ duty), payment requests and
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Working name `dienstbuch` ("service log book"); easy to rename.
+Status: **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
 
 ---
 
@@ -65,12 +65,12 @@ From `Monat_Formular_kleines_Freiwilligenpauschale_Diözese-Linz.xlsx`:
 ```
 ┌──────────────────────── each device (Linux laptop/desktop) ────────────────────────┐
 │                                                                                     │
-│  Browser ──HTTP──▶ dienstbuch (Python, Flask, localhost only)                       │
+│  Browser ──HTTP──▶ dienstwerk (Python, Flask, localhost only)                       │
 │                       │                                                             │
 │                       ├─ domain logic (services, requests, payments, checkouts)     │
-│                       ├─ SQLite working copy   ~/.local/share/dienstbuch/           │
+│                       ├─ SQLite working copy   ~/.local/share/dienstwerk/           │
 │                       │      working.sqlite  base.sqlite  device.toml               │
-│                       ├─ personal profile      ~/.config/dienstbuch/profile.toml    │
+│                       ├─ personal profile      ~/.config/dienstwerk/profile.toml    │
 │                       └─ sync layer ──atomic publish / pull / merge──┐              │
 │                                                                      ▼              │
 │                                    synced data folder (Syncthing / Nextcloud / …)   │
@@ -93,17 +93,17 @@ From `Monat_Formular_kleines_Freiwilligenpauschale_Diözese-Linz.xlsx`:
 | Config | TOML (`tomllib`) | Human-editable |
 | Tests | pytest | Merge, migration and form-generation logic must be tested |
 
-Launch: `dienstbuch serve` starts the server on `127.0.0.1:<port>` and opens the browser. A `.desktop`
+Launch: `dienstwerk serve` starts the server on `127.0.0.1:<port>` and opens the browser. A `.desktop`
 file provides a menu entry. The CLI also offers `import`, `export`, `checkout`, `sync`, `migrate`,
 `doctor` (integrity check).
 
 ### 3.2 Repository layout (planned)
 
 ```
-dienstbuch/
+dienstwerk/
   pyproject.toml
   DESIGN.md  CSV_IMPORT_GUIDE.md  csv-templates/
-  src/dienstbuch/
+  src/dienstwerk/
     cli.py  config.py
     db/        connection.py  migrate.py  migrations/0001_initial.sql …
     sync/      store.py (working copy, pull/publish)  merge.py (3-way merge)  conflicts.py
@@ -330,7 +330,7 @@ Also derived: `requested_on`, `paid_on`, `payment_reference`, `request_number`.
 The app **never opens the database in the synced folder directly**. The sync tool could replace the file
 under an open connection, or upload a half-written file, and either can corrupt it. Instead:
 
-- The app works on a **local working copy** (`~/.local/share/dienstbuch/working.sqlite`).
+- The app works on a **local working copy** (`~/.local/share/dienstwerk/working.sqlite`).
 - After every committed change it **publishes** a consistent copy to the synced folder by
   *write temp file → fsync → atomic rename*. The sync tool only ever sees complete files.
 - It keeps **`base.sqlite`**, the last version it pulled or published, so it can do a **3-way merge** when
@@ -343,10 +343,10 @@ This holds for Syncthing, Nextcloud and Proton Drive alike, so switching tools l
 ### 5.2 Synced data folder layout
 
 ```
-<data_dir>/                       e.g. ~/Sync/Dienstbuch/
-  dienstbuch.sqlite               canonical database (only ever replaced atomically)
+<data_dir>/                       e.g. ~/Sync/Dienstwerk/
+  dienstwerk.sqlite               canonical database (only ever replaced atomically)
   export/
-    dienstbuch.json               full canonical JSON export, rewritten on each publish (readable, diffable)
+    dienstwerk.json               full canonical JSON export, rewritten on each publish (readable, diffable)
     services.csv                  same format as the import CSV (round-trip)
   requests/2026/                  generated XLSX forms
     Muster_Eidenberg_2026_Jul.xlsx
@@ -354,15 +354,15 @@ This holds for Syncthing, Nextcloud and Proton Drive alike, so switching tools l
     checkout-0007-delta-2026-11-23.pdf
     checkout-0007-delta-2026-11-23.json
   history/                        compressed DB snapshots (see retention below)
-    2026/11/dienstbuch-20261123T194501Z-<gen>.sqlite.gz
+    2026/11/dienstwerk-20261123T194501Z-<gen>.sqlite.gz
     merged/                       conflict copies after they were merged in
 ```
 
 Local, not synced:
 
 ```
-~/.local/share/dienstbuch/  working.sqlite  base.sqlite  device.toml (device_id, device_name)
-~/.config/dienstbuch/       config.toml (data_dir, port)   profile.toml (personal data, §6)
+~/.local/share/dienstwerk/  working.sqlite  base.sqlite  device.toml (device_id, device_name)
+~/.config/dienstwerk/       config.toml (data_dir, port)   profile.toml (personal data, §6)
 ```
 
 ### 5.3 Pull / publish algorithm
@@ -382,8 +382,8 @@ sync()  — at startup, when the browser tab regains focus, and before every wri
 
 publish()  — after every committed change:
   sync()                                          re-check for newer canonical file
-  backup working → data_dir/.dienstbuch.sqlite.tmp (SQLite online backup API), fsync
-  rename tmp → dienstbuch.sqlite                  atomic
+  backup working → data_dir/.dienstwerk.sqlite.tmp (SQLite online backup API), fsync
+  rename tmp → dienstwerk.sqlite                  atomic
   base = working; write export/*.json/*.csv; write history snapshot
 ```
 
@@ -392,7 +392,7 @@ shows an "unpublished changes" banner, and the next `sync()` publishes them.
 
 **Conflict copy detection, based on content rather than file name:** any non-hidden file at the top level
 of `data_dir` that starts with the SQLite file header, other than the canonical one, whose
-`meta.app_id = 'dienstbuch'` and whose `dataset_id` matches. This catches Syncthing's `*.sync-conflict-*`,
+`meta.app_id` is `'dienstwerk'` (or the legacy `'dienstbuch'`) and whose `dataset_id` matches. This catches Syncthing's `*.sync-conflict-*`,
 Nextcloud's `(conflicted copy …)` and any other tool's naming. Hidden files are skipped, because sync tools
 use them for partial downloads. Merged copies are moved to `history/merged/`.
 
@@ -437,7 +437,7 @@ merges should be rare. They exist so that nothing is ever lost silently.
 
 ## 6. Personal data
 
-`~/.config/dienstbuch/profile.toml`, kept **per device and outside the synced database and all exports
+`~/.config/dienstwerk/profile.toml`, kept **per device and outside the synced database and all exports
 and check-outs**:
 
 ```toml
@@ -466,7 +466,7 @@ public git remote.
 
 ## 7. User interface
 
-The app runs in the browser at `127.0.0.1` (`dienstbuch serve`). It is server-rendered, with a little
+The app runs in the browser at `127.0.0.1` (`dienstwerk serve`). It is server-rendered, with a little
 vanilla JavaScript for convenience (pre-filling, live warnings, picking up other devices' changes when the tab
 regains focus). Everything also works without JavaScript, and fully offline. POST requests need a per-session
 CSRF token, and the server only accepts its own `Host` header. Requests are handled one at a time, each under
@@ -501,7 +501,7 @@ saving:
    payment checks stay consistent.
 3. Back to editing.
 
-The CSV import, `dienstbuch doctor` and the overview page show the same advice for existing data.
+The CSV import, `dienstwerk doctor` and the overview page show the same advice for existing data.
 
 ### 7.2 Manual edit mode
 
@@ -617,14 +617,14 @@ submitted, origin, amount). Editing a payment therefore marks all its services a
 requests, payments, venues & payers, page numbers, payload checksum in the footer. Then **data pages with QR
 codes**.
 
-**Payload** (`f: "dbco"`, `v: 1`): a compact, self-contained JSON with the check-out header and lists of payers,
+**Payload** (`f: "dwco"`, legacy `"dbco"`; `v: 1`): a compact, self-contained JSON with the check-out header and lists of payers,
 venues, requests, payments and services. Records are referenced by **printed, stable identifiers**: service
 and request *numbers*, venue *names*, payer *short names*, and payment *keys* (the last 10 hex digits of the
 payment UUID, printed in the payment table). The payload is carried three times:
-1. embedded in the PDF as a file attachment (`dienstbuch-checkout-NNNN.json`),
+1. embedded in the PDF as a file attachment (`dienstwerk-checkout-NNNN.json`),
 2. as the `.json` file next to the PDF,
 3. **printed as QR codes**: `base45(zlib(payload))` split into parts of 1,150 characters. Each code is
-   `DB1:<no>:<part>/<parts>:<CRC32>:<data>`, entirely in QR alphanumeric mode, version ≈ 23, error correction M,
+   `DW1:<no>:<part>/<parts>:<CRC32>:<data>` (legacy prefix `DB1` still read), entirely in QR alphanumeric mode, version ≈ 23, error correction M,
    printed 7 cm wide. Measured: 60 services fit into 2 codes, and they still decode from a 100–120 dpi scan.
 
 **Restore** (*Import → Aus Check-out wiederherstellen*, `domain/restore.py`): accepts check-out PDFs (embedded
@@ -644,7 +644,7 @@ changes nothing. A backup snapshot is taken before every restore.
 
 ### 8.3 Exports
 
-- `export/dienstbuch.json`: complete dataset, versioned format (§9), deterministically sorted, so it
+- `export/dienstwerk.json`: complete dataset, versioned format (§9), deterministically sorted, so it
   diffs well and could be put in a (private) git repo.
 - `export/services.csv`: same format as the import CSV, so a CSV round-trip is always possible.
 
@@ -658,14 +658,38 @@ changes nothing. A backup snapshot is taken before every restore.
 - Released migrations are **never edited**, only new ones are added.
 - **Mixed versions across devices:** if device A has upgraded and published a newer schema, device B with an
   older app detects `user_version > supported`, opens **read-only** and asks you to upgrade
-  (`uv tool upgrade dienstbuch`). An older DB is always migrated automatically.
+  (`uv tool upgrade dienstwerk`). An older DB is always migrated automatically.
 - Before a 3-way merge, all three copies are migrated to the current schema.
-- **Export format** `{"format": "dienstbuch-export", "format_version": N, "app_version": …, "data": {…}}`.
+- **Export format** `{"format": "dienstwerk-export", "format_version": N, "app_version": …, "data": {…}}`
+  (exports from ≤ 1.1 carry `"dienstbuch-export"` and are still accepted).
   Every future version must be able to **import every older format version** (lossless re-creation of
   the database from an export is the ultimate escape hatch).
 - **Tests:** `tests/fixtures/` keeps a sample DB and export from every released schema version. CI/pytest
   migrates each to the latest and checks that no data was lost.
 - App versions follow semantic versioning. The schema version is independent.
+
+### 9.1 Rename "Dienstbuch" → "Dienstwerk" (2026-11-26)
+
+Until 1.1 the program was called *Dienstbuch*. Since then every name uses *Dienstwerk*: package and command
+`dienstwerk`, per-device folders `~/.config/dienstwerk` and `~/.local/share/dienstwerk`, launcher, and the data
+folder (`dienstwerk.sqlite`, `export/dienstwerk.json`, history snapshots `dienstwerk-*.sqlite.gz`), plus the
+identifiers inside files (`meta.app_id`, export format, check-out payload `dwco`, QR prefix `DW1`).
+
+Everything written under the old name stays readable, so nothing has to be converted by hand:
+
+| Old | Handling |
+|---|---|
+| `~/.config/dienstbuch`, `~/.local/share/dienstbuch` | moved to the new folder on first start (only if no new folder exists yet) |
+| `dienstbuch.sqlite` in the data folder | renamed if it's the only database there; if `dienstwerk.sqlite` exists too (an old version wrote again on another device), it's treated as a conflict copy: merged, then moved aside |
+| `export/dienstbuch.json` | deleted as soon as `export/dienstwerk.json` has been written |
+| history snapshots `dienstbuch-*.sqlite.gz` | recognised as they are (orphan recovery, retention) |
+| `meta.app_id = 'dienstbuch'`, export format `dienstbuch-export` | accepted when reading |
+| check-outs with payload `dbco` / QR prefix `DB1` (printed and PDF) | restorable as before |
+| launcher `dienstbuch.desktop` / icon | removed when the new launcher is installed |
+
+A device still running 1.1 doesn't know the new names: it sees no database and writes `dienstbuch.sqlite` again
+from its local copy. A device with the new version then merges that file as a conflict copy, so no data is lost,
+but every device should be updated promptly.
 
 ---
 
@@ -680,7 +704,7 @@ inside the write transaction, so if the data changed in between (e.g. a number g
 nothing is imported and the new result is shown.
 
 ```
-dienstbuch import services.csv [--venues venues.csv] [--dry-run]
+dienstwerk import services.csv [--venues venues.csv] [--dry-run]
 ```
 
 - **All or nothing.** Every row is validated first. Any error → nothing is written, and a report lists
@@ -704,7 +728,7 @@ dienstbuch import services.csv [--venues venues.csv] [--dry-run]
 | M2 ✅ | Web UI: quick entry, edit mode, service list with filters, venues/payers, basic dashboard | Daily use replaces paper |
 | M3 ✅ | Request form generation + request lifecycle + bulk payment flow | Forms generated automatically |
 | M4 ✅ | Check-outs (PDF with embedded data + QR codes; delta/full/reconstruction), restore from PDF/JSON/scans/QR texts | Archival printouts, restorable from paper |
-| M5 | Desktop launcher ✅ (`dienstbuch launcher install`, "Beenden" button); compatibility fixtures ✅. **Version 1.0 released.** Later: bank-CSV payment matching | Ready for daily use |
+| M5 | Desktop launcher ✅ (`dienstwerk launcher install`, "Beenden" button); compatibility fixtures ✅. **Version 1.0 released.** Later: bank-CSV payment matching | Ready for daily use |
 
 You can start transcribing paper records into CSV now, using the guide. M1 will import them.
 
@@ -741,7 +765,7 @@ entries don't appear as "changed".
    or any custom text, and is then pre-filled on every new form (still editable per form).
 4. **Signature**: your name is typed into the signature field.
 5. **UI language**: German (UI and CLI messages; code and identifiers stay English).
-6. **Name**: `dienstbuch`.
+6. **Name**: `dienstwerk`.
 7. **Quarterly form preferred** (2026-11-26): ended quarters → quarterly form automatically; split into
    parts of 8 days chronologically; file names `…_Q1.xlsx` / `…_Q1_Teil1.xlsx`.
 8. **Reminders**: notice within 2 weeks after a quarter ends, "überfällig" warning afterwards, only for

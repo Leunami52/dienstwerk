@@ -1,4 +1,4 @@
-"""Schema migrations: numbered SQL files in `dienstbuch/db/migrations`, tracked via PRAGMA user_version.
+"""Schema migrations: numbered SQL files in `dienstwerk/db/migrations`, tracked via PRAGMA user_version.
 
 Rules: released migration files are never edited; changes always come as a new file.
 """
@@ -16,7 +16,7 @@ class SchemaTooNew(Exception):
     def __init__(self, found: int, supported: int) -> None:
         super().__init__(
             f"Der Datenbestand hat Schema-Version {found}, diese Programmversion kennt nur bis {supported}. "
-            "Bitte dienstbuch aktualisieren (uv tool upgrade dienstbuch)."
+            "Bitte dienstwerk aktualisieren (uv tool upgrade dienstwerk)."
         )
         self.found = found
         self.supported = supported
@@ -24,7 +24,7 @@ class SchemaTooNew(Exception):
 
 def _load_migrations() -> list[tuple[int, str, str]]:
     found = []
-    for entry in resources.files("dienstbuch.db.migrations").iterdir():
+    for entry in resources.files("dienstwerk.db.migrations").iterdir():
         if m := _NAME.match(entry.name):
             found.append((int(m.group(1)), entry.name, entry.read_text(encoding="utf-8")))
     found.sort()

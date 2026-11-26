@@ -1,9 +1,9 @@
 """Losslessness: JSON export → restore, and CSV export → re-import."""
 
-from dienstbuch.db.connection import connect
-from dienstbuch.db.schema import TABLES
-from dienstbuch.io import csv_export, json_export
-from dienstbuch.io.csv_import import import_csv
+from dienstwerk.db.connection import connect
+from dienstwerk.db.schema import TABLES
+from dienstwerk.io import csv_export, json_export
+from dienstwerk.io.csv_import import import_csv
 
 from test_import import GUIDE_EXAMPLE, write
 
@@ -31,7 +31,7 @@ def test_csv_export_reimports_to_the_same_services(db, tmp_path):
     venues = write(tmp_path, "export-venues.csv", csv_export.venues_csv(db))
 
     target = connect(tmp_path / "fresh.sqlite")
-    from dienstbuch.db.migrate import migrate
+    from dienstwerk.db.migrate import migrate
     migrate(target)
     report = import_csv(target, services, venues)
     assert report.ok, report.errors

@@ -46,7 +46,7 @@ def _local_time(iso: str | None) -> str:
 def _opened_store() -> Iterator[Store]:
     cfg = load_config()
     if cfg.data_dir is None:
-        raise StoreError("Noch nicht eingerichtet. Zuerst: dienstbuch init <Datenordner> [--new]")
+        raise StoreError("Noch nicht eingerichtet. Zuerst: dienstwerk init <Datenordner> [--new]")
     sdir = state_dir()
     store = Store(cfg.data_dir, sdir, load_or_create_device(sdir))
     with store:
@@ -101,7 +101,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             else:
                 if not args.new:
                     _err(f"Im Ordner {data_dir} wurde kein Datenbestand gefunden.\n"
-                         f"Neuen anlegen mit: dienstbuch init {args.data_dir} --new")
+                         f"Neuen anlegen mit: dienstwerk init {args.data_dir} --new")
                     return 1
                 store.create_new()
                 print(f"Neuer Datenbestand angelegt in {data_dir}.")
@@ -127,7 +127,7 @@ def cmd_status(args: argparse.Namespace) -> int:
             print("Modus:            NUR LESEN (Programm-Update nötig)")
         logs = conn.execute("SELECT * FROM merge_log WHERE acknowledged = 0 ORDER BY happened_at").fetchall()
         if logs:
-            print(f"\nZusammenführungen mit Hinweisen ({len(logs)}) – bestätigen mit „dienstbuch ack“:")
+            print(f"\nZusammenführungen mit Hinweisen ({len(logs)}) – bestätigen mit „dienstwerk ack“:")
             for log in logs:
                 details = json.loads(log["details_json"])
                 print(f"  {_local_time(log['happened_at'])} auf {log['device']}:")
@@ -272,7 +272,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     cfg = load_config()
     if cfg.data_dir is None:
-        raise StoreError("Noch nicht eingerichtet. Zuerst: dienstbuch init <Datenordner> [--new]")
+        raise StoreError("Noch nicht eingerichtet. Zuerst: dienstwerk init <Datenordner> [--new]")
     port = args.port or cfg.port
     url = f"http://127.0.0.1:{port}/"
     sdir = state_dir()
@@ -292,18 +292,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     except OSError:
         try:
             with urllib.request.urlopen(url + "ping", timeout=2) as resp:
-                running = resp.read() == b"dienstbuch"
+                running = resp.read() == b"dienstwerk"
         except OSError:
             running = False
         if not running:
-            _err(f"Port {port} ist belegt. Anderen Port wählen: dienstbuch serve --port 8766")
+            _err(f"Port {port} ist belegt. Anderen Port wählen: dienstwerk serve --port 8766")
             return 1
-        print(f"Dienstbuch läuft bereits auf {url}")
+        print(f"Dienstwerk läuft bereits auf {url}")
         if not args.no_browser:
             webbrowser.open(url)
         return 0
     app.config["SHUTDOWN"] = lambda: threading.Thread(target=server.shutdown, daemon=True).start()
-    print(f"Dienstbuch läuft auf {url} – beenden mit Strg+C oder „Beenden“ in der Oberfläche")
+    print(f"Dienstwerk läuft auf {url} – beenden mit Strg+C oder „Beenden“ in der Oberfläche")
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
     try:
@@ -332,7 +332,7 @@ def cmd_launcher(args: argparse.Namespace) -> int:
     if args.action == "install":
         for path in launcher.install():
             print(f"angelegt: {path}")
-        print("„Dienstbuch“ ist jetzt im Anwendungsmenü zu finden.")
+        print("„Dienstwerk“ ist jetzt im Anwendungsmenü zu finden.")
     else:
         removed = launcher.remove()
         print("\n".join(f"entfernt: {p}" for p in removed) or "Es war kein Starter installiert.")
@@ -353,12 +353,12 @@ def cmd_ack(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------- parser
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="dienstbuch", description="Dienstbuch – Kirchendienste, Anforderungen und Zahlungen.")
+    parser = argparse.ArgumentParser(prog="dienstwerk", description="Dienstwerk – Kirchendienste, Anforderungen und Zahlungen.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__} (Schema {SCHEMA_VERSION})")
     sub = parser.add_subparsers(dest="command", required=True, metavar="BEFEHL")
 
     p = sub.add_parser("init", help="Gerät einrichten: neuen Datenbestand anlegen oder bestehendem beitreten")
-    p.add_argument("data_dir", type=Path, help="synchronisierter Datenordner, z. B. ~/Sync/Dienstbuch")
+    p.add_argument("data_dir", type=Path, help="synchronisierter Datenordner, z. B. ~/Sync/Dienstwerk")
     p.add_argument("--new", action="store_true", help="neuen, leeren Datenbestand anlegen")
     p.add_argument("--device-name", help="Name dieses Geräts (Standard: Rechnername)")
     p.add_argument("--force", action="store_true", help="vorhandenen lokalen Datenbestand sichern und ersetzen")
@@ -425,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "serve" and not sys.stderr.isatty():  # started from the desktop launcher
             from .launcher import notify
 
-            notify("Dienstbuch konnte nicht starten", str(e))
+            notify("Dienstwerk konnte nicht starten", str(e))
         return 1
     except KeyboardInterrupt:
         return 130

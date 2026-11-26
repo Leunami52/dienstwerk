@@ -5,26 +5,26 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 
 ## A. Setup (once per device)
 
-1. In this folder: `uv tool install --editable .`, then `dienstbuch --version` should print `dienstbuch 0.4.0 (Schema 3)` or newer.
-2. First device: `dienstbuch init ~/Sync/Dienstbuch --new --device-name laptop` (use your real Syncthing folder).
+1. In this folder: `uv tool install --editable .`, then `dienstwerk --version` should print `dienstwerk 0.4.0 (Schema 3)` or newer.
+2. First device: `dienstwerk init ~/Sync/Dienstwerk --new --device-name laptop` (use your real Syncthing folder).
 3. Second device: wait until Syncthing has delivered the folder, install as in step 1, then
-   `dienstbuch init ~/Sync/Dienstbuch --device-name desktop`.
-4. Optional: add `.dienstbuch.sqlite.tmp` to Syncthing's ignore patterns (the file only exists for milliseconds).
+   `dienstwerk init ~/Sync/Dienstwerk --device-name desktop`.
+4. Optional: add `.dienstwerk.sqlite.tmp` to Syncthing's ignore patterns (the file only exists for milliseconds).
 
 ## B. Importing paper records (web UI – new; the command line works the same way)
 
 5. Copy a handful of paper records into a CSV, following `CSV_IMPORT_GUIDE.md`. Empty templates are on the
    *Import* page (or use `csv-templates/` and delete the example rows).
-6. `dienstbuch serve` → *Import* → choose `services.csv` (+ `venues.csv`) → *Prüfen*. Are the messages
+6. `dienstwerk serve` → *Import* → choose `services.csv` (+ `venues.csv`) → *Prüfen*. Are the messages
    understandable? Is the format overview on the page enough to work from?
 7. Break a row on purpose (date `31.02.2025`, a number used twice). You should see errors with line numbers,
    no "Jetzt importieren" button, and nothing saved.
-8. Fix it, check again, then *Jetzt importieren*. The service list shows the records; `dienstbuch doctor` is clean.
+8. Fix it, check again, then *Jetzt importieren*. The service list shows the records; `dienstwerk doctor` is clean.
 9. If your paper has Osternacht and Ostersonntag on the same date, the check should warn and suggest Saturday.
 
 ## C. Web UI basics
 
-10. `dienstbuch serve`. The browser opens; the list shows the imported records with correct totals.
+10. `dienstwerk serve`. The browser opens; the list shows the imported records with correct totals.
 11. **Quick entry**: choose a venue. Fee, start time and payer fill in by themselves. "Speichern & nächster"
     keeps date and venue.
 12. **Daily limit**: enter *Ostersonntag 10:00* and then *Osternacht 05:30* on the same date.
@@ -43,7 +43,7 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 
 ## D. Syncing between two devices
 
-19. Change something on device 1. On device 2, `dienstbuch status`, or switch back to the browser tab: the
+19. Change something on device 1. On device 2, `dienstwerk status`, or switch back to the browser tab: the
     page should reload by itself and show the change.
 20. **Offline conflict**: pause Syncthing on one device. On both devices, add a new service (they'll get the same
     number) and edit the same service differently. Resume Syncthing and open the app on both.
@@ -56,7 +56,7 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 
 22. *Einstellungen → Persönliche Daten*: enter your name, social security number, birth date, address, IBAN.
     - Mistype one IBAN digit: saving should be refused. Mistype a social security number digit: you get a warning only.
-    - The file is `~/.config/dienstbuch/profile.toml`. Check that it's **not** in the synced folder.
+    - The file is `~/.config/dienstwerk/profile.toml`. Check that it's **not** in the synced folder.
 23. On the second device the data is missing until you enter it there too (or copy the file). That's intended.
 
 ## F. Request forms (new) – the most important part to check
@@ -136,7 +136,7 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 
 ## L. Desktop launcher (new)
 
-58. `dienstbuch launcher install`, then start "Dienstbuch" from the application menu: the browser opens.
+58. `dienstwerk launcher install`, then start "Dienstwerk" from the application menu: the browser opens.
     Clicking it again opens the browser on the running instance. *Beenden* stops it.
 59. Rename the data folder temporarily and start from the menu: you should get a notification instead of nothing.
 
@@ -153,3 +153,16 @@ You've tried parts already – sections J and K are new in 0.9. **First reinstal
 64. **Countdown** on the Übersicht: days until the quarter ends and the submission date.
 65. **Limits:** *Einstellungen → Tageslimit und Jahresgrenze gelten … pro Zahler / für alle zusammen.* Two €20
     services of different payers on one day: no warning per payer, a warning "für alle zusammen".
+
+## N. Rename to Dienstwerk
+
+On this device the switch is already done (command, menu entry, settings, data folder). Please check:
+
+66. The menu entry is now called **Dienstwerk** (the old "Dienstbuch" entry is gone) and starts the program as usual.
+    The page title, footer and printouts say "Dienstwerk".
+67. Your personal data (*Einstellungen → Persönliche Daten*) and all services are still there.
+68. **Restoring an old check-out:** an existing check-out PDF or printout (made as "Dienstbuch") can still be read
+    under *Import → Aus Check-out wiederherstellen* (the preview should report nothing to restore).
+69. **On every other device:** `uv tool uninstall dienstbuch`, then `uv tool install --editable .` in the repository
+    folder and `dienstwerk launcher install`. Settings move over by themselves. If you use Syncthing ignore
+    patterns there, change `.dienstbuch.sqlite.tmp` to `.dienstwerk.sqlite.tmp`.

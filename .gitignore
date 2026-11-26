@@ -6,5 +6,5 @@ dist/
 
 # Personal data – never commit
 *.xlsx
-!src/dienstbuch/forms/templates/**/*.xlsx
+!src/dienstwerk/forms/templates/**/*.xlsx
 profile.toml

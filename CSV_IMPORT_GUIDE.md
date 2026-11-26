@@ -1,6 +1,6 @@
 # CSV import guide — transcribing paper records
 
-This guide explains how to copy your paper records into CSV files that `dienstbuch` can import.
+This guide explains how to copy your paper records into CSV files that `dienstwerk` can import.
 Ready-to-fill templates are in [`csv-templates/`](csv-templates/).
 
 You need up to two files:
@@ -154,7 +154,7 @@ Result:
 
 ## 7. Importing
 
-**In the web UI** (`dienstbuch serve` → *Import*): choose the file(s) and click *Prüfen*. You get every
+**In the web UI** (`dienstwerk serve` → *Import*): choose the file(s) and click *Prüfen*. You get every
 error, warning and note with its line number, and nothing is saved yet. If there are no errors, *Jetzt
 importieren* imports everything (all or nothing; a backup is made first). Empty templates can be downloaded
 on the same page.
@@ -162,6 +162,6 @@ on the same page.
 **On the command line**, the same in two steps:
 
 ```
-dienstbuch import services.csv --venues venues.csv --dry-run   # check only
-dienstbuch import services.csv --venues venues.csv             # import
+dienstwerk import services.csv --venues venues.csv --dry-run   # check only
+dienstwerk import services.csv --venues venues.csv             # import
 ```

@@ -9,11 +9,11 @@ import zipfile
 import openpyxl
 import pytest
 
-from dienstbuch.domain import catalog, checkouts, quarters, requests, restore, rules, services, settings
-from dienstbuch.domain.requests import FormOptions
-from dienstbuch.forms.xlsx_filler import FormData, FormError, fill, load_template
-from dienstbuch.profile import Profile, save_profile
-from dienstbuch.util import parse_date_input, parse_time_input
+from dienstwerk.domain import catalog, checkouts, quarters, requests, restore, rules, services, settings
+from dienstwerk.domain.requests import FormOptions
+from dienstwerk.forms.xlsx_filler import FormData, FormError, fill, load_template
+from dienstwerk.profile import Profile, save_profile
+from dienstwerk.util import parse_date_input, parse_time_input
 
 from test_web import TOKEN, db_rows, entry, post, web  # noqa: F401  (fixture)
 
@@ -170,8 +170,8 @@ def test_checkout_restores_quarterly_requests_and_reads_v1(db, venues, tmp_path)
     payload = json.loads((tmp_path / created.json_file).read_text())
     assert payload["v"] == 2 and payload["R"][0][6:] == ["quarter", None, None]
     fresh_path = tmp_path / "fresh.sqlite"
-    from dienstbuch.db.connection import connect
-    from dienstbuch.db.migrate import migrate
+    from dienstwerk.db.connection import connect
+    from dienstwerk.db.migrate import migrate
     fresh = connect(fresh_path)
     migrate(fresh)
     restore.apply(fresh, [payload])
@@ -218,7 +218,7 @@ def test_web_fields_use_german_format(web):
 
 
 def test_web_auto_quarterly_preview_and_reminder(web, monkeypatch):
-    monkeypatch.setenv("DIENSTBUCH_CONFIG_DIR", str(web.env.tmp / "config"))
+    monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(web.env.tmp / "config"))
     save_profile(PROFILE)
     last_year = dt.date.today().year - 1
     for d in (f"{last_year}-01-11", f"{last_year}-02-08"):

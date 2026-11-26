@@ -17,7 +17,8 @@ from pathlib import Path
 from ..util import atomic_write_bytes, atomic_write_text, parse_utc, utc_now
 from . import repo
 
-PAYLOAD_FORMAT = "dbco"
+PAYLOAD_FORMAT = "dwco"
+LEGACY_PAYLOAD_FORMATS = ("dbco",)   # check-outs written until 1.1 ("Dienstbuch") – still restorable
 PAYLOAD_VERSION = 2   # v2 (1.1): requests carry form type and part (quarterly forms); v1 is still read
 KIND_LABELS = {"full": "vollständig", "delta": "neu und geändert", "combined": "Rekonstruktion"}
 CHANGE_LABELS = {"new": "neu", "changed": "geändert", "removed": "gelöscht", "unchanged": ""}
@@ -186,8 +187,8 @@ def build_payload(number: int, kind: str, created_at: str, source_numbers: list[
 
 
 def validate_payload(data: object) -> dict:
-    if not isinstance(data, dict) or data.get("f") != PAYLOAD_FORMAT:
-        raise CheckoutError("Das sind keine Check-out-Daten von Dienstbuch.")
+    if not isinstance(data, dict) or data.get("f") not in (PAYLOAD_FORMAT, *LEGACY_PAYLOAD_FORMATS):
+        raise CheckoutError("Das sind keine Check-out-Daten von Dienstwerk.")
     if not isinstance(data.get("v"), int) or data["v"] > PAYLOAD_VERSION:
         raise CheckoutError(f"Check-out-Format {data.get('v')} wird von dieser Programmversion nicht unterstützt.")
     for key in ("co", "P", "V", "R", "Z", "S"):

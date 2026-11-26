@@ -4,8 +4,8 @@ import io
 
 import pytest
 
-from dienstbuch.domain import catalog
-from dienstbuch.web.app import create_app
+from dienstwerk.domain import catalog
+from dienstwerk.web.app import create_app
 
 from conftest import rows
 from test_import import GUIDE_EXAMPLE
@@ -89,7 +89,7 @@ def test_data_changed_between_check_and_import(web):
     client, store, _ = web
     token = token_of(upload(client, "nr;date;venue\n1;01.06.2025;A\n").get_data(as_text=True))
     with store, store.transaction() as conn:
-        from dienstbuch.domain import services
+        from dienstwerk.domain import services
         services.create_service(conn, date="2025-01-01", venue_id=catalog.ensure_venue(conn, "B"))  # takes Nr. 1
     resp = client.post("/import/ausfuehren", data={"csrf_token": TOKEN, "token": token, "auto_venues": "1"})
     assert resp.status_code == 409 and "existiert bereits" in resp.get_data(as_text=True)

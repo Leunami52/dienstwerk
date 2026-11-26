@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from dienstbuch.domain import catalog, settings
-from dienstbuch.web.app import create_app
+from dienstwerk.domain import catalog, settings
+from dienstwerk.web.app import create_app
 
 from conftest import add_service, rows
 

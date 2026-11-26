@@ -1,5 +1,5 @@
-from dienstbuch.domain import catalog, repo, services
-from dienstbuch.domain.rules import DayService, advice_text, day_limit_advice
+from dienstwerk.domain import catalog, repo, services
+from dienstwerk.domain.rules import DayService, advice_text, day_limit_advice
 
 
 def _setup(db):

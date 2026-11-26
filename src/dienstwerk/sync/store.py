@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import IO
 
-from .. import APP_ID, __version__
+from .. import ACCEPTED_APP_IDS, APP_ID, LEGACY_APP_IDS, __version__
 from ..config import Device
 from ..db.connection import connect, transaction
 from ..db.migrate import SCHEMA_VERSION, SchemaTooNew, migrate, schema_version
@@ -27,10 +27,12 @@ from ..db.schema import get_meta, set_meta
 from ..util import atomic_write_bytes, atomic_write_text, fsync_dir, new_id, parse_utc, utc_now
 from .merge import MergeReport, merge3
 
-CANONICAL_NAME = "dienstbuch.sqlite"
-TMP_NAME = ".dienstbuch.sqlite.tmp"
+CANONICAL_NAME = "dienstwerk.sqlite"
+LEGACY_CANONICAL_NAME = "dienstbuch.sqlite"   # name until 1.1 ("Dienstbuch") – renamed automatically (_adopt_legacy_files)
+LEGACY_EXPORT_NAME = "dienstbuch.json"
+TMP_NAME = ".dienstwerk.sqlite.tmp"
 SQLITE_MAGIC = b"SQLite format 3\x00"
-SNAPSHOT_RE = re.compile(r"^dienstbuch-(\d{8}T\d{6})Z-([0-9a-f-]{36})\.sqlite\.gz$")
+SNAPSHOT_RE = re.compile(r"^(?:dienstwerk|dienstbuch)-(\d{8}T\d{6})Z-([0-9a-f-]{36})\.sqlite\.gz$")
 ORPHAN_GRACE = dt.timedelta(minutes=15)
 
 
@@ -242,8 +244,8 @@ class Store:
                 result = conn.execute("PRAGMA quick_check").fetchone()[0]
                 if result != "ok":
                     raise InvalidDatabase(f"{path.name}: beschädigt ({result})")
-                if get_meta(conn, "app_id") != APP_ID:
-                    raise InvalidDatabase(f"{path.name}: kein Dienstbuch-Datenbestand")
+                if get_meta(conn, "app_id") not in ACCEPTED_APP_IDS:
+                    raise InvalidDatabase(f"{path.name}: kein Dienstwerk-Datenbestand")
             finally:
                 conn.close()
         except sqlite3.DatabaseError as e:
@@ -316,8 +318,38 @@ class Store:
         self._save_state()
         self._publish_now()
 
+    def _adopt_legacy_app_id(self) -> None:
+        """Data sets created as "Dienstbuch" (≤ 1.1) get the new identifier once; it is published like any change."""
+        conn = connect(self.working_path)
+        try:
+            changed = get_meta(conn, "app_id") in LEGACY_APP_IDS
+            if changed:
+                with conn:
+                    set_meta(conn, "app_id", APP_ID)
+        finally:
+            conn.close()
+        if changed:
+            self._set_dirty(True)
+
+    def _adopt_legacy_files(self) -> None:
+        """Take over a data folder from the time the program was called "Dienstbuch" (≤ 1.1).
+
+        Only the old database present → rename it. Both present (e.g. an old version wrote again on another
+        device) → leave it: it is then picked up as a conflict copy, merged and moved aside.
+        """
+        legacy = self.data_dir / LEGACY_CANONICAL_NAME
+        try:
+            if legacy.is_file() and not self.canonical_path.exists():
+                os.replace(legacy, self.canonical_path)
+                fsync_dir(self.data_dir)
+                self._msg(f"Datenbank {LEGACY_CANONICAL_NAME} wurde in {CANONICAL_NAME} umbenannt (neuer Programmname).")
+        except OSError as e:
+            self._msg(f"Alte Dateinamen im Datenordner konnten nicht übernommen werden: {e}")
+
     def join(self) -> None:
         """Set this device up with the dataset already present in the data folder."""
+        if self.data_dir_available:
+            self._adopt_legacy_files()
         if not self.canonical_path.exists():
             raise NotInitialized(f"Im Datenordner {self.data_dir} wurde kein Datenbestand gefunden.")
         incoming = self._fetch(self.canonical_path)
@@ -355,6 +387,7 @@ class Store:
             conn.close()
         if version > SCHEMA_VERSION:
             raise SchemaTooNew(version, SCHEMA_VERSION)
+        self._adopt_legacy_app_id()
         if version == SCHEMA_VERSION:
             return
         self.snapshot(f"pre-migration-v{version}")
@@ -370,7 +403,7 @@ class Store:
         """Prepare for use: migrate the working copy and synchronise with the data folder."""
         if not self.has_working():
             raise NotInitialized(
-                "Auf diesem Gerät ist noch kein Datenbestand eingerichtet. Zuerst: dienstbuch init <Datenordner>"
+                "Auf diesem Gerät ist noch kein Datenbestand eingerichtet. Zuerst: dienstwerk init <Datenordner>"
             )
         self._migrate_working()
         try:
@@ -436,6 +469,7 @@ class Store:
                 f"Datenordner {self.data_dir} ist nicht erreichbar – Änderungen bleiben vorerst lokal gespeichert."
             )
             return
+        self._adopt_legacy_files()
         self._integrate_canonical()
         for path in self._conflict_copies():
             self._integrate_file(path, kind="conflict")
@@ -543,7 +577,9 @@ class Store:
                 self._copy_db(p, tmp)
                 return tmp
         if self.history_dir.is_dir():
-            for p in self.history_dir.glob(f"*/*/dienstbuch-*-{gen}.sqlite.gz"):
+            for p in self.history_dir.glob(f"*/*/*-{gen}.sqlite.gz"):
+                if not SNAPSHOT_RE.match(p.name):
+                    continue
                 try:
                     return self._fetch(p, gz=True)
                 except InvalidDatabase:
@@ -570,7 +606,7 @@ class Store:
     def _snapshot_entries(self) -> list[tuple[dt.datetime, str, Path]]:
         entries = []
         if self.history_dir.is_dir():
-            for p in self.history_dir.glob("*/*/dienstbuch-*.sqlite.gz"):
+            for p in self.history_dir.glob("*/*/*.sqlite.gz"):
                 if m := SNAPSHOT_RE.match(p.name):
                     ts = dt.datetime.strptime(m.group(1), "%Y%m%dT%H%M%S").replace(tzinfo=dt.timezone.utc)
                     entries.append((ts, m.group(2), p))
@@ -634,11 +670,12 @@ class Store:
 
             with self.read() as rc:
                 exports.write_all(rc, self.export_dir)
+            (self.export_dir / LEGACY_EXPORT_NAME).unlink(missing_ok=True)  # replaced by the file just written
         except Exception as e:  # exports are a convenience; never fail a publish because of them
             self._msg(f"Export konnte nicht geschrieben werden: {e}")
         try:
             ts = _ts_compact(now)
-            snap = self.history_dir / ts[:4] / ts[4:6] / f"dienstbuch-{ts}Z-{gen}.sqlite.gz"
+            snap = self.history_dir / ts[:4] / ts[4:6] / f"dienstwerk-{ts}Z-{gen}.sqlite.gz"
             atomic_write_bytes(snap, gzip.compress(self.working_path.read_bytes(), compresslevel=6))
             self._prune_history()
         except OSError as e:

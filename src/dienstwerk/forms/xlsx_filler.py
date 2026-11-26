@@ -53,7 +53,7 @@ class FormTemplate:
 
 
 def load_template(template_id: str = DEFAULT_TEMPLATE) -> FormTemplate:
-    root = resources.files("dienstbuch.forms") / "templates" / template_id
+    root = resources.files("dienstwerk.forms") / "templates" / template_id
     spec = tomllib.loads((root / "spec.toml").read_text(encoding="utf-8"))
     path = Path(str(root / "template.xlsx"))
     if hashlib.sha256(path.read_bytes()).hexdigest() != spec["sha256"]:

@@ -5,11 +5,11 @@ import random
 
 import pytest
 
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import migrate
-from dienstbuch.domain import catalog, checkouts, payments, repo, restore, services
-from dienstbuch.domain.checkouts import CheckoutError
-from dienstbuch.io.checkout_codec import decode_qr_texts, encode_qr_texts, read_files
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import migrate
+from dienstwerk.domain import catalog, checkouts, payments, repo, restore, services
+from dienstwerk.domain.checkouts import CheckoutError
+from dienstwerk.io.checkout_codec import decode_qr_texts, encode_qr_texts, read_files
 
 PROJECTION = ("SELECT number, date, start_time, venue_name, payer_short, fee_cents, settlement, status, requested_on, "
               "paid_on, payment_method, payment_reference, note FROM v_service ORDER BY number")
@@ -21,7 +21,7 @@ def data(db):
     b = catalog.ensure_venue(db, "Musterort")
     ids = [services.create_service(db, date=d, venue_id=v, note=n, settlement=st) for d, v, n, st in [
         ("2025-01-06", a, "Dreikönig", None), ("2025-01-12", a, None, None), ("2025-01-19", b, "Hochzeit", "cash")]]
-    from dienstbuch.domain import requests
+    from dienstwerk.domain import requests
     requests.mark_manual(db, ids[:2], "2025-02-01")
     payments.record(db, ids[:2], received_on="2025-03-01", amount_cents=None, reference="Ref 1")
     return ids
@@ -62,11 +62,11 @@ def test_combined_reproduces_old_state(db, data, tmp_path):
 
 def test_qr_codec_roundtrip_any_order_and_problems():
     random.seed(5)
-    payload = {"f": "dbco", "v": 1, "co": [9, "full", "2026-01-01T00:00:00.000Z", []], "P": [], "V": [], "R": [], "Z": [],
+    payload = {"f": "dwco", "v": 1, "co": [9, "full", "2026-01-01T00:00:00.000Z", []], "P": [], "V": [], "R": [], "Z": [],
                "S": [[i, "2025-01-01", None, "Ort " + "".join(random.choices("abcdefgh", k=30)), "Z", 2000, "form", None,
                       None, [], "n", 0] for i in range(1, 400)]}
     texts = encode_qr_texts(payload)
-    assert len(texts) > 1 and all(t.startswith("DB1:9:") for t in texts)
+    assert len(texts) > 1 and all(t.startswith("DW1:9:") for t in texts)
     random.shuffle(texts)
     decoded = decode_qr_texts(texts + texts[:1])  # duplicates are fine
     assert decoded.payloads == [payload] and not decoded.problems

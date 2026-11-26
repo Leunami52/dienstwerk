@@ -17,16 +17,30 @@ def _xdg(var: str, fallback: str) -> Path:
     return Path(value) if value else Path.home() / fallback
 
 
+LEGACY_DIR_NAME = "dienstbuch"   # until 1.1 the program was called "Dienstbuch"
+
+
+def _adopt_legacy_dir(new: Path) -> Path:
+    """Move the per-device folder of the old program name over to the new one (once, if nothing new exists yet)."""
+    old = new.with_name(LEGACY_DIR_NAME)
+    if not new.exists() and old.is_dir():
+        try:
+            old.rename(new)
+        except OSError:
+            return old  # keep working with the old folder rather than starting empty
+    return new
+
+
 def config_dir() -> Path:
-    if value := os.environ.get("DIENSTBUCH_CONFIG_DIR"):
+    if value := os.environ.get("DIENSTWERK_CONFIG_DIR"):
         return Path(value)
-    return _xdg("XDG_CONFIG_HOME", ".config") / "dienstbuch"
+    return _adopt_legacy_dir(_xdg("XDG_CONFIG_HOME", ".config") / "dienstwerk")
 
 
 def state_dir() -> Path:
-    if value := os.environ.get("DIENSTBUCH_STATE_DIR"):
+    if value := os.environ.get("DIENSTWERK_STATE_DIR"):
         return Path(value)
-    return _xdg("XDG_DATA_HOME", ".local/share") / "dienstbuch"
+    return _adopt_legacy_dir(_xdg("XDG_DATA_HOME", ".local/share") / "dienstwerk")
 
 
 def _toml_value(value: object) -> str:
@@ -67,7 +81,7 @@ def save_config(cfg: Config) -> None:
     write_toml(
         config_dir() / "config.toml",
         {"data_dir": str(cfg.data_dir) if cfg.data_dir else None, "port": cfg.port},
-        header="Dienstbuch – Einstellungen dieses Geräts",
+        header="Dienstwerk – Einstellungen dieses Geräts",
     )
 
 
@@ -83,5 +97,5 @@ def load_or_create_device(sdir: Path, name: str | None = None) -> Device:
     if data.get("device_id") and (name is None or name == data.get("device_name")):
         return Device(data["device_id"], data.get("device_name") or socket.gethostname())
     device = Device(data.get("device_id") or new_id(), name or data.get("device_name") or socket.gethostname())
-    write_toml(path, {"device_id": device.id, "device_name": device.name}, header="Dienstbuch – Geräteidentität")
+    write_toml(path, {"device_id": device.id, "device_name": device.name}, header="Dienstwerk – Geräteidentität")
     return device

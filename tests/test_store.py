@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from dienstbuch.db.migrate import SchemaTooNew
-from dienstbuch.domain import repo
-from dienstbuch.sync import store as store_mod
-from dienstbuch.sync.store import CANONICAL_NAME, ReadOnly, WrongDataset, snapshots_to_delete
+from dienstwerk.db.migrate import SchemaTooNew
+from dienstwerk.domain import repo
+from dienstwerk.sync import store as store_mod
+from dienstwerk.sync.store import CANONICAL_NAME, ReadOnly, WrongDataset, snapshots_to_delete
 
 from conftest import add_service, rows, sync_files
 
@@ -23,9 +23,9 @@ def test_create_publish_and_join_shared_folder(env):
         a.create_new()
         add_service(a, "2026-01-06", note="Dreikönig")
     assert (shared / CANONICAL_NAME).exists()
-    assert (shared / "export" / "dienstbuch.json").exists()
+    assert (shared / "export" / "dienstwerk.json").exists()
     assert (shared / "export" / "services.csv").read_text().count("\n") == 2
-    assert list((shared / "history").glob("*/*/dienstbuch-*.sqlite.gz"))
+    assert list((shared / "history").glob("*/*/dienstwerk-*.sqlite.gz"))
 
     with env.store("desktop", shared) as b:
         b.join()

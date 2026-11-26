@@ -4,8 +4,8 @@ import io
 import json
 import re
 
-from dienstbuch import launcher
-from dienstbuch.domain import services
+from dienstwerk import launcher
+from dienstwerk.domain import services
 
 from test_web import TOKEN, db_rows, entry, post, web  # noqa: F401  (fixture)
 
@@ -23,7 +23,7 @@ def test_checkout_page_create_and_download(web):
     pdf = web.client.get(f"/checkouts/{cid}/datei.pdf")
     assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
     data = json.loads(web.client.get(f"/checkouts/{cid}/datei.json").data)
-    assert data["f"] == "dbco" and len(data["S"]) == 2
+    assert data["f"] == "dwco" and len(data["S"]) == 2
     assert "Maiandacht" in web.client.get(f"/checkouts/{cid}").get_data(as_text=True)
     resp = post(web, "/checkouts/neu", kind="delta")
     assert "nichts geändert" in web.client.get(resp.headers["Location"]).get_data(as_text=True)
@@ -65,7 +65,7 @@ def test_restore_flow_from_json_upload(web):
 
 
 def test_restore_flow_from_pasted_qr_texts(web):
-    from dienstbuch.io.checkout_codec import encode_qr_texts
+    from dienstwerk.io.checkout_codec import encode_qr_texts
 
     payload = json.loads(_make_checkout_json(web))
     with web.store, web.store.transaction() as conn:
@@ -94,11 +94,11 @@ def test_quit_button_calls_shutdown(web):
 
 def test_launcher_install_and_remove(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    monkeypatch.setattr(launcher, "executable", lambda: "/home/x/.local/bin/dienstbuch")
+    monkeypatch.setattr(launcher, "executable", lambda: "/home/x/.local/bin/dienstwerk")
     monkeypatch.setattr(launcher, "_refresh_caches", lambda: None)
     created = launcher.install()
-    desktop = (tmp_path / "applications" / "dienstbuch.desktop").read_text()
-    assert 'Exec="/home/x/.local/bin/dienstbuch" serve' in desktop and "Icon=dienstbuch" in desktop
-    assert (tmp_path / "icons/hicolor/scalable/apps/dienstbuch.svg").read_text().startswith("<svg")
+    desktop = (tmp_path / "applications" / "dienstwerk.desktop").read_text()
+    assert 'Exec="/home/x/.local/bin/dienstwerk" serve' in desktop and "Icon=dienstwerk" in desktop
+    assert (tmp_path / "icons/hicolor/scalable/apps/dienstwerk.svg").read_text().startswith("<svg")
     assert len(created) == 2
-    assert len(launcher.remove()) == 2 and not (tmp_path / "applications" / "dienstbuch.desktop").exists()
+    assert len(launcher.remove()) == 2 and not (tmp_path / "applications" / "dienstwerk.desktop").exists()

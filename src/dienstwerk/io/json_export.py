@@ -15,7 +15,8 @@ from ..db.migrate import SCHEMA_VERSION, migrate, schema_version
 from ..db.schema import TABLES, columns, get_meta, set_meta, table_names
 from ..util import new_id, utc_now
 
-FORMAT = "dienstbuch-export"
+FORMAT = "dienstwerk-export"
+LEGACY_FORMATS = ("dienstbuch-export",)   # exports written until 1.1 – still restorable
 FORMAT_VERSION = 1
 
 
@@ -53,8 +54,8 @@ def load(path: Path) -> dict:
 
 
 def _validate(data: object) -> None:
-    if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise ExportFormatError("Das ist keine Dienstbuch-Exportdatei.")
+    if not isinstance(data, dict) or data.get("format") not in (FORMAT, *LEGACY_FORMATS):
+        raise ExportFormatError("Das ist keine Dienstwerk-Exportdatei.")
     version = data.get("format_version")
     if not isinstance(version, int) or version > FORMAT_VERSION:
         raise ExportFormatError(f"Exportformat-Version {version} wird von dieser Programmversion nicht unterstützt.")

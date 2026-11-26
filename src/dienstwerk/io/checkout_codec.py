@@ -1,6 +1,6 @@
 """Check-out data ↔ QR texts, and reading check-out data from files (PDF, JSON, scans, photos).
 
-QR text format (QR alphanumeric mode only):  DB1:<check-out no>:<part>/<parts>:<CRC32 hex>:<base45 data>
+QR text format (QR alphanumeric mode only):  DW1:<check-out no>:<part>/<parts>:<CRC32 hex>:<base45 data>
 The data of all parts joined is base45(zlib(compact JSON payload)).
 """
 
@@ -15,9 +15,11 @@ from pathlib import Path
 from ..domain.checkouts import CheckoutError, canonical, validate_payload
 from ..util import base45_decode, base45_encode
 
-PREFIX = "DB1"
+PREFIX = "DW1"
+LEGACY_PREFIXES = ("DB1",)   # QR codes printed until 1.1 ("Dienstbuch") – still readable
+_QR_PREFIXES = tuple(f"{p}:" for p in (PREFIX, *LEGACY_PREFIXES))
 CHUNK_CHARS = 1150  # ≈ QR version 23, error correction M – reads reliably from a 7 cm print
-_LINE = re.compile(r"^DB1:(\d+):(\d+)/(\d+):([0-9A-F]{8}):(.*)$")
+_LINE = re.compile(r"^(?:DW1|DB1):(\d+):(\d+)/(\d+):([0-9A-F]{8}):(.*)$")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif"}
 
 
@@ -70,10 +72,10 @@ def _qr_texts_from_image(image) -> list[str]:
     from PIL import ImageOps
 
     gray = ImageOps.exif_transpose(image).convert("L")
-    texts = [r.text for r in zxingcpp.read_barcodes(gray) if r.text.startswith(PREFIX + ":")]
+    texts = [r.text for r in zxingcpp.read_barcodes(gray) if r.text.startswith(_QR_PREFIXES)]
     if not texts:  # small or soft photos: try once more enlarged
         texts = [r.text for r in zxingcpp.read_barcodes(gray.resize((gray.width * 2, gray.height * 2)))
-                 if r.text.startswith(PREFIX + ":")]
+                 if r.text.startswith(_QR_PREFIXES)]
     return texts
 
 

@@ -19,7 +19,7 @@ from ..util import fmt_cents, fmt_date, parse_utc
 REQUEST_STATUS = {"draft": "Entwurf", "submitted": "eingereicht", "void": "verworfen"}
 QR_PER_PAGE = 6
 
-_env = Environment(loader=PackageLoader("dienstbuch.reports"), autoescape=select_autoescape(["html"]))
+_env = Environment(loader=PackageLoader("dienstwerk.reports"), autoescape=select_autoescape(["html"]))
 _env.filters.update(cents=fmt_cents, date_de=fmt_date)
 
 
@@ -109,7 +109,7 @@ def render_pdf(payload: dict, *, device: str = "") -> bytes:
 
     number = payload["co"][0]
     attachment = weasyprint.Attachment(
-        string=json.dumps(payload, ensure_ascii=False, indent=1), name=f"dienstbuch-checkout-{number:04d}.json",
-        description=f"Dienstbuch Check-out Nr. {number} – Daten zur Wiederherstellung",
+        string=json.dumps(payload, ensure_ascii=False, indent=1), name=f"dienstwerk-checkout-{number:04d}.json",
+        description=f"Dienstwerk Check-out Nr. {number} – Daten zur Wiederherstellung",
     )
     return weasyprint.HTML(string=render_html(payload, device=device)).write_pdf(attachments=[attachment])

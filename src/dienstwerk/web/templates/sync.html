@@ -20,7 +20,7 @@
 
 <article>
   <header><strong>Zusammenführungen</strong></header>
-  <p class="muted">Wurde auf zwei Geräten gleichzeitig etwas geändert, führt Dienstbuch die Änderungen zusammen. Nur wenn dabei etwas entschieden werden musste, steht es hier.</p>
+  <p class="muted">Wurde auf zwei Geräten gleichzeitig etwas geändert, führt Dienstwerk die Änderungen zusammen. Nur wenn dabei etwas entschieden werden musste, steht es hier.</p>
   {% if merge_notices %}
     <form method="post" action="{{ url_for('sync.acknowledge') }}">{{ csrf() }}<button class="secondary">Alle {{ merge_notices }} als gelesen markieren</button></form>
   {% endif %}

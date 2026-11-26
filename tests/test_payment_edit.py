@@ -4,8 +4,8 @@ import re
 
 import pytest
 
-from dienstbuch.domain import catalog, payments, services
-from dienstbuch.domain.payments import PaymentError
+from dienstwerk.domain import catalog, payments, services
+from dienstwerk.domain.payments import PaymentError
 
 from test_web import TOKEN, db_rows, post, web  # noqa: F401  (fixture)
 

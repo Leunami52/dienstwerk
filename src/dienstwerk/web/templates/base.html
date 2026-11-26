@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{% block title %}Dienstbuch{% endblock %} · Dienstbuch</title>
+  <title>{% block title %}Dienstwerk{% endblock %} · Dienstwerk</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/pico.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
@@ -13,19 +13,19 @@
 <body>
 <header class="container">
   <nav>
-    <ul><li><a href="{{ url_for('services.index') }}" class="brand"><strong>Dienstbuch</strong></a></li></ul>
+    <ul><li><a href="{{ url_for('services.index') }}" class="brand"><strong>Dienstwerk</strong></a></li></ul>
     <ul>
       {% for endpoint, label in nav %}
         <li><a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
       {% endfor %}
       <li><a href="{{ url_for('sync.index') }}"{% if request.endpoint == 'sync.index' %} aria-current="page"{% endif %}>Sync{% if merge_notices %} <span class="pill">{{ merge_notices }}</span>{% endif %}</a></li>
-      {% if can_quit %}<li><form method="post" action="{{ url_for('quit_app') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link quit" title="Dienstbuch beenden">Beenden</button></form></li>{% endif %}
+      {% if can_quit %}<li><form method="post" action="{{ url_for('quit_app') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link quit" title="Dienstwerk beenden">Beenden</button></form></li>{% endif %}
     </ul>
   </nav>
 </header>
 <main class="container">
   {% if read_only %}
-    <div class="banner banner-error" role="alert">Nur-Lese-Modus: Ein anderes Gerät verwendet eine neuere Programmversion. Bitte dienstbuch aktualisieren (<code>uv tool upgrade dienstbuch</code>).</div>
+    <div class="banner banner-error" role="alert">Nur-Lese-Modus: Ein anderes Gerät verwendet eine neuere Programmversion. Bitte dienstwerk aktualisieren (<code>uv tool upgrade dienstwerk</code>).</div>
   {% endif %}
   {% if not data_dir_available %}
     <div class="banner banner-warning" role="status">Der Datenordner {{ data_dir }} ist nicht erreichbar. Änderungen werden lokal gespeichert und später übertragen.</div>
@@ -77,7 +77,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="container">
-  <small>Dienstbuch {{ app_version }} (Schema {{ schema_version }}) · Gerät: {{ device_name }} · Datenordner: {{ data_dir }}</small>
+  <small>Dienstwerk {{ app_version }} (Schema {{ schema_version }}) · Gerät: {{ device_name }} · Datenordner: {{ data_dir }}</small>
 </footer>
 </body>
 </html>

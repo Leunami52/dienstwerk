@@ -2,11 +2,11 @@
 
 import pytest
 
-from dienstbuch.domain import catalog, payments, requests, rules, services, stats
-from dienstbuch.domain.requests import RequestError
-from dienstbuch.domain.rules import DayService
-from dienstbuch.io import csv_export
-from dienstbuch.io.csv_import import import_csv
+from dienstwerk.domain import catalog, payments, requests, rules, services, stats
+from dienstwerk.domain.requests import RequestError
+from dienstwerk.domain.rules import DayService
+from dienstwerk.io import csv_export
+from dienstwerk.io.csv_import import import_csv
 
 from test_import import write
 from test_web import TOKEN, db_rows, entry, post, web  # noqa: F401  (fixture)

@@ -9,12 +9,12 @@ import json
 import sys
 from pathlib import Path
 
-from dienstbuch import APP_ID
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import SCHEMA_VERSION, migrate
-from dienstbuch.db.schema import set_meta
-from dienstbuch.domain import catalog, checkouts, payments, repo, requests, services, settings
-from dienstbuch.io import json_export
+from dienstwerk import APP_ID
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import SCHEMA_VERSION, migrate
+from dienstwerk.db.schema import set_meta
+from dienstwerk.domain import catalog, checkouts, payments, repo, requests, services, settings
+from dienstwerk.io import json_export
 
 here = Path(__file__).parent
 db_path = here / f"schema_v{SCHEMA_VERSION}.sqlite"

@@ -18,21 +18,21 @@ def _data_home() -> Path:
 
 
 def desktop_file() -> Path:
-    return _data_home() / "applications" / "dienstbuch.desktop"
+    return _data_home() / "applications" / "dienstwerk.desktop"
 
 
 def icon_file() -> Path:
-    return _data_home() / "icons" / "hicolor" / "scalable" / "apps" / "dienstbuch.svg"
+    return _data_home() / "icons" / "hicolor" / "scalable" / "apps" / "dienstwerk.svg"
 
 
 def executable() -> str:
-    found = shutil.which("dienstbuch")
+    found = shutil.which("dienstwerk")
     if found:
         return str(Path(found).resolve())
     script = Path(sys.argv[0])
-    if script.name == "dienstbuch" and script.exists():
+    if script.name == "dienstwerk" and script.exists():
         return str(script.resolve())
-    raise RuntimeError("Der Befehl „dienstbuch“ wurde nicht gefunden. Zuerst installieren: uv tool install --editable .")
+    raise RuntimeError("Der Befehl „dienstwerk“ wurde nicht gefunden. Zuerst installieren: uv tool install --editable .")
 
 
 def _refresh_caches() -> None:
@@ -42,19 +42,26 @@ def _refresh_caches() -> None:
             subprocess.run(cmd, capture_output=True, check=False)
 
 
+def _legacy_files() -> list[Path]:
+    """Launcher files from the time the program was called "Dienstbuch" (≤ 1.1)."""
+    return [desktop_file().with_name("dienstbuch.desktop"), icon_file().with_name("dienstbuch.svg")]
+
+
 def install() -> list[Path]:
     exe = executable()
-    icon = resources.files("dienstbuch.web") / "static" / "icon.svg"
+    for old in _legacy_files():
+        old.unlink(missing_ok=True)
+    icon = resources.files("dienstwerk.web") / "static" / "icon.svg"
     icon_file().parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(icon_file(), icon.read_text(encoding="utf-8"))
     atomic_write_text(desktop_file(), "\n".join([
         "[Desktop Entry]",
         "Type=Application",
-        "Name=Dienstbuch",
+        "Name=Dienstwerk",
         "GenericName=Kirchendienste",
         "Comment=Kirchendienste, Anforderungen und Zahlungen verwalten",
         f'Exec="{exe}" serve',
-        "Icon=dienstbuch",
+        "Icon=dienstwerk",
         "Terminal=false",
         "Categories=Office;Finance;",
         "Keywords=Orgel;Kirche;Dienste;Freiwilligenpauschale;",
@@ -68,7 +75,7 @@ def install() -> list[Path]:
 
 def remove() -> list[Path]:
     removed = []
-    for path in (desktop_file(), icon_file()):
+    for path in (desktop_file(), icon_file(), *_legacy_files()):
         if path.exists():
             path.unlink()
             removed.append(path)
@@ -79,4 +86,4 @@ def remove() -> list[Path]:
 def notify(title: str, message: str) -> None:
     """Best-effort desktop notification (used when started without a terminal)."""
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=Dienstbuch", title, message], capture_output=True, check=False)
+        subprocess.run(["notify-send", "--app-name=Dienstwerk", title, message], capture_output=True, check=False)

@@ -5,9 +5,9 @@ import zipfile
 
 import pytest
 
-from dienstbuch.domain import catalog, services
-from dienstbuch.profile import Profile, save_profile
-from dienstbuch.web.app import create_app
+from dienstwerk.domain import catalog, services
+from dienstwerk.profile import Profile, save_profile
+from dienstwerk.web.app import create_app
 
 from conftest import rows
 
@@ -16,7 +16,7 @@ TOKEN = "t"
 
 @pytest.fixture
 def web(env, monkeypatch):
-    monkeypatch.setenv("DIENSTBUCH_CONFIG_DIR", str(env.tmp / "config"))
+    monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(env.tmp / "config"))
     data = env.tmp / "Sync"
     store = env.store("laptop", data)
     with store:

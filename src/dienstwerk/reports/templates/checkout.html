@@ -2,11 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Dienstbuch – Check-out Nr. {{ v.number }}</title>
+<title>Dienstwerk – Check-out Nr. {{ v.number }}</title>
 <style>
   @page {
     size: A4 landscape; margin: 14mm 12mm 16mm 12mm;
-    @bottom-left { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Dienstbuch – Check-out Nr. {{ v.number }} ({{ v.kind_label }}), {{ v.created }}"; font-size: 7.5pt; color: #555; }
+    @bottom-left { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Dienstwerk – Check-out Nr. {{ v.number }} ({{ v.kind_label }}), {{ v.created }}"; font-size: 7.5pt; color: #555; }
     @bottom-center { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Seite " counter(page) " von " counter(pages); font-size: 7.5pt; color: #555; }
     @bottom-right { font-family: "DejaVu Sans", "Liberation Sans", sans-serif; content: "Prüfsumme {{ checksum }}"; font-size: 7.5pt; color: #555; }
   }
@@ -35,7 +35,7 @@
 </style>
 </head>
 <body>
-<h1>Dienstbuch – Check-out Nr. {{ v.number }}</h1>
+<h1>Dienstwerk – Check-out Nr. {{ v.number }}</h1>
 <div class="meta">
   Art: <strong>{{ v.kind_label }}</strong>{% if v.kind == 'combined' %} aus Check-out Nr. {{ v.sources|join(", ") }}{% endif %}
   · erstellt {{ v.created }}{% if device %} auf „{{ device }}“{% endif %}
@@ -114,7 +114,7 @@
 <section class="qr-page">
   <h2>Daten zur Wiederherstellung{% if qr_pages|length > 1 %} ({{ loop.index }}/{{ qr_pages|length }}){% endif %}</h2>
   {% if loop.first %}
-  <p class="hint">Diese QR-Codes enthalten alle Daten dieses Check-outs. Zum Wiederherstellen in Dienstbuch unter
+  <p class="hint">Diese QR-Codes enthalten alle Daten dieses Check-outs. Zum Wiederherstellen in Dienstwerk unter
     <em>Import → Aus Check-out wiederherstellen</em> diese Seiten als Scan oder Foto hochladen – oder die Codes mit dem Handy
     scannen und die Texte einfügen. Alle {{ page[0].total }} Teile werden benötigt; die Reihenfolge ist egal.</p>
   {% endif %}

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import SCHEMA_VERSION, migrate, schema_version
-from dienstbuch.domain import checkouts
-from dienstbuch.io import json_export
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import SCHEMA_VERSION, migrate, schema_version
+from dienstwerk.domain import checkouts
+from dienstwerk.io import json_export
 
 FIXTURES = Path(__file__).parent / "fixtures"
 VERSIONS = sorted(int(p.stem.split("_v")[1]) for p in FIXTURES.glob("schema_v*.sqlite"))

@@ -1,4 +1,4 @@
-// Dienstbuch – small progressive enhancements. Everything also works without JavaScript.
+// Dienstwerk – small progressive enhancements. Everything also works without JavaScript.
 (function () {
   "use strict";
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";

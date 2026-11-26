@@ -148,7 +148,7 @@ def create_app(
 
     @app.get("/ping")
     def ping() -> str:
-        return "dienstbuch"
+        return "dienstwerk"
 
     @app.post("/beenden")
     def quit_app():

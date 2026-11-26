@@ -8,8 +8,8 @@ import zipfile
 import openpyxl
 import pytest
 
-from dienstbuch.forms import xlsx_filler
-from dienstbuch.forms.xlsx_filler import FormData, FormError, euro_number, fill, load_template
+from dienstwerk.forms import xlsx_filler
+from dienstwerk.forms.xlsx_filler import FormData, FormError, euro_number, fill, load_template
 
 FAKE = dict(name="Muster Maria", svnr="1237010180", birth_date="01.01.1980", address="Hauptstraße 1 & 2, 4000 Musterort",
             activity="Organist:in", month_name="Jänner", year=2026, iban="AT61 1904 3002 3457 3201", bic="",

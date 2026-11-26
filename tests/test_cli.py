@@ -1,19 +1,19 @@
 import pytest
 
-from dienstbuch.cli import main
+from dienstwerk.cli import main
 
 from test_import import GUIDE_EXAMPLE, write
 
 
 @pytest.fixture
 def cli_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("DIENSTBUCH_CONFIG_DIR", str(tmp_path / "config"))
-    monkeypatch.setenv("DIENSTBUCH_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("DIENSTWERK_STATE_DIR", str(tmp_path / "state"))
     return tmp_path
 
 
 def test_end_to_end(cli_env, capsys):
-    data = cli_env / "Sync" / "Dienstbuch"
+    data = cli_env / "Sync" / "Dienstwerk"
     assert main(["init", str(data)]) == 1  # nothing there, --new missing
     assert main(["init", str(data), "--new", "--device-name", "laptop"]) == 0
 
@@ -36,6 +36,6 @@ def test_end_to_end(cli_env, capsys):
     assert "Dienste:          5" in capsys.readouterr().out
     assert main(["doctor"]) == 0
     assert main(["export", "--out", str(cli_env / "out")]) == 0
-    assert (cli_env / "out" / "dienstbuch.json").exists()
+    assert (cli_env / "out" / "dienstwerk.json").exists()
 
-    assert main(["restore", str(cli_env / "out" / "dienstbuch.json"), str(data)]) == 1  # target not empty
+    assert main(["restore", str(cli_env / "out" / "dienstwerk.json"), str(data)]) == 1  # target not empty

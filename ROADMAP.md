@@ -1,4 +1,4 @@
-# Dienstbuch – Roadmap to 2.0 (working plan)
+# Dienstwerk – Roadmap to 2.0 (working plan)
 
 Status: **agreed** (2026-11-26; decisions in §2), based on the change list of 2026-11-26. Current release: **1.1.0** (Python,
 schema 4). This file is the plan Claude works through milestone by milestone. Each milestone is ticked off here
@@ -37,6 +37,7 @@ Decided 2026-11-26 unless marked open.
 | D8 | **E-mail attachments:** best effort via `xdg-email` (Linux) and MAPI (Windows), with "Ordner öffnen" as fallback | ✅ **No attachments** – dropped entirely; `mailto:` with recipient, subject and body only | D |
 | D9 | **Personal data** (name, social security number, IBAN): per device as now, or per data set? | ✅ Per device, with an optional per-data-set override | C |
 | D10 | **License** for passing the program on (e.g. MIT, GPL-3.0) | ⏳ **Open** – to be discussed towards the end (before phase E) | E |
+| D11 | **Product name** (the generic "Dienstbuch" is used by many fire-brigade logs) | ✅ **Dienstwerk** – free on PyPI, crates.io and GitHub; renamed everywhere incl. the data folder, old names still read (DESIGN.md §9.1). Official trade-mark registers (TMview, DPMA, see.ip) still to be checked by hand | – |
 
 ---
 
@@ -103,6 +104,8 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
 
 ## 4. Phase A – Python 1.2 (if D2 = yes)
 
+- [x] **A0 Rename to Dienstwerk** (D11): package, command, per-device folders, launcher, data folder and file
+      identifiers; automatic takeover of everything named "dienstbuch"; tests in `tests/test_legacy_name.py`.
 - [ ] **A1 Form rules** (§3.2, §3.3): occupancy model, "not before end of period", the overlap matrix, auto-mode
       selection that respects locks, override with warning, overlap check in `doctor` and on the overview. Tests:
       the full matrix (each new form type × each existing type × same/different venue × voided).
@@ -142,11 +145,11 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
 
 ```
 crates/
-  dienstbuch-core/     domain, db, migrations, sync/merge, rules, quarters, requests, forms (xlsx), checkouts
+  dienstwerk-core/     domain, db, migrations, sync/merge, rules, quarters, requests, forms (xlsx), checkouts
                        (payload, QR, restore), csv/json import-export, profile, settings  – no GUI dependencies
-  dienstbuch-pdf/      check-out PDF rendering
-  dienstbuch-cli/      the current CLI commands (import, export, restore, doctor, checkout, list, …)
-  dienstbuch-app/      desktop app (phase C)
+  dienstwerk-pdf/      check-out PDF rendering
+  dienstwerk-cli/      the current CLI commands (import, export, restore, doctor, checkout, list, …)
+  dienstwerk-app/      desktop app (phase C)
 python/                1.x code until 2.0, then archived (tag v1.x stays)
 ```
 
@@ -196,7 +199,7 @@ Requirements from this project: forms-heavy business app (entry forms, tables wi
 fields with a calendar, light/dark/auto theme, own window, **packages for Linux (.deb, .rpm) and Windows (.exe)**,
 easy for lay people, long-term maintainable, as few bugs as possible.
 
-| Option | How it works | Pros for Dienstbuch | Cons for Dienstbuch |
+| Option | How it works | Pros for Dienstwerk | Cons for Dienstwerk |
 |---|---|---|---|
 | **Tauri 2** | Rust backend; UI in HTML/CSS/TypeScript in the system's web view (WebView2 on Windows, WebKitGTK on Linux) | Very mature (2.0 since 2024, large user base). **Packaging built in**: .deb, .rpm, AppImage, .msi and NSIS .exe from one command. Plugins for single instance, file dialogs, opening mail links/files, notifications, window state and updates. **The existing, already-validated UI (HTML/CSS, German date fields, tables) can largely be reused**. Rich widgets (tables, date pickers) available. Themes via CSS (already prepared). Type safety across the boundary via `tauri-specta` (TypeScript types generated from Rust) | UI code in TypeScript, not Rust (mitigated: strict TypeScript + generated types). Depends on the system web view: WebKitGTK on Linux can differ between distributions; Windows needs WebView2 (the installer includes it). Two languages in the project |
 | **Slint** | Declarative UI language compiled to Rust; native rendering | **Everything type-checked at compile time**, also the UI. Small, fast, no web view (no WebKitGTK issues). Built-in styles (Fluent, Material, Cupertino) with dark/light. Good on Windows | Smaller widget set: tables are basic, date picker newer, no rich text. More UI to build from scratch → more own code. Packaging via separate tools (`cargo-deb`, `cargo-generate-rpm`, `cargo-wix`/`cargo-packager`). Licence: free royalty-free licence for desktop apps (with attribution) or GPL-3.0 |
@@ -221,7 +224,7 @@ alternative.**
       publishes pending changes and exits cleanly (fixes the "keeps running" problem for good), log file, crash
       handler that shows a message instead of disappearing.
 - [ ] **C2 First-run wizard** (no command line): "Neuen Datenbestand anlegen" (folder picker, suggested
-      `Dokumente/Dienstbuch`) or "Bestehenden öffnen" (e.g. a Syncthing folder delivered from another device),
+      `Dokumente/Dienstwerk`) or "Bestehenden öffnen" (e.g. a Syncthing folder delivered from another device),
       device name, optional personal data, optional CSV import.
 - [ ] **C3 Several data sets**: list of known data sets with "zuletzt verwendet"; the most recent one opens
       automatically; switch, add, remove from the list (data stays on disk); a clearly marked test data set

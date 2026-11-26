@@ -1,4 +1,4 @@
-"""Personal data for the request form – stored per device in ~/.config/dienstbuch/profile.toml, never synced."""
+"""Personal data for the request form – stored per device in ~/.config/dienstwerk/profile.toml, never synced."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def load_profile() -> Profile:
 
 def save_profile(profile: Profile) -> None:
     path = profile_path()
-    write_toml(path, asdict(profile), header="Dienstbuch – persönliche Daten (nur auf diesem Gerät, wird nicht synchronisiert)")
+    write_toml(path, asdict(profile), header="Dienstwerk – persönliche Daten (nur auf diesem Gerät, wird nicht synchronisiert)")
     os.chmod(path, 0o600)
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from dienstbuch.util import fmt_cents, parse_amount_cents, parse_date, parse_flag_or_date, parse_time
+from dienstwerk.util import fmt_cents, parse_amount_cents, parse_date, parse_flag_or_date, parse_time
 
 
 @pytest.mark.parametrize("text, expected", [

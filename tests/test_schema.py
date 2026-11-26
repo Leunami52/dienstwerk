@@ -1,9 +1,9 @@
 import pytest
 
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import SCHEMA_VERSION, SchemaTooNew, migrate, schema_version
-from dienstbuch.db.schema import TABLES, table_names
-from dienstbuch.domain import catalog, repo, services
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import SCHEMA_VERSION, SchemaTooNew, migrate, schema_version
+from dienstwerk.db.schema import TABLES, table_names
+from dienstwerk.domain import catalog, repo, services
 
 
 def test_fresh_database_has_all_tables(tmp_path):

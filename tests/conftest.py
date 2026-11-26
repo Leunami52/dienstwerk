@@ -6,13 +6,24 @@ from pathlib import Path
 
 import pytest
 
-from dienstbuch import APP_ID
-from dienstbuch.config import Device
-from dienstbuch.db.connection import connect
-from dienstbuch.db.migrate import migrate
-from dienstbuch.db.schema import set_meta
-from dienstbuch.domain import catalog, services
-from dienstbuch.sync.store import CANONICAL_NAME, Store
+from dienstwerk import APP_ID
+from dienstwerk.config import Device
+from dienstwerk.db.connection import connect
+from dienstwerk.db.migrate import migrate
+from dienstwerk.db.schema import set_meta
+from dienstwerk.domain import catalog, services
+from dienstwerk.sync.store import CANONICAL_NAME, Store
+
+
+@pytest.fixture(autouse=True)
+def _isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may read or write the real per-device folders (settings, personal data, launcher)."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local" / "share"))
+    monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(home / ".config" / "dienstwerk"))
+    monkeypatch.setenv("DIENSTWERK_STATE_DIR", str(home / ".local" / "share" / "dienstwerk"))
 
 
 class Env:
@@ -61,6 +72,6 @@ def sync_files(src: Path, dst: Path, *, conflict: bool = False) -> None:
         rel = path.relative_to(src)
         target = dst / rel
         if rel.name == CANONICAL_NAME and conflict and target.exists():
-            target = dst / "dienstbuch.sync-conflict-20261124-120000-ABCDEFG.sqlite"
+            target = dst / "dienstwerk.sync-conflict-20261124-120000-ABCDEFG.sqlite"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)

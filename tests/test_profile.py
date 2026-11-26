@@ -1,6 +1,6 @@
 import stat
 
-from dienstbuch.profile import Profile, iban_valid, load_profile, missing_fields, normalize_iban, profile_path, save_profile, svnr_warnings
+from dienstwerk.profile import Profile, iban_valid, load_profile, missing_fields, normalize_iban, profile_path, save_profile, svnr_warnings
 
 
 def test_iban_checksum():
@@ -19,7 +19,7 @@ def test_svnr_plausibility():
 
 
 def test_missing_fields_and_storage(tmp_path, monkeypatch):
-    monkeypatch.setenv("DIENSTBUCH_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(tmp_path))
     p = Profile(surname="Muster", given_name="Maria")
     assert "IBAN" in missing_fields(p) and "IBAN" not in missing_fields(p, "cash")
     save_profile(p)

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from dienstbuch.io.csv_import import import_csv
+from dienstwerk.io.csv_import import import_csv
 
 GUIDE_EXAMPLE = """\
 nr;date;time;venue;fee;requested;paid_on;payment_method;payment_ref;note
@@ -133,7 +133,7 @@ def test_warnings_for_day_limit_and_zero_fee_details(db, tmp_path):
 
 
 def test_day_limit_over_all_payers_when_configured(db, tmp_path):
-    from dienstbuch.domain import settings
+    from dienstwerk.domain import settings
 
     settings.set(db, "limit_scope", "total")
     text = "nr;date;time;venue\n1;01.06.2025;09:00;A\n2;01.06.2025;10:00;B\n"
