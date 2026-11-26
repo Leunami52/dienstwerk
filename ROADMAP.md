@@ -1,0 +1,288 @@
+# Dienstbuch – Roadmap to 2.0 (working plan)
+
+Status: **agreed** (2026-11-26; decisions in §2), based on the change list of 2026-11-26. Current release: **1.1.0** (Python,
+schema 4). This file is the plan Claude works through milestone by milestone. Each milestone is ticked off here
+when it's done, and open decisions are recorded in §2.
+
+---
+
+## 1. Overview
+
+| Phase | Version | Content | Why in this order |
+|---|---|---|---|
+| A | **1.2** (Python) | Form rules (no overlaps per venue, no forms before the period has passed), **two-day form**, one file-name setting per form type, shutdown fix for the browser version | You file real forms now; these rules protect the forms you hand in. The Rust port will take a while. The tests written here become the specification for the port |
+| B | 2.0-alpha | **Rust core**: database, sync, merge, rules, forms, check-outs, import/export, CLI – byte-compatible with the 1.x data folder | Everything risky (data, sync, forms) is ported and tested before any GUI work |
+| C | 2.0-beta | **Desktop app** (own window), setup wizard, choosing between data sets, light/dark/auto theme, all current screens | Replaces the browser version |
+| D | 2.0-beta | **New features**: running counts instead of ID numbers, payer contacts with e-mail (subject presets, optional attachments) | Built once, in Rust |
+| E | 2.0-rc | **Packages**: .deb, .rpm, AppImage, Windows installer (.exe/.msi); user documentation for lay people | Distribution to other people |
+| F | **2.0** | Migration from 1.x installations, release, Python version archived | |
+
+Phase A was chosen (decision D2), so its content isn't repeated in phase D.
+
+---
+
+## 2. Decisions
+
+Decided 2026-11-26 unless marked open.
+
+| # | Question | Decision | Blocks |
+|---|---|---|---|
+| D1 | **GUI framework** for Rust (§6) | ✅ **Tauri 2** (frontend: strict TypeScript + Svelte, types generated from Rust) | Phase C |
+| D2 | Interim Python **1.2** with the form rules and the two-day form? | ✅ **Yes**, phase A first | Phase A |
+| D3 | Forms stay grouped **per payer** (one form per paying entity), while the overlap rule is checked **per venue**? | ✅ Yes | A |
+| D4 | **Running counts:** the GUI shows chronological counts per view; the fixed number (your paper "Nr.") remains stored, shown on hover and on detail pages | ✅ Yes. Check-out printouts keep printing the fixed number too, since it's the key for restoring from paper. CSV import keeps using it | D |
+| D5 | **Two-day form numbering:** always a sequential number per payer and year (e.g. `…_2T07_…`), or a suffix only on collisions? | ✅ **Always sequential** | A |
+| D6 | **Distribution:** a private GitHub repository with CI (automatic Windows builds and tests), or local builds only (Windows exe cross-compiled, tested in a VM)? | ✅ **Private GitHub repository** with Actions | E |
+| D7 | **Windows code signing** (otherwise SmartScreen warns "unbekannter Herausgeber"; a certificate costs money) and **automatic updates** (need a download location + signing key) | ✅ **No signing for now**, manual updates; revisit later | E |
+| D8 | **E-mail attachments:** best effort via `xdg-email` (Linux) and MAPI (Windows), with "Ordner öffnen" as fallback | ✅ **No attachments** – dropped entirely; `mailto:` with recipient, subject and body only | D |
+| D9 | **Personal data** (name, social security number, IBAN): per device as now, or per data set? | ✅ Per device, with an optional per-data-set override | C |
+| D10 | **License** for passing the program on (e.g. MIT, GPL-3.0) | ⏳ **Open** – to be discussed towards the end (before phase E) | E |
+
+---
+
+## 3. Domain rules – the form changes in detail
+
+These rules hold in both the Python 1.2 and the Rust version, and the 1.2 tests define them.
+
+### 3.1 Form types and time frames
+
+| Form | Template | Rows | Time frame | Chosen |
+|---|---|---|---|---|
+| Two-day form ("2-Tage") | `2-Tage_Formular_…xlsx` | **1–2 services** (one row per service; two services of the same day = two rows with the same date) | the service date(s) | **only when explicitly chosen**, or forced (§3.3) |
+| Monthly form | `Monat_Formular_…xlsx` | one cell per day | the calendar month | default for a single ended month |
+| Quarterly form | `Quartal-1-8-Tage_Formular_…xlsx` | up to 8 days, more → "Teil 1", "Teil 2" … (implemented in 1.1, kept) | the calendar quarter | **preferred** for ended quarters |
+
+Two-day template (verified 2026-11-26): dates in B11/B12, amounts in I11/I12, total M13 (`=I11+I12`). The lower
+part is shifted up 2 rows compared with the other forms: IBAN E24, BIC E26, date B29, signature Q29. Same personal
+data cells (E3, E4, U4, E6, activity B9) and the same checkbox mapping (Kontrollkästchen 22 confirmation /
+ctrlProp4, 26 cash / ctrlProp2, 27 transfer / ctrlProp3). The filled example was saved by LibreOffice and renamed
+its checkbox parts, so the cell map was taken from the blank template.
+
+### 3.2 No forms before their time frame has passed
+
+- Monthly form: only once the month has ended. Quarterly form: only once the quarter has ended. Two-day form: only
+  once every service on it lies in the past (before today).
+- Services that don't qualify yet show up in the selection as "noch nicht möglich – ab 01.12.2026" and can't be
+  ticked.
+- Effect on "automatisch": ended quarter → quarterly form; ended month in the running quarter → monthly form;
+  running month → no form (two-day form possible if chosen explicitly).
+
+### 3.3 No overlapping time frames per venue
+
+A request occupies its time frame **for every venue whose services are on it**. Voided requests occupy nothing.
+A new request is blocked if it overlaps an existing request of the same venue:
+
+| New request | blocked by an existing … |
+|---|---|
+| quarterly form for Q | any request of the venue in Q (monthly, two-day or quarterly) |
+| monthly form for M | quarterly form covering M; monthly form for M; any two-day form in M |
+| two-day form | quarterly form covering the month; monthly form for that month |
+
+Consequences, which the selection and "automatisch" follow:
+- **One monthly form in a quarter → the whole quarter stays monthly** for that venue. The other ended months are
+  offered as monthly forms, and the quarterly form is not offered.
+- **One two-day form in a month → the rest of that month must be two-day forms** (automatic in that month), and the
+  quarter can't be a quarterly form either.
+- The emergency option ("Notfall") may override, with a clear warning, e.g. to replace a lost form.
+- **Warnings for existing overlaps** (e.g. from imported data) appear in `doctor`, on the overview and on the
+  affected requests.
+
+### 3.4 File names – one setting per form type
+
+| Form | Setting | Default | Placeholders |
+|---|---|---|---|
+| Monthly | `form.filename_month` | `{surname}_{payer_short}_{year}_{mon}.xlsx` | `{mon}` Jän…Dez, `{month}` 01…12 |
+| Quarterly | `form.filename_quarter` | `{surname}_{payer_short}_{year}_{quarter}{part}.xlsx` | `{quarter}` Q1…Q4, `{part}` `_Teil1`… (empty if only one form) |
+| Two-day | `form.filename_twoday` | `{surname}_{payer_short}_{dates}_{seq}.xlsx` | `{dates}` `12.06.2026` or `12.06.2026+19.06.2026` (one date if both services are on the same day), `{date1}`, `{date2}`, `{seq}` e.g. `2T07` (D5) |
+
+Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The existing setting
+`form.filename_pattern` becomes `form.filename_month` (settings migration). Quarterly part numbering stays as in
+1.1: chronological, rows in date order.
+
+---
+
+## 4. Phase A – Python 1.2 (if D2 = yes)
+
+- [ ] **A1 Form rules** (§3.2, §3.3): occupancy model, "not before end of period", the overlap matrix, auto-mode
+      selection that respects locks, override with warning, overlap check in `doctor` and on the overview. Tests:
+      the full matrix (each new form type × each existing type × same/different venue × voided).
+- [ ] **A2 Two-day form**: template `linz_kfp_2t_v1` (hash + cell map from §3.1), grouping into pairs of services
+      in chronological order, explicit choice, forced in locked months. Schema 5: `form_type` adds `'twoday'`
+      (requires rebuilding `pay_request`, because SQLite can't change a CHECK constraint – done as a careful
+      table-rebuild migration) and a sequential number for two-day forms (`seq`). Check-out data v3 (reads v1/v2).
+      Verified against `Muster_Eidenberg_12.06.2026.xlsx`, as was done for the other forms.
+- [ ] **A3 File-name settings** per form type (§3.4), settings migration, settings page with three fields and a
+      preview of an example name.
+- [ ] **A4 Browser-version shutdown fix**: the page sends a heartbeat; the server publishes and stops by itself
+      ~30 s after the last tab is closed. Reproduce and fix the reported "can't start again" case: second start
+      must reliably open the running instance, and a stale port is detected and cleared.
+- [ ] **A5 Release 1.2**: fixtures for schema 5, `TESTING.md` section N, docs, tag `v1.2.0`.
+
+---
+
+## 5. Phase B – Rust core (2.0-alpha)
+
+### 5.1 Principles
+
+- **The data folder stays exactly compatible:** same SQLite schema and migrations (the `.sql` files are reused), same
+  sync protocol (local working copy, atomic publish, `generation_log`, 3-way merge, conflict-copy detection,
+  history snapshots), same JSON export, same check-out data format (QR codes from 1.x restore in 2.0 and vice
+  versa). Devices can switch one at a time.
+- **Port test-first:** the ~200 Python tests are the specification. Each module is ported together with its tests,
+  plus **cross-language conformance tests**: the frozen fixtures (`schema_v3/v4/v5.sqlite`, `export_v*.json`), XLSX
+  files generated by Python compared cell-by-cell with the Rust output, QR texts from Python decoded in Rust.
+- **Tried and trusted crates instead of own code** (§5.3). Own code only where nothing suitable exists (XLSX form
+  patching, the merge logic), and then with property tests.
+- **Safety settings:** `#![forbid(unsafe_code)]` in all own crates, `clippy -D warnings` (incl. `pedantic` where
+  sensible), `cargo fmt`, `cargo deny` (licenses, advisories, duplicate crates), no `unwrap()` outside tests
+  (enforced by clippy lint), typed errors with `thiserror`, money as integer cents in a newtype, dates as proper date
+  types, never strings.
+
+### 5.2 Workspace layout
+
+```
+crates/
+  dienstbuch-core/     domain, db, migrations, sync/merge, rules, quarters, requests, forms (xlsx), checkouts
+                       (payload, QR, restore), csv/json import-export, profile, settings  – no GUI dependencies
+  dienstbuch-pdf/      check-out PDF rendering
+  dienstbuch-cli/      the current CLI commands (import, export, restore, doctor, checkout, list, …)
+  dienstbuch-app/      desktop app (phase C)
+python/                1.x code until 2.0, then archived (tag v1.x stays)
+```
+
+### 5.3 Crates (tried and trusted)
+
+| Purpose | Crate | Note |
+|---|---|---|
+| SQLite | `rusqlite` (feature `bundled`) | SQLite compiled in → identical on all platforms |
+| Migrations | `rusqlite_migration` | runs the existing numbered `.sql` files, `user_version` like today |
+| Serialization | `serde`, `serde_json`, `toml`, `csv` | |
+| Dates/times | `chrono` | widely used; German formatting done by own small helpers |
+| UUIDs | `uuid` (v4 + v7) | |
+| XLSX form patching | `zip` + `quick-xml` | same approach as today (no XLSX library keeps form checkboxes) |
+| Compression / hashes | `flate2`, `sha2`, `hex` | |
+| base45 | `base45` | RFC 9285, used for EU COVID certificates |
+| QR create / read | `qrcode` / `rxing` (ZXing port) + `image` | reading photos and scans |
+| PDF: read attachments | `lopdf` | |
+| PDF: scanned PDFs | `pdfium-render` (bundles the PDFium library) | alternative: accept only images of scans – decide in B5 |
+| PDF: create check-outs | `typst` (as a library) | real layout engine with tables and page numbers |
+| Platform folders | `directories` | XDG on Linux, AppData on Windows |
+| File locking | `fs4` | replaces the Unix-only `fcntl` – needed for Windows |
+| Temp files | `tempfile` | |
+| Errors / logging | `thiserror`, `anyhow` (only in binaries), `tracing`, `tracing-appender` | log file for the desktop app (no terminal) |
+| CLI | `clap` | |
+| Tests | `proptest`, `insta`, `pretty_assertions` | property tests for merge, base45, money parsing; snapshot tests for PDFs/XLSX |
+
+### 5.4 Milestones
+
+- [ ] **B1 Workspace & tooling**: workspace, lints, `cargo deny`, pre-commit checks, test fixtures shared with Python.
+- [ ] **B2 Database layer**: connection settings (rollback journal, foreign keys), migrations from the shared `.sql`
+      files, typed row models, `v_service` and status logic. Conformance: open all frozen fixtures.
+- [ ] **B3 Sync store & merge**: working copy, atomic publish (`rename` replaces atomically on Linux and Windows),
+      generation graph, 3-way merge with all rules, conflict copies, orphan recovery, history retention, file lock
+      (`fs4`). Port all sync tests plus property tests ("merging never loses a row"). The most critical milestone.
+- [ ] **B4 Domain**: services, catalog, payments, settings, rules (limits per payer/total), quarters, requests incl.
+      §3 rules, CSV import/export (same messages, German), JSON export/restore.
+- [ ] **B5 Forms & check-outs**: XLSX filling for all three templates (cell-by-cell comparison with Python
+      output), check-out payload + QR (cross-tested with Python), restore, PDF rendering with Typst.
+- [ ] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on
+      the same data (export JSON identical, `doctor` output equivalent). Only then does phase C start.
+
+---
+
+## 6. GUI framework options (decision D1)
+
+Requirements from this project: forms-heavy business app (entry forms, tables with filters, dialogs), German date
+fields with a calendar, light/dark/auto theme, own window, **packages for Linux (.deb, .rpm) and Windows (.exe)**,
+easy for lay people, long-term maintainable, as few bugs as possible.
+
+| Option | How it works | Pros for Dienstbuch | Cons for Dienstbuch |
+|---|---|---|---|
+| **Tauri 2** | Rust backend; UI in HTML/CSS/TypeScript in the system's web view (WebView2 on Windows, WebKitGTK on Linux) | Very mature (2.0 since 2024, large user base). **Packaging built in**: .deb, .rpm, AppImage, .msi and NSIS .exe from one command. Plugins for single instance, file dialogs, opening mail links/files, notifications, window state and updates. **The existing, already-validated UI (HTML/CSS, German date fields, tables) can largely be reused**. Rich widgets (tables, date pickers) available. Themes via CSS (already prepared). Type safety across the boundary via `tauri-specta` (TypeScript types generated from Rust) | UI code in TypeScript, not Rust (mitigated: strict TypeScript + generated types). Depends on the system web view: WebKitGTK on Linux can differ between distributions; Windows needs WebView2 (the installer includes it). Two languages in the project |
+| **Slint** | Declarative UI language compiled to Rust; native rendering | **Everything type-checked at compile time**, also the UI. Small, fast, no web view (no WebKitGTK issues). Built-in styles (Fluent, Material, Cupertino) with dark/light. Good on Windows | Smaller widget set: tables are basic, date picker newer, no rich text. More UI to build from scratch → more own code. Packaging via separate tools (`cargo-deb`, `cargo-generate-rpm`, `cargo-wix`/`cargo-packager`). Licence: free royalty-free licence for desktop apps (with attribution) or GPL-3.0 |
+| **egui / eframe** | Immediate-mode GUI in pure Rust | Very easy and quick to build; pure Rust; dark/light built in; good for tools | Doesn't look like a native app; less polished for a form-heavy app used by lay people; accessibility still maturing; custom tables/date pickers (`egui_extras`) |
+| **Iced** | Elm-style architecture in pure Rust | Elegant, type-safe state handling | Not yet 1.0, API changes between versions; few ready widgets (no date picker or data table built in); limited accessibility → more own code and churn |
+| **Dioxus (desktop)** | React-like UI written in Rust, rendered in a web view | UI in Rust (type safety) with web styling (CSS could be reused) | Younger, API still changing between versions; smaller ecosystem than Tauri; packaging tooling less proven |
+| **GTK 4 + libadwaita (gtk-rs, Relm4)** | Native GNOME toolkit | Mature, native on Linux, good accessibility | **Windows packaging is painful** (bundling GTK), looks foreign on Windows |
+
+**Recommendation: Tauri 2.** It's the most proven route for exactly the requirements that are hardest here
+(.deb/.rpm/.exe packages, single instance, dialogs, updates). It also lets the current, already-tested UI move over
+instead of being rebuilt, which is itself a bug-avoidance argument. The frontend would be **TypeScript in strict mode
+with Svelte** (small, little boilerplate), with types generated from Rust so a mismatch between UI and backend is a
+compile error.
+**If "the whole program in Rust" weighs more for you than reuse and packaging, Slint is the best pure-Rust
+alternative.**
+
+---
+
+## 7. Phase C – Desktop app (2.0-beta)
+
+- [ ] **C1 App shell**: own window, single instance (a second start focuses the running window), closing the window
+      publishes pending changes and exits cleanly (fixes the "keeps running" problem for good), log file, crash
+      handler that shows a message instead of disappearing.
+- [ ] **C2 First-run wizard** (no command line): "Neuen Datenbestand anlegen" (folder picker, suggested
+      `Dokumente/Dienstbuch`) or "Bestehenden öffnen" (e.g. a Syncthing folder delivered from another device),
+      device name, optional personal data, optional CSV import.
+- [ ] **C3 Several data sets**: list of known data sets with "zuletzt verwendet"; the most recent one opens
+      automatically; switch, add, remove from the list (data stays on disk); a clearly marked test data set
+      (coloured window bar). Local state is kept **per data set** (today there's only one working copy; it moves to
+      `…/datasets/<id>/`, migrated automatically).
+- [ ] **C4 All screens** with feature parity to 1.2: services, entry dialog, requests (all three forms), payments,
+      overview, check-outs, import/restore, places & payers, settings, personal data, sync status, trash.
+- [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
+- [ ] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
+
+---
+
+## 8. Phase D – New features (2.0-beta)
+
+- [ ] **D-1 Running counts instead of ID numbers** (decision D4): every list shows a chronological count starting at 1
+      for exactly what's displayed (after filters and sorting by date). The fixed number appears on hover and on
+      detail pages. Applies to services, requests, payments and check-outs.
+- [ ] **D-2 Payer contacts**: contact person, e-mail, phone, address, note (schema migration). E-mail addresses are
+      clickable everywhere.
+- [ ] **D-3 E-mail with subject presets**: in the settings, a few presets plus your own, built from placeholders
+      (`{surname}`, `{payer_short}`, `{payer_name}`, `{period}` such as "Q3/2026", "Juli 2026" or "12.06.2026",
+      `{year}`, `{form}`). E.g. `{surname} - Freiwilligenpauschale - {payer_short} - {period}` →
+      "Muster - Freiwilligenpauschale - Eidenberg - Q3/2026". On a request (or a selection of freshly generated
+      forms), "E-Mail an Zahler" opens a small dialog with recipient, subject and body, all editable, then opens the
+      mail program (`mailto:`).
+- ~~D-4 Attachments~~ – dropped (decision D8). The e-mail dialog may offer "Ordner mit den Formularen öffnen" as a
+  convenience, so files can be dragged into the e-mail by hand.
+
+---
+
+## 9. Phase E – Packages & distribution (2.0-rc)
+
+- [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon.
+- [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Tests: file lock,
+      atomic replace and Syncthing on Windows; paths with umlauts.
+- [ ] **E3 Build pipeline** (D6): every tag builds all packages and runs all tests on Linux and Windows.
+- [ ] **E4 Signing & updates**: not for now (D7); revisit after 2.0.
+- [ ] **E5 Documentation for lay people** (German): installation, first steps, syncing between devices with
+      Syncthing, backups, restoring from check-outs.
+
+---
+
+## 10. Phase F – Release 2.0
+
+- [ ] **F1 Migration from 1.x**: on first start the 2.0 app takes over the 1.x configuration and working copy (the data
+      folder needs no change), replaces the 1.x launcher, and explains how to remove the old `uv tool` install.
+      Mixed operation during the transition: 2.0 and 1.2 on different devices work as long as the schema version is
+      the same; 2.0 features that change the schema switch older devices to read-only (existing mechanism).
+- [ ] **F2 Release**: fixtures for the 2.0 schema, compatibility tests green against all earlier fixtures, tag `v2.0.0`,
+      Python code archived.
+
+---
+
+## 11. Working method (for Claude)
+
+- **One milestone at a time**, on a branch `m/<milestone>` in the local repository, merged into `main` once the
+  milestone is done (tests green, docs updated, this file ticked off).
+- **Definition of done for every milestone**: tests for the new behaviour written *first*; full suite green; lints and
+  `cargo deny` clean (from phase B on); `TESTING.md` gets a section for what you should try; visual check of every
+  changed screen (screenshots); `DESIGN.md` updated.
+- **Releases** (1.2, 2.0-alpha/beta/rc, 2.0): commit, tag and frozen fixtures only after your OK.
+- **Data safety first**: no milestone may change the data folder format without a migration, a fixture and a
+  compatibility test. Before risky migrations, a backup is automatic (existing mechanism).
+- **Questions** go into §2 of this file and are asked before the blocked milestone starts.
