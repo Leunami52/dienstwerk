@@ -5,8 +5,10 @@
 //! uses them, so both always agree.
 
 pub mod db;
+pub mod fsutil;
 pub mod migrations;
 pub mod model;
+pub mod sync;
 pub mod types;
 
 /// Version of this program (2.0 pre-releases while the port is in progress).

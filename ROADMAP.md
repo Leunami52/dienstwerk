@@ -176,7 +176,7 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 | PDF: scanned PDFs | `pdfium-render` (bundles the PDFium library) | alternative: accept only images of scans – decide in B5 |
 | PDF: create check-outs | `typst` (as a library) | real layout engine with tables and page numbers |
 | Platform folders | `directories` | XDG on Linux, AppData on Windows |
-| File locking | `fs4` | replaces the Unix-only `fcntl` – needed for Windows |
+| File locking | `std::fs::File::lock` | *as built:* the standard library has file locks since Rust 1.89 (`flock` on Unix – the same lock Python's `fcntl.flock` takes, so both versions exclude each other; `LockFileEx` on Windows), so `fs4` isn't needed |
 | Temp files | `tempfile` | |
 | Errors / logging | `thiserror`, `anyhow` (only in binaries), `tracing`, `tracing-appender` | log file for the desktop app (no terminal) |
 | CLI | `clap` | |
@@ -187,9 +187,15 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 - [x] **B1 Workspace & tooling**: workspace, lints, `cargo deny`, pre-commit checks, test fixtures shared with Python.
 - [x] **B2 Database layer**: connection settings (rollback journal, foreign keys), migrations from the shared `.sql`
       files, typed row models, `v_service` and status logic. Conformance: open all frozen fixtures.
-- [ ] **B3 Sync store & merge**: working copy, atomic publish (`rename` replaces atomically on Linux and Windows),
+- [x] **B3 Sync store & merge**: working copy, atomic publish (`rename` replaces atomically on Linux and Windows),
       generation graph, 3-way merge with all rules, conflict copies, orphan recovery, history retention, file lock
       (`fs4`). Port all sync tests plus property tests ("merging never loses a row"). The most critical milestone.
+      *As built:* `sync::{merge, graph, retention, store}`; all Python sync scenarios ported, a property test
+      (random offline edits on two devices, also as conflict copy or silent overwrite: no service is ever lost,
+      numbers stay unique; 400 cases pass, 24 per normal run) and a cross-language test: Python and Rust on the
+      same folder (fast-forward and merges both ways) and on the same device (shared working copy and
+      `state.json`). Writing the exports after a publish is a hook filled in B4; creating a dataset from a JSON
+      export (`restore`) moves to B4 with the export code.
 - [ ] **B4 Domain**: services, catalog, payments, settings, rules (limits per payer/total), quarters, requests incl.
       §3 rules, CSV import/export (same messages, German), JSON export/restore.
 - [ ] **B5 Forms & check-outs**: XLSX filling for all three templates (cell-by-cell comparison with Python
