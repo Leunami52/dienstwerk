@@ -1,7 +1,7 @@
 # Dienstwerk – Roadmap to 2.0 (working plan)
 
-Status: **agreed** (2026-11-26; decisions in §2), based on the change list of 2026-11-26. Current release: **1.1.0** (Python,
-schema 4). This file is the plan Claude works through milestone by milestone. Each milestone is ticked off here
+Status: **agreed** (2026-11-26; decisions in §2), based on the change list of 2026-11-26. Current release: **1.2.0** (Python,
+schema 5). This file is the plan Claude works through milestone by milestone. Each milestone is ticked off here
 when it's done, and open decisions are recorded in §2.
 
 ---
@@ -119,7 +119,7 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
 - [x] **A4 Browser-version shutdown fix**: the page sends a heartbeat; the server publishes and stops by itself
       ~30 s after the last tab is closed. Reproduce and fix the reported "can't start again" case: second start
       must reliably open the running instance, and a stale port is detected and cleared.
-- [ ] **A5 Release 1.2**: fixtures for schema 5, `TESTING.md` section N, docs, tag `v1.2.0`.
+- [x] **A5 Release 1.2**: fixtures for schema 5 (frozen), `TESTING.md` sections N–R, docs, tag `v1.2.0` (2026-11-26).
 
 ---
 

@@ -4,7 +4,7 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v1.2 in progress** (schema version 5: two-day forms, §8.1/§8.5). **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
+Status: **v1.2** (2026-11-26, schema version 5): rename to Dienstwerk (§9.1), form rules (§8.5), two-day forms (§8.1), file names per form type, server ends with the browser (§8.6). **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
 
 ---
 

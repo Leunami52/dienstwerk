@@ -2,9 +2,11 @@
 
 Personal tracking of paid church services, payment requests and payments. Design: [DESIGN.md](DESIGN.md).
 
-Status: **1.1** (schema version 4): services, safe sync, CSV import, monthly and **quarterly** request forms (with
-quarter countdown and reminders), (bulk) payments, cash without the form, limits per payer or in total, archival
-check-outs (PDF, restorable even from the paper printout), desktop launcher.
+Status: **1.2** (schema version 5): services, safe sync, CSV import, monthly, **quarterly** and **two-day** request
+forms (with quarter countdown and reminders; no form before its period has ended, no overlapping periods per venue;
+one file-name pattern per form type), (bulk) payments, cash without the form, limits per payer or in total, archival
+check-outs (PDF, restorable even from the paper printout), desktop launcher; closing the browser ends the program.
+Renamed from "Dienstbuch" in 1.2.
 
 From 1.0 on, every later version reads and migrates the data of all earlier versions automatically. This is
 enforced by the frozen sample data in `tests/fixtures/` (see DESIGN.md §9).
