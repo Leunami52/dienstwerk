@@ -4,7 +4,7 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
-Status: **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
+Status: **v1.2 in progress** (schema version 5: two-day forms, §8.1/§8.5). **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
 
 ---
 
@@ -555,6 +555,18 @@ names follow the monthly pattern with `{mon}` = `Q1`…`Q4`, plus `_Teil1`… wh
 `forms/templates/linz_kfp_q_v1/` (verified against `Muster_Eidenberg_2026_Jän-Mär.xlsx`). Its date
 cells are pre-formatted `mm-dd-yy`, so dates are written as text `TT.MM.JJJJ`, as in the example.
 
+**Two-day form (1.2):** "Aufzeichnung über Einsätze" for **1–2 services**, one row per service (two services of
+one day = two rows with the same date). Only used when chosen explicitly ("Formular: 2-Tage-Formular") or when
+a month is locked to it (§8.5). Services of one payer and month are paired **chronologically**. Every two-day
+form gets a **running number per payer and year** (`seq`, shown as `2T07`; voided ones keep theirs), stored in
+`pay_request.seq` with `form_type = 'twoday'` and `period` = the month (migration `0005`, which rebuilds
+`pay_request` because SQLite can't change a CHECK constraint). File name setting `form.filename_twoday`, default
+`{surname}_{payer_short}_{dates}_{seq}.xlsx` → `Muster_Eidenberg_12.06.2026_2T07.xlsx`, or
+`…_07.06.2026+12.06.2026_2T08.xlsx` for two days (one date if both services are on the same day). Template
+`forms/templates/linz_kfp_2t_v1/`: dates B11/B12 (text), amounts I11/I12, total M13, IBAN E24, BIC E26, date
+B29, signature Q29; same checkbox mapping as the other forms. Verified cell by cell against
+`Muster_Eidenberg_12.06.2026.xlsx`.
+
 1. **Selection.** Pick services manually or by filter (payer, year); "all services from check-out(s) #…"
    follows with M4. All open services are pre-ticked. Only `open` services can be selected by default. An **emergency toggle** also allows `draft`/`requested` ones.
    `settled` (€0) services are always excluded.
@@ -753,7 +765,7 @@ date/time fields follow the browser's locale, e.g. MM/DD/YYYY and AM/PM), with a
 browser's date picker and writes the result back in German format. Shorthand is completed ("6.1." → 06.01. of
 the current year, "6.1.25", "930" → 09:30), and the server accepts the same.
 
-**Check-out data format v2** (1.1): requests carry form type and part. v1 check-outs (1.0) are still read and
+**Check-out data format v3** (1.2): requests also carry the two-day number (`seq`). **v2** (1.1): requests carry form type and part. v1 check-outs (1.0) are still read and
 restore their requests as monthly. Snapshots only gain these fields for quarterly requests, so existing monthly
 entries don't appear as "changed".
 

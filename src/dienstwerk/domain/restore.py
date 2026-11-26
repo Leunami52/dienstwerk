@@ -21,7 +21,7 @@ from .payments import refresh_payer
 _FIELD_LABELS = {"date": "Datum", "time": "Beginn", "venue": "Ort", "payer": "Zahler", "fee": "Betrag",
                  "settlement": "Abrechnung", "note": "Notiz", "payment": "Zahlung", "deleted": "gelöscht",
                  "period": "Monat", "status": "Status", "submitted_on": "eingereicht", "received_on": "erhalten",
-                 "amount": "Betrag", "method": "Art", "reference": "Referenz", "form_type": "Formular", "part": "Teil"}
+                 "amount": "Betrag", "method": "Art", "reference": "Referenz", "form_type": "Formular", "part": "Teil", "seq": "2-Tage-Nr."}
 
 
 def _show(field_name: str, value) -> str:
@@ -75,10 +75,11 @@ class RestorePlan:
 
 
 def request_fields(row: list) -> tuple:
-    """(nr, payer, period, status, submitted_on, origin, form_type, part, parts) – v1 rows have no form fields."""
-    padded = list(row) + [None] * (9 - len(row))
+    """(nr, payer, period, status, submitted_on, origin, form_type, part, parts, seq) – older rows are padded
+    (v1: no form fields, v2: no two-day number)."""
+    padded = list(row) + [None] * (10 - len(row))
     padded[6] = padded[6] or "month"
-    return tuple(padded[:9])
+    return tuple(padded[:10])
 
 
 def merge_payloads(payloads: list[dict]) -> tuple[dict, list[int]]:
@@ -128,7 +129,7 @@ def plan(conn: sqlite3.Connection, payloads: list[dict]) -> RestorePlan:
     result.add_payers = sorted(s for s in referenced if s and s not in db["payers"])
     result.add_venues = sorted(n for n in merged["V"] if n not in db["venues"])
 
-    for nr, (_, payer, period, status, submitted_on, _origin, form_type, part, parts) in sorted(merged["R"].items()):
+    for nr, (_, payer, period, status, submitted_on, _origin, form_type, part, parts, seq) in sorted(merged["R"].items()):
         cur = db["requests"].get(nr)
         if cur is None:
             result.add_requests.append(nr)
@@ -137,6 +138,7 @@ def plan(conn: sqlite3.Connection, payloads: list[dict]) -> RestorePlan:
         for f, new, old in (("payer", payer, cur["payer_short"]), ("period", period, cur["period"]),
                             ("status", status, cur["status"]), ("submitted_on", submitted_on, cur["submitted_on"]),
                             ("form_type", form_type, cur["form_type"]), ("part", part, cur["part"]),
+                            ("seq", seq, cur["seq"]),
                             ("deleted", False, cur["deleted_at"] is not None)):
             if new != old:
                 changes[f] = (old, new)
@@ -207,11 +209,11 @@ def apply(conn: sqlite3.Connection, payloads: list[dict], *, overwrite: bool = F
 
     request_ids = {nr: row["id"] for nr, row in db["requests"].items()}
     for nr in p.add_requests:
-        _, payer, period, status, submitted_on, origin, form_type, part, parts = m["R"][nr]
+        _, payer, period, status, submitted_on, origin, form_type, part, parts, seq = m["R"][nr]
         request_ids[nr] = repo.insert(conn, "pay_request", {
             "number": nr, "payer_id": payer_ids[payer], "period": period, "status": status,
             "submitted_on": submitted_on, "origin": origin or "imported", "form_type": form_type,
-            "part": part, "parts": parts})
+            "part": part, "parts": parts, "seq": seq})
 
     payment_ids = {key: row["id"] for key, row in db["payments"].items()}
     for key in p.add_payments:
@@ -261,10 +263,10 @@ def apply(conn: sqlite3.Connection, payloads: list[dict], *, overwrite: bool = F
                 })
                 add_items(row["id"], reqs)
             elif d.kind == "request":
-                _, payer, period, status, submitted_on, _o, form_type, part, parts = m["R"][int(d.ident)]
+                _, payer, period, status, submitted_on, _o, form_type, part, parts, seq = m["R"][int(d.ident)]
                 repo.update(conn, "pay_request", request_ids[int(d.ident)], {
                     "payer_id": payer_ids[payer], "period": period, "status": status, "submitted_on": submitted_on,
-                    "form_type": form_type, "part": part, "parts": parts, "deleted_at": None})
+                    "form_type": form_type, "part": part, "parts": parts, "seq": seq, "deleted_at": None})
             elif d.kind == "payment":
                 _, received_on, amount, method, _payer, reference, _n = m["Z"][d.ident]
                 repo.update(conn, "payment", payment_ids[d.ident], {

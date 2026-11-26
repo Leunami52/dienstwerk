@@ -109,7 +109,7 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
 - [x] **A1 Form rules** (§3.2, §3.3): occupancy model, "not before end of period", the overlap matrix, auto-mode
       selection that respects locks, override with warning, overlap check in `doctor` and on the overview. Tests:
       the full matrix (each new form type × each existing type × same/different venue × voided).
-- [ ] **A2 Two-day form**: template `linz_kfp_2t_v1` (hash + cell map from §3.1), grouping into pairs of services
+- [x] **A2 Two-day form**: template `linz_kfp_2t_v1` (hash + cell map from §3.1), grouping into pairs of services
       in chronological order, explicit choice, forced in locked months. Schema 5: `form_type` adds `'twoday'`
       (requires rebuilding `pay_request`, because SQLite can't change a CHECK constraint – done as a careful
       table-rebuild migration) and a sequential number for two-day forms (`seq`). Check-out data v3 (reads v1/v2).

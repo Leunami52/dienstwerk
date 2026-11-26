@@ -19,7 +19,7 @@ from . import repo
 
 PAYLOAD_FORMAT = "dwco"
 LEGACY_PAYLOAD_FORMATS = ("dbco",)   # check-outs written until 1.1 ("Dienstbuch") – still restorable
-PAYLOAD_VERSION = 2   # v2 (1.1): requests carry form type and part (quarterly forms); v1 is still read
+PAYLOAD_VERSION = 3   # v3 (1.2): requests carry the two-day number; v2 (1.1): form type and part; v1/v2 still read
 KIND_LABELS = {"full": "vollständig", "delta": "neu und geändert", "combined": "Rekonstruktion"}
 CHANGE_LABELS = {"new": "neu", "changed": "geändert", "removed": "gelöscht", "unchanged": ""}
 _CHANGE_CODES = {"new": "n", "changed": "c", "removed": "r", "unchanged": "u"}
@@ -50,7 +50,7 @@ def service_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
     requests: dict[str, list[dict]] = {}
     for r in conn.execute(
         "SELECT i.service_id, i.amount_cents, r.number, r.period, r.status, r.submitted_on, r.origin, "
-        "r.form_type, r.part, r.parts, "
+        "r.form_type, r.part, r.parts, r.seq, "
         "rp.short_name AS payer FROM request_item i JOIN pay_request r ON r.id = i.request_id AND r.deleted_at IS NULL "
         "JOIN payer rp ON rp.id = r.payer_id ORDER BY r.number"
     ):
@@ -60,6 +60,8 @@ def service_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
         }
         if r["form_type"] == "quarter":  # only then – keeps snapshots of monthly requests unchanged
             entry.update(form="quarter", part=r["part"], parts=r["parts"])
+        elif r["form_type"] == "twoday":
+            entry.update(form="twoday", seq=r["seq"])
         requests.setdefault(r["service_id"], []).append(entry)
     snapshots = {}
     for s in conn.execute(
@@ -168,7 +170,7 @@ def build_payload(number: int, kind: str, created_at: str, source_numbers: list[
         for r in s["requests"]:
             payer(r["payer"])
             reqs[r["nr"]] = [r["nr"], r["payer"], r["period"], r["status"], r["submitted_on"], r["origin"],
-                             r.get("form", "month"), r.get("part"), r.get("parts")]
+                             r.get("form", "month"), r.get("part"), r.get("parts"), r.get("seq")]
         pm = s["payment"]
         if pm:
             payer(pm["payer"])

@@ -1,8 +1,11 @@
 """Payment requests: grouping services into forms, generating files, lifecycle.
 
-Two official forms exist (DESIGN.md §8.1):
+Three official forms exist (DESIGN.md §8.1):
   * monthly form – one per payer × month, one cell per day of the month;
-  * quarterly form – one per payer × quarter, up to 8 days (rows); more days → several parts ("Teil 1", …).
+  * quarterly form – one per payer × quarter, up to 8 days (rows); more days → several parts ("Teil 1", …);
+  * two-day form – 1–2 services (one row each), only by explicit choice or when a month is locked to it;
+    services of a payer and month are paired chronologically; every two-day form gets a running number
+    per payer and year ("2T07").
 Services of a quarter that has already ended go on quarterly forms automatically (preferred); services of
 an ended month of the current quarter on monthly forms. The form type can be overridden. Which form is allowed
 at all (time frame passed, no overlap per venue) is decided in `form_rules`.
@@ -24,16 +27,25 @@ from . import form_rules, quarters, repo, rules, settings
 
 _UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
 QUARTER_ROWS = 8          # rows (days) on the quarterly form "1–8 Tage"
-FORM_MODES = {"auto": "automatisch", "month": "Monatsformular", "quarter": "Quartalsformular"}
+TWODAY_ROWS = 2           # rows (services) on the two-day form
+FORM_MODES = {"auto": "automatisch", "month": "Monatsformular", "quarter": "Quartalsformular",
+              "twoday": "2-Tage-Formular"}
 
 
 class RequestError(Exception):
     pass
 
 
-def period_label(form_type: str, period: str, part: int | None = None, parts: int | None = None) -> str:
-    """'07/2026' for a month, 'Q1/2026' (+ ' – Teil 1/2') for a quarter."""
+def seq_label(seq: int | None) -> str:
+    return f"2T{seq:02d}" if seq else "2T"
+
+
+def period_label(form_type: str, period: str, part: int | None = None, parts: int | None = None,
+                 seq: int | None = None) -> str:
+    """'07/2026' for a month, 'Q1/2026' (+ ' – Teil 1/2') for a quarter, '06/2026 – 2T07' for a two-day form."""
     year, month = int(period[:4]), int(period[5:7])
+    if form_type == "twoday":
+        return f"{month:02d}/{year} – {seq_label(seq)}" if seq else f"{month:02d}/{year}"
     if form_type == "quarter":
         text = quarters.quarter_label(year, (month - 1) // 3 + 1)
         if parts and parts > 1:
@@ -64,9 +76,10 @@ class FormGroup:
     payer_short: str
     payer_name: str
     period: str                                  # 'YYYY-MM' (quarter: its first month)
-    form_type: str = "month"                     # 'month' | 'quarter'
+    form_type: str = "month"                     # 'month' | 'quarter' | 'twoday'
     part: int | None = None                      # quarterly form split into several parts
     parts: int | None = None
+    seq: int | None = None                       # two-day form: running number per payer and year
     services: list = field(default_factory=list)  # rows with at least "date" and "fee_cents"
     problems: list[str] = field(default_factory=list)
     problem_dates: list[str] = field(default_factory=list)
@@ -87,11 +100,13 @@ class FormGroup:
 
     @property
     def label(self) -> str:
+        if self.form_type == "twoday":
+            return f"{' + '.join(fmt_date(d) for d in self.dates)} ({seq_label(self.seq)})"
         return period_label(self.form_type, self.period, self.part, self.parts)
 
     @property
     def form_label(self) -> str:
-        return "Quartalsformular" if self.form_type == "quarter" else "Monatsformular"
+        return form_rules.FORM_LABELS[self.form_type]
 
     @property
     def day_amounts(self) -> dict[int, int]:
@@ -107,12 +122,30 @@ class FormGroup:
 
     @property
     def entries(self) -> list[tuple[str, int]]:
-        """Quarterly form rows: (TT.MM.JJJJ, cents per day), chronological."""
+        """Rows, chronological: quarterly form (TT.MM.JJJJ, cents per day); two-day form one row per service."""
+        if self.form_type == "twoday":
+            ordered = sorted(self.services, key=lambda s: (s["date"], _get(s, "start_time") or ""))
+            return [(fmt_date(s["date"]), s["fee_cents"]) for s in ordered]
         return [(fmt_date(d), sum(s["fee_cents"] for s in self.services if s["date"] == d)) for d in self.dates]
 
     @property
     def total(self) -> int:
         return sum(s["fee_cents"] for s in self.services)
+
+
+def _get(row, key: str):
+    """Value of a service row (sqlite3.Row or dict) that may lack the key."""
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return None
+
+
+def next_seq(conn: sqlite3.Connection, payer_id: str, year: int) -> int:
+    """Next running number of a payer's two-day forms in a year (voided and deleted ones keep their number)."""
+    row = conn.execute("SELECT MAX(seq) FROM pay_request WHERE form_type = 'twoday' AND payer_id = ? "
+                       "AND substr(period, 1, 4) = ?", (payer_id, f"{year:04d}")).fetchone()
+    return (row[0] or 0) + 1
 
 
 # ---------------------------------------------------------------- selection & grouping
@@ -187,6 +220,12 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "month", services=services,
                                     warnings=list(group_warnings)))
             continue
+        if form_type == "twoday":
+            ordered = sorted(services, key=lambda s: (s["date"], s["start_time"] or "", s["number"]))
+            for i in range(0, len(ordered), TWODAY_ROWS):
+                groups.append(FormGroup(payer_id, first["payer_short"], first["payer_name"], period, "twoday",
+                                        services=ordered[i:i + TWODAY_ROWS], warnings=list(group_warnings)))
+            continue
         dates = sorted({s["date"] for s in services})
         chunks = [dates[i:i + QUARTER_ROWS] for i in range(0, len(dates), QUARTER_ROWS)]
         for i, chunk in enumerate(chunks, 1):
@@ -206,7 +245,14 @@ def build_groups(conn: sqlite3.Connection, service_ids: list[str], *, include_re
             elif in_group > day_limit:  # pragma: no cover - implied by the advice above
                 g.problems.append(f"{fmt_date(date)}: mehr als das Tageslimit.")
                 g.problem_dates.append(date)
-    return sorted(groups, key=lambda g: (g.period, g.form_type, g.payer_short, g.part or 0))
+    groups.sort(key=lambda g: (g.period, g.form_type, g.payer_short, g.part or 0, g.dates))
+    seqs: dict[tuple[str, int], int] = {}
+    for g in groups:
+        if g.form_type == "twoday":
+            key = (g.payer_id, g.year)
+            seqs[key] = seqs[key] + 1 if key in seqs else next_seq(conn, g.payer_id, g.year)
+            g.seq = seqs[key]
+    return groups
 
 
 # ---------------------------------------------------------------- files
@@ -217,15 +263,19 @@ def _existing_file_names(conn: sqlite3.Connection) -> set[str]:
 
 def file_name(conn: sqlite3.Connection, profile: Profile, group: FormGroup, data_dir: Path,
               reserved: set[str] | None = None) -> str:
-    """Relative path like 'requests/2026/Muster_Eidenberg_2026_Jul.xlsx' or '…_2026_Q1_Teil1.xlsx', unique."""
-    pattern = str(settings.get(conn, "form.filename_pattern"))
+    """Relative path like 'requests/2026/Muster_Eidenberg_2026_Jul.xlsx', '…_2026_Q1_Teil1.xlsx' or
+    '…_12.06.2026_2T07.xlsx', unique."""
     abbr = list(settings.get(conn, "form.month_abbr"))
     if group.form_type == "quarter":
         mon = month = f"Q{group.quarter}"
     else:
         mon, month = abbr[group.month - 1], f"{group.month:02d}"
-    name = pattern.format(surname=profile.surname, given_name=profile.given_name, payer_short=group.payer_short,
-                          year=group.year, mon=mon, month=month)
+    dates = [fmt_date(d) for d in group.dates]
+    key = "form.filename_twoday" if group.form_type == "twoday" else "form.filename_pattern"
+    name = str(settings.get(conn, key)).format(
+        surname=profile.surname, given_name=profile.given_name, payer_short=group.payer_short, year=group.year,
+        mon=mon, month=month, dates="+".join(dates), date1=dates[0] if dates else "",
+        date2=dates[1] if len(dates) > 1 else "", seq=seq_label(group.seq))
     name = _UNSAFE.sub("-", name).strip() or "Anforderung.xlsx"
     stem, suffix = (name[:-5], ".xlsx") if name.lower().endswith(".xlsx") else (name, ".xlsx")
     if group.parts and group.parts > 1:
@@ -244,7 +294,7 @@ def form_data(conn: sqlite3.Connection, profile: Profile, group: FormGroup, opti
         activity=options.activity, payment_method=options.payment_method, iban=profile.iban, bic=profile.bic,
         sign_date=fmt_date(options.sign_date), signature=profile.signature,
     )
-    if group.form_type == "quarter":
+    if group.form_type in ("quarter", "twoday"):
         return FormData(**common, entries=group.entries)
     names = list(settings.get(conn, "form.month_names"))
     return FormData(**common, month_name=names[group.month - 1], year=group.year, day_amounts=group.day_amounts)
@@ -292,7 +342,7 @@ def create_requests(conn: sqlite3.Connection, groups: list[FormGroup], *, profil
                 "number": number, "payer_id": g.payer_id, "period": g.period, "status": "draft",
                 "origin": "generated", "file_name": rel, "file_sha256": hashlib.sha256(content).hexdigest(),
                 "template_id": template.id, "form_json": options.to_json(),
-                "form_type": g.form_type, "part": g.part, "parts": g.parts,
+                "form_type": g.form_type, "part": g.part, "parts": g.parts, "seq": g.seq,
             })
             for s in g.services:
                 repo.insert(conn, "request_item", {"request_id": request_id, "service_id": s["id"], "amount_cents": s["fee_cents"]})
@@ -308,13 +358,13 @@ def regenerate(conn: sqlite3.Connection, request_id: str, *, profile: Profile, d
                options: FormOptions | None = None, templates: dict[str, FormTemplate] | None = None) -> str:
     """(Re)create the file of an existing request from its stored amounts, e.g. when a copy got lost."""
     req = load(conn, request_id)
-    items = [{"date": r["date"], "fee_cents": r["amount_cents"]} for r in conn.execute(
-        "SELECT s.date, i.amount_cents FROM request_item i JOIN service s ON s.id = i.service_id "
-        "WHERE i.request_id = ? ORDER BY s.date", (request_id,))]
+    items = [{"date": r["date"], "start_time": r["start_time"], "fee_cents": r["amount_cents"]} for r in conn.execute(
+        "SELECT s.date, s.start_time, i.amount_cents FROM request_item i JOIN service s ON s.id = i.service_id "
+        "WHERE i.request_id = ? ORDER BY s.date, s.start_time", (request_id,))]
     options = options or FormOptions.from_json(req["form_json"])
     payer = conn.execute("SELECT short_name, name FROM payer WHERE id = ?", (req["payer_id"],)).fetchone()
     group = FormGroup(req["payer_id"], payer["short_name"], payer["name"], req["period"], req["form_type"],
-                      req["part"], req["parts"], services=items)
+                      req["part"], req["parts"], req["seq"], services=items)
     template = _Templates(templates or {})[req["template_id"] or TEMPLATE_FOR[req["form_type"]]]
     rel = req["file_name"] or file_name(conn, profile, group, data_dir)
     content = fill(template, form_data(conn, profile, group, options))
@@ -360,7 +410,7 @@ def mark_manual(conn: sqlite3.Connection, service_ids: list[str], date: str, *, 
         request_id = repo.insert(conn, "pay_request", {
             "number": repo.next_number(conn, "pay_request"), "payer_id": g.payer_id, "period": g.period,
             "status": "submitted", "submitted_on": date, "origin": "manual",
-            "form_type": g.form_type, "part": g.part, "parts": g.parts,
+            "form_type": g.form_type, "part": g.part, "parts": g.parts, "seq": g.seq,
         })
         for s in g.services:
             repo.insert(conn, "request_item", {"request_id": request_id, "service_id": s["id"], "amount_cents": s["fee_cents"]})

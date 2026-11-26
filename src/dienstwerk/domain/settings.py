@@ -16,6 +16,7 @@ DEFAULTS: dict[str, object] = {
     # Request form
     "form.activity": "",  # e.g. "Organist:in"; empty = leave the field empty
     "form.filename_pattern": "{surname}_{payer_short}_{year}_{mon}.xlsx",
+    "form.filename_twoday": "{surname}_{payer_short}_{dates}_{seq}.xlsx",
     "form.month_abbr": ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
     "form.month_names": [
         "Jänner", "Februar", "März", "April", "Mai", "Juni",

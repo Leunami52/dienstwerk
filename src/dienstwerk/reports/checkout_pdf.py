@@ -38,11 +38,11 @@ def view_model(payload: dict) -> dict:
                        "payer": z[4], "reference": z[5], "note": z[6], "services": []} for z in payload["Z"]}
     requests = {}
     for row in payload["R"]:
-        nr, payer, period, status, submitted_on, origin, form_type, part, parts = request_fields(row)
+        nr, payer, period, status, submitted_on, origin, form_type, part, parts, seq = request_fields(row)
         requests[nr] = {"nr": nr, "payer": payer, "period": period, "status": REQUEST_STATUS.get(status, status),
                         "raw_status": status, "submitted_on": submitted_on, "origin": origin, "services": [], "total": 0,
-                        "label": period_label(form_type, period, part, parts),
-                        "form": "Quartal" if form_type == "quarter" else "Monat"}
+                        "label": period_label(form_type, period, part, parts, seq),
+                        "form": {"quarter": "Quartal", "twoday": "2 Tage"}.get(form_type, "Monat")}
     services, years = [], {}
     for s in payload["S"]:
         nr, date, time, venue, payer, fee, settlement, note, zkey, reqs, change_code, deleted = s

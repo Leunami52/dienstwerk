@@ -92,6 +92,7 @@ def detail(request_id: str):
     options = FormOptions.from_json(row["form_json"]) if row["form_json"] else None
     return render_template("request_detail.html", row=row, payer=payer, items=items, labels=STATUS_LABELS,
                            file_exists=file_exists, options=options, today=today_iso(), overlaps=overlaps,
+                           form_labels=form_rules.FORM_LABELS,
                            total=sum(i["amount_cents"] for i in items),
                            paid_count=sum(1 for i in items if i["paid_on"] or i["payment_id"]))
 

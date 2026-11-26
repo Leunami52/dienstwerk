@@ -18,7 +18,9 @@ from xml.sax.saxutils import escape
 
 DEFAULT_TEMPLATE = "linz_kfp_v1"          # monthly form
 QUARTER_TEMPLATE = "linz_kfp_q_v1"        # quarterly form (1–8 days)
-TEMPLATE_FOR = {"month": DEFAULT_TEMPLATE, "quarter": QUARTER_TEMPLATE}
+TWODAY_TEMPLATE = "linz_kfp_2t_v1"        # two-day form (1–2 services)
+TEMPLATE_FOR = {"month": DEFAULT_TEMPLATE, "quarter": QUARTER_TEMPLATE, "twoday": TWODAY_TEMPLATE}
+ROW_LAYOUTS = ("quarter", "twoday")       # forms with date/amount rows instead of one cell per day of the month
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -36,7 +38,7 @@ class FormTemplate:
     max_day_cents: int
     cells: dict[str, str]
     checkboxes: dict[str, dict[str, str]]
-    layout: str = "month"                       # "month": one cell per day of the month; "quarter": date/amount rows
+    layout: str = "month"                       # "month": one cell per day of the month; "quarter"/"twoday": rows
     first_row: int = 0
     columns: tuple[str, ...] = ()
     date_cells: tuple[str, ...] = ()
@@ -64,7 +66,7 @@ def load_template(template_id: str = DEFAULT_TEMPLATE) -> FormTemplate:
         max_day_cents=int(spec["max_day_cents"]), cells=dict(spec["cells"]),
         checkboxes={k: dict(v) for k, v in spec["checkboxes"].items()}, layout=layout,
     )
-    if layout == "quarter":
+    if layout in ROW_LAYOUTS:
         return FormTemplate(**common, date_cells=tuple(spec["rows"]["dates"]), amount_cells=tuple(spec["rows"]["amounts"]))
     return FormTemplate(**common, first_row=int(spec["days"]["first_row"]), columns=tuple(spec["days"]["columns"]))
 
@@ -79,7 +81,7 @@ class FormData:
     month_name: str = ""              # monthly form: "Juli"
     year: int = 0                     # monthly form
     day_amounts: dict[int, int] = field(default_factory=dict)  # monthly form: day of month → cents
-    entries: list[tuple[str, int]] = field(default_factory=list)  # quarterly form: (TT.MM.JJJJ, cents), chronological
+    entries: list[tuple[str, int]] = field(default_factory=list)  # row forms: (TT.MM.JJJJ, cents), chronological
     payment_method: str = "transfer"  # or "cash"
     iban: str = ""
     bic: str = ""
@@ -149,8 +151,8 @@ def fill(template: FormTemplate, data: FormData) -> bytes:
             where = f"Am {day}." if isinstance(day, int) else f"Am {day}"
             raise FormError(f"{where} ergäben sich {euro_number(cents)} € – das Formular erlaubt höchstens "
                             f"{euro_number(template.max_day_cents)} € pro Tag.")
-    if template.layout == "quarter" and len(data.entries) > template.max_rows:
-        raise FormError(f"Das Quartalsformular hat nur {template.max_rows} Zeilen – {len(data.entries)} Tage passen nicht.")
+    if template.layout in ROW_LAYOUTS and len(data.entries) > template.max_rows:
+        raise FormError(f"Das Formular hat nur {template.max_rows} Zeilen – {len(data.entries)} Einträge passen nicht.")
     if data.payment_method not in ("transfer", "cash"):
         raise FormError(f"Unbekannte Zahlungsart {data.payment_method}")
 
@@ -166,7 +168,7 @@ def fill(template: FormTemplate, data: FormData) -> bytes:
         sheet = _set_cell(sheet, c["birth_date"], data.birth_date)
         sheet = _set_cell(sheet, c["address"], data.address)
         sheet = _set_cell(sheet, c["activity"], data.activity)
-        if template.layout == "quarter":
+        if template.layout in ROW_LAYOUTS:
             # Dates as text: the template's date cells are formatted mm-dd-yy, a real date would show US-style.
             for i, (date_cell, amount_cell) in enumerate(zip(template.date_cells, template.amount_cells)):
                 date_text, cents = data.entries[i] if i < len(data.entries) else (None, None)

@@ -168,7 +168,7 @@ def test_checkout_restores_quarterly_requests_and_reads_v1(db, venues, tmp_path)
     requests.mark_manual(db, ids, "2026-04-06")
     created = checkouts.create(db, kind="full", data_dir=tmp_path)
     payload = json.loads((tmp_path / created.json_file).read_text())
-    assert payload["v"] == 2 and payload["R"][0][6:] == ["quarter", None, None]
+    assert payload["v"] == 3 and payload["R"][0][6:] == ["quarter", None, None, None]
     fresh_path = tmp_path / "fresh.sqlite"
     from dienstwerk.db.connection import connect
     from dienstwerk.db.migrate import migrate

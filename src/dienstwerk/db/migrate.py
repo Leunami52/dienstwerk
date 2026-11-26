@@ -1,6 +1,10 @@
 """Schema migrations: numbered SQL files in `dienstwerk/db/migrations`, tracked via PRAGMA user_version.
 
 Rules: released migration files are never edited; changes always come as a new file.
+
+A migration that rebuilds a table (SQLite can't alter constraints) starts with the line
+`-- migrate: foreign_keys=off`. It then runs with foreign-key enforcement switched off, as SQLite's documented
+procedure requires, and must pass `PRAGMA foreign_key_check` before it is committed.
 """
 
 from __future__ import annotations
@@ -10,6 +14,11 @@ import sqlite3
 from importlib import resources
 
 _NAME = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
+_FK_OFF = "-- migrate: foreign_keys=off"
+
+
+class MigrationError(Exception):
+    pass
 
 
 class SchemaTooNew(Exception):
@@ -52,11 +61,23 @@ def migrate(conn: sqlite3.Connection, target: int | None = None) -> list[int]:
     for number, _name, sql in MIGRATIONS:
         if number <= current or number > target:
             continue
+        rebuild = sql.startswith(_FK_OFF)
+        fk_before = conn.execute("PRAGMA foreign_keys").fetchone()[0]
         try:
-            conn.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version = {number};\nCOMMIT;\n")
+            if rebuild:
+                conn.execute("PRAGMA foreign_keys = OFF")   # only effective outside a transaction
+                conn.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version = {number};\n")
+                if broken := conn.execute("PRAGMA foreign_key_check").fetchall():
+                    raise MigrationError(f"Migration {number}: {len(broken)} ungültige Verweise – nichts geändert.")
+                conn.execute("COMMIT")
+            else:
+                conn.executescript(f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version = {number};\nCOMMIT;\n")
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise
+        finally:
+            if rebuild:
+                conn.execute(f"PRAGMA foreign_keys = {'ON' if fk_before else 'OFF'}")
         applied.append(number)
     return applied

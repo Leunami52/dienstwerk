@@ -14,7 +14,7 @@
 {% for grp, name in groups %}
 <article>
   <header><strong>{{ name }}</strong> <span class="muted">– {{ grp.payer_name }}, {{ grp.label }}</span>
-    <span class="badge {{ 'st-requested' if grp.form_type == 'quarter' else '' }}">{{ grp.form_label }}</span></header>
+    <span class="badge {{ {'quarter': 'st-requested', 'twoday': 'st-draft'}.get(grp.form_type, '') }}">{{ grp.form_label }}</span></header>
   {% for w in grp.warnings %}<div class="banner banner-warning">Notfall – {{ w }} Bitte das ersetzte Formular danach verwerfen.</div>{% endfor %}
   {% if grp.problems %}
     <div class="banner banner-warning">
@@ -32,10 +32,10 @@
       <small>Danach kommst du zur Auswahl zurück und kannst die Vorschau erneut öffnen.</small>
     </div>
   {% endif %}
-  {% if grp.form_type == 'quarter' %}
+  {% if grp.form_type in ('quarter', 'twoday') %}
   <div class="quarter-grid">
     {% set entries = grp.entries %}
-    {% for i in range(8) %}
+    {% for i in range(8 if grp.form_type == 'quarter' else 2) %}
       {% set e = entries[i] if i < entries|length else none %}
       <div class="day{% if e %} filled{% endif %}"><span>{{ i + 1 }}.</span>{% if e %} {{ e[0] }} <strong>{{ e[1]|cents }}</strong>{% endif %}</div>
     {% endfor %}

@@ -138,8 +138,8 @@ def test_migration_from_v1_keeps_data(tmp_path):
             VALUES ('r', 1, 'p', '2025-01', 'submitted', 'imported', 'x', 'x');
         INSERT INTO request_item (request_id, service_id, amount_cents, created_at) VALUES ('r', 's', 2000, 'x');
     """)
-    assert migrate(conn) == [2, 3, 4]
-    assert schema_version(conn) == 4
+    assert migrate(conn) == [2, 3, 4, 5]
+    assert schema_version(conn) == 5
     assert tuple(conn.execute("SELECT number, form_json FROM pay_request").fetchone()) == (1, None)
     assert tuple(conn.execute("SELECT number, settlement, status FROM v_service").fetchone()) == (1, "form", "requested")
     assert conn.execute("SELECT default_settlement FROM venue").fetchone()[0] == "form"

@@ -52,4 +52,5 @@ def request_period(row) -> str:
     form_type = row["form_type"] if "form_type" in keys else "month"
     part = row["part"] if "part" in keys else None
     parts = row["parts"] if "parts" in keys else None
-    return period_label(form_type or "month", row["period"], part, parts)
+    seq = row["seq"] if "seq" in keys else None
+    return period_label(form_type or "month", row["period"], part, parts, seq)

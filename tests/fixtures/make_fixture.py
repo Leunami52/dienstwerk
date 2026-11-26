@@ -46,6 +46,14 @@ draft = repo.insert(conn, "pay_request", {"number": 3, "payer_id": p1, "period":
 repo.insert(conn, "request_item", {"request_id": draft, "service_id": ids[3], "amount_cents": 2000})
 void = repo.insert(conn, "pay_request", {"number": 4, "payer_id": p2, "period": "2025-03", "status": "void", "origin": "manual"})
 repo.insert(conn, "request_item", {"request_id": void, "service_id": ids[5], "amount_cents": 2500})
+# from schema 5 on: a quarterly and a two-day request (the two-day form gets running number 1)
+quarterly = [services.create_service(conn, date=d, venue_id=v2, note="Quartal") for d in ("2025-07-06", "2025-08-03")]
+requests.mark_manual(conn, quarterly, "2025-10-02", mode="quarter")
+twoday = [services.create_service(conn, date="2025-11-01", venue_id=v1, start_time=t, note="Allerheiligen")
+          for t in ("08:30", "10:00")]
+for sid in twoday:
+    repo.update(conn, "service", sid, {"fee_cents": 1500})
+requests.mark_manual(conn, twoday, "2025-11-03", mode="twoday")
 payments.record(conn, ids[:2], received_on="2025-03-01", amount_cents=None, reference="Ref 1")
 payments.record(conn, [ids[2]], received_on=None, amount_cents=1500, method="unknown")
 payments.record(conn, [ids[4]], received_on="2025-02-09", amount_cents=None, method="cash")

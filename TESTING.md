@@ -181,3 +181,15 @@ On this device the switch is already done (command, menu entry, settings, data f
     afterwards the overview shows **Überschneidende Anforderungen** until one of the two is voided.
 73. Other venues of the same payer are not affected by these locks.
 74. `dienstwerk doctor` lists overlaps as warnings (on your current data: none).
+
+## P. Two-day form (new in 1.2)
+
+75. *Anforderungen → Neu*, "Formular: **2-Tage-Formular**", select a few services of one month (ended days only):
+    the preview shows one form per two services in date order, each with its number (2T01, 2T02 …) and a file name
+    like `Muster_Eidenberg_12.06.2026_2T01.xlsx` (two dates joined with "+").
+76. Open a generated file in Excel/LibreOffice: date(s), amount(s), total, personal data, ticked boxes – is it what
+    you'd hand in?
+77. Afterwards, the other services of that month appear as 2-Tage-Formular under "automatisch", and the rest of the
+    quarter as Monatsformular.
+78. Two services on the same day → two rows with the same date (and the file name has only one date).
+79. A check-out made afterwards restores the two-day request with its number (*Import → Aus Check-out*).

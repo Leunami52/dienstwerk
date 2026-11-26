@@ -42,7 +42,7 @@
     <article class="select-group">
       <header>
         <label><input type="checkbox" data-group-toggle{% if all_checked %} checked{% endif %}>
-          <strong>{{ grp.payer }}</strong> – {{ grp.label }} <span class="badge {{ 'st-requested' if grp.form_label == 'Quartalsformular' else '' }}">{{ grp.form_label }}</span></label>
+          <strong>{{ grp.payer }}</strong> – {{ grp.label }} <span class="badge {{ {'quarter': 'st-requested', 'twoday': 'st-draft'}.get(grp.form_type, '') }}">{{ grp.form_label }}</span></label>
         <span class="muted">{{ rows|length }} Dienst{{ "e" if rows|length != 1 }} · {{ rows|sum(attribute='fee_cents')|cents }}</span>
       </header>
       {% for w in grp.warnings %}<p class="banner banner-warning">Notfall – {{ w }}</p>{% endfor %}
@@ -113,7 +113,9 @@
       abgeschlossenen Quartalen kommen auf das <strong>Quartalsformular</strong> (höchstens 8 Tage, sonst „Teil 1“, „Teil 2“ …),
       Dienste aus abgeschlossenen Monaten des laufenden Quartals auf das Monatsformular. Ein Formular gibt es erst, wenn sein
       Zeitraum vorbei ist. Pro Ort dürfen sich Zeiträume nicht überschneiden: Wurde für einen Ort in einem Quartal schon ein
-      Monatsformular verwendet, bleibt das ganze Quartal bei Monatsformularen.</small>
+      Monatsformular verwendet, bleibt das ganze Quartal bei Monatsformularen. Das <strong>2-Tage-Formular</strong>
+      (höchstens 2 Dienste, chronologisch paarweise) gibt es nur, wenn du es oben auswählst; danach bleibt der übrige Monat
+      bei 2-Tage-Formularen.</small>
   </article>
   {% endif %}
 </form>

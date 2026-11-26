@@ -8,8 +8,8 @@
   <header>
     <strong>Anforderung Nr. {{ row.number }}</strong> <span class="badge rq-{{ row.status }}">{{ labels[row.status] }}</span>
   </header>
-  <p>{{ payer.name }} ({{ payer.short_name }}) · {{ "Quartal" if row.form_type == 'quarter' else "Monat" }} {{ row|request_period }}
-    ({{ "Quartalsformular" if row.form_type == 'quarter' else "Monatsformular" }}) ·
+  <p>{{ payer.name }} ({{ payer.short_name }}) · {{ {"quarter": "Quartal", "twoday": "Monat"}.get(row.form_type, "Monat") }} {{ row|request_period }}
+    ({{ form_labels[row.form_type] }}) ·
     {% if row.origin == 'imported' %}aus dem CSV-Import{% elif row.origin == 'manual' %}von Hand ausgefülltes Formular{% else %}erzeugtes Formular{% endif %}</p>
   {% for o in overlaps %}{% set other = o.b if o.a.request_id == row.id else o.a %}
     <div class="banner banner-warning">Überschneidung: {{ o.text }}
