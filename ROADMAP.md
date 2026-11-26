@@ -270,7 +270,9 @@ alternative.**
 ## 9. Phase E – Packages & distribution (2.0-rc)
 
 - [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon.
-- [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Tests: file lock,
+- [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Check that
+      "today" uses the Windows time zone (`jiff` needs a time-zone database there: bundle it, B4 used only the
+      system zone files available on Linux). Tests: file lock,
       atomic replace and Syncthing on Windows; paths with umlauts.
 - [ ] **E3 Build pipeline** (D6): every tag builds all packages and runs all tests on Linux and Windows.
 - [ ] **E4 Signing & updates**: not for now (D7); revisit after 2.0.

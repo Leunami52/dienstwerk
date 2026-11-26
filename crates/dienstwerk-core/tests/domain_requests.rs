@@ -1,0 +1,710 @@
+//! Requests, form rules, quarters, payments, cash services and file names – ported from tests/test_form_rules.py,
+//! test_twoday.py, test_quarters.py, test_requests_payments.py, test_payment_edit.py, test_cash.py and
+//! test_filenames.py (the parts without XLSX files and web pages).
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::doc_markdown,
+    clippy::assert_is_empty
+)] // test code
+
+use std::collections::BTreeSet;
+
+use dienstwerk_core::db;
+use dienstwerk_core::domain::form_rules::{self, Mode, Occupied, choose, collide, frame_months};
+use dienstwerk_core::domain::payments::{self, NewPayment};
+use dienstwerk_core::domain::requests::{self, FormGroup, NameParts};
+use dienstwerk_core::domain::services::{self, NewService};
+use dienstwerk_core::domain::{DomainError, catalog, quarters, rules, settings};
+use dienstwerk_core::types::{Cents, Date, FormType, PaymentMethod, RequestStatus, Settlement, TimeOfDay};
+use rusqlite::Connection;
+use serde_json::json;
+
+const AFTER_Q1: &str = "2026-04-05"; // Q1/2026 ended, April running
+const AFTER_APRIL: &str = "2026-05-03"; // April ended, Q2 still running
+const AFTER_Q2: &str = "2026-07-02";
+
+fn db() -> Connection {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    db::migrate(&conn).unwrap();
+    conn
+}
+
+fn d(iso: &str) -> Date {
+    Date::parse_iso(iso).unwrap()
+}
+
+fn venues(conn: &Connection) -> (String, String) {
+    (
+        catalog::ensure_venue(conn, "Eidenberg").unwrap(),
+        catalog::ensure_venue(conn, "Musterort").unwrap(),
+    )
+}
+
+fn svc(conn: &Connection, venue: &str, dates: &[&str]) -> Vec<String> {
+    dates
+        .iter()
+        .map(|date| services::create_service(conn, &NewService::new(d(date), venue)).unwrap())
+        .collect()
+}
+
+fn svc_with(conn: &Connection, venue: &str, date: &str, time: &str, fee: i64) -> String {
+    services::create_service(
+        conn,
+        &NewService {
+            start_time: TimeOfDay::parse(time),
+            fee: Some(Cents(fee)),
+            ..NewService::new(d(date), venue)
+        },
+    )
+    .unwrap()
+}
+
+fn groups(conn: &Connection, ids: &[String], mode: Mode, today: &str) -> Vec<FormGroup> {
+    requests::build_groups(conn, ids, false, mode, d(today)).unwrap()
+}
+
+fn error(result: dienstwerk_core::domain::Result<impl std::fmt::Debug>) -> String {
+    match result {
+        Err(DomainError::Invalid(text)) => text,
+        other => panic!("expected a user error, got {other:?}"),
+    }
+}
+
+/// Record services as requested on paper (the cheapest way to occupy a time frame), keeping the groups.
+fn occupy(conn: &Connection, ids: &[String], mode: Mode, today: &str, emergency: bool) -> Vec<FormGroup> {
+    let groups = requests::build_groups(conn, ids, emergency, mode, d(today)).unwrap();
+    let opts = requests::RecordOptions {
+        status: RequestStatus::Submitted,
+        submitted_on: Some(d(today)),
+        origin: dienstwerk_core::types::RequestOrigin::Manual,
+        file_name: None,
+        file_sha256: None,
+        template_id: None,
+        form_json: None,
+    };
+    for g in &groups {
+        requests::record(conn, g, &opts).unwrap();
+    }
+    groups
+}
+
+fn choices(conn: &Connection, ids: &[String], mode: Mode, today: &str, emergency: bool) -> Vec<form_rules::Choice> {
+    let rows: Vec<_> = ids
+        .iter()
+        .map(|id| {
+            conn.query_row(
+                "SELECT * FROM v_service WHERE id = ?1",
+                [id],
+                dienstwerk_core::model::ServiceView::from_row,
+            )
+            .unwrap()
+        })
+        .collect();
+    let plan = requests::plan(conn, &rows, mode, emergency, d(today)).unwrap();
+    ids.iter().map(|id| plan[id].clone()).collect()
+}
+
+const AUTO: Mode = Mode::Auto;
+const MONTH: Mode = Mode::Fixed(FormType::Month);
+const QUARTER: Mode = Mode::Fixed(FormType::Quarter);
+const TWODAY: Mode = Mode::Fixed(FormType::TwoDay);
+
+// ---------------------------------------------------------------- time frames (test_form_rules.py)
+
+#[test]
+fn frame_arithmetic() {
+    assert_eq!(
+        frame_months(FormType::Quarter, "2026-04", &[]),
+        ["2026-04", "2026-05", "2026-06"].map(String::from).into()
+    );
+    assert_eq!(
+        frame_months(FormType::TwoDay, "2026-05", &[d("2026-05-31"), d("2026-06-01")]),
+        ["2026-05", "2026-06"].map(String::from).into()
+    );
+    assert_eq!(
+        form_rules::frame_end(FormType::Month, "2026-02", &[]),
+        Some(d("2026-02-28"))
+    );
+    assert_eq!(
+        form_rules::frame_end(FormType::Month, "2026-12", &[]),
+        Some(d("2026-12-31"))
+    );
+    assert_eq!(
+        form_rules::frame_end(FormType::Quarter, "2026-10", &[]),
+        Some(d("2026-12-31"))
+    );
+    assert_eq!(
+        form_rules::available_from(FormType::TwoDay, "2026-06", &[d("2026-06-12"), d("2026-06-07")]),
+        Some(d("2026-06-13"))
+    );
+}
+
+#[test]
+fn monthly_form_only_after_the_month() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-04-02"]);
+    let c = &choices(&conn, &ids, AUTO, AFTER_Q1, false)[0];
+    assert_eq!(c.available_on, Some(d("2026-05-01")));
+    assert!(c.blocked.as_ref().unwrap().contains("erst ab 01.05.2026"));
+    assert!(choices(&conn, &ids, AUTO, "2026-04-30", false)[0].blocked.is_some());
+    let c = &choices(&conn, &ids, AUTO, "2026-05-01", false)[0];
+    assert_eq!(
+        (c.blocked.as_deref(), c.form_type, c.period.as_str()),
+        (None, FormType::Month, "2026-04")
+    );
+    assert!(error(requests::build_groups(&conn, &ids, false, AUTO, d(AFTER_Q1))).contains("erst ab 01.05.2026"));
+    assert!(
+        error(requests::mark_manual(
+            &conn,
+            &ids,
+            d(AFTER_Q1),
+            false,
+            AUTO,
+            d(AFTER_Q1)
+        ))
+        .contains("erst ab")
+    );
+    assert_eq!(
+        requests::mark_manual(&conn, &ids, d("2026-05-02"), false, AUTO, d("2026-05-02")).unwrap(),
+        1
+    );
+}
+
+#[test]
+fn quarterly_form_only_after_the_quarter_and_auto_mode() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-04-02"]);
+    let c = &choices(&conn, &ids, QUARTER, AFTER_APRIL, false)[0];
+    assert_eq!(c.available_on, Some(d("2026-07-01")));
+    assert!(choices(&conn, &ids, QUARTER, "2026-07-01", false)[0].blocked.is_none());
+    let ids = svc(&conn, &a, &["2026-03-15", "2026-04-02", "2026-05-06"]);
+    let c = choices(&conn, &ids, AUTO, AFTER_APRIL, false);
+    assert_eq!(
+        (c[0].form_type, c[0].period.as_str(), c[0].blocked.is_none()),
+        (FormType::Quarter, "2026-01", true)
+    );
+    assert_eq!(
+        (c[1].form_type, c[1].period.as_str(), c[1].blocked.is_none()),
+        (FormType::Month, "2026-04", true)
+    );
+    assert!(c[2].blocked.is_some() && c[2].form_type == FormType::Month);
+}
+
+// ---------------------------------------------------------------- overlaps per venue
+
+#[test]
+fn monthly_form_keeps_the_whole_quarter_monthly_for_that_venue() {
+    let conn = db();
+    let (a, b) = venues(&conn);
+    occupy(&conn, &svc(&conn, &a, &["2026-04-02"]), AUTO, AFTER_APRIL, false);
+    let rest = svc(&conn, &a, &["2026-05-10", "2026-06-14"]);
+    let other = svc(&conn, &b, &["2026-05-10"]);
+    let c = choices(&conn, &rest, AUTO, AFTER_Q2, false);
+    assert!(c.iter().all(|c| c.form_type == FormType::Month && c.blocked.is_none()));
+    let c = &choices(&conn, &other, AUTO, AFTER_Q2, false)[0];
+    assert!(c.form_type == FormType::Quarter && c.blocked.is_none());
+    let c = &choices(&conn, &rest[..1], QUARTER, AFTER_Q2, false)[0];
+    let text = c.blocked.as_ref().unwrap();
+    assert!(
+        text.contains("Überschneidung bei Eidenberg") && text.contains("Anforderung Nr. 1"),
+        "{text}"
+    );
+    let all: Vec<String> = rest.iter().chain(&other).cloned().collect();
+    let mut got: Vec<(String, FormType, String)> = groups(&conn, &all, AUTO, AFTER_Q2)
+        .into_iter()
+        .map(|g| (g.payer_short, g.form_type, g.period))
+        .collect();
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            ("Eidenberg".into(), FormType::Month, "2026-05".into()),
+            ("Eidenberg".into(), FormType::Month, "2026-06".into()),
+            ("Musterort".into(), FormType::Quarter, "2026-04".into()),
+        ]
+    );
+}
+
+#[test]
+fn second_form_for_the_same_period_is_blocked_unless_emergency() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    occupy(&conn, &svc(&conn, &a, &["2026-04-02"]), AUTO, AFTER_APRIL, false);
+    let c = &choices(&conn, &svc(&conn, &a, &["2026-04-26"]), AUTO, AFTER_APRIL, false)[0];
+    assert!(
+        c.blocked
+            .as_ref()
+            .unwrap()
+            .contains("Monatsformular 04/2026 überschneidet sich")
+    );
+    occupy(&conn, &svc(&conn, &a, &["2026-01-11"]), AUTO, AFTER_APRIL, false); // quarterly form Q1
+    let c = &choices(&conn, &svc(&conn, &a, &["2026-03-01"]), MONTH, AFTER_APRIL, false)[0];
+    assert!(c.blocked.as_ref().unwrap().contains("Quartalsformular Q1/2026"));
+    let emergency = svc(&conn, &a, &["2026-02-01"]);
+    let g = requests::build_groups(&conn, &emergency, true, AUTO, d(AFTER_APRIL)).unwrap();
+    assert!(g.len() == 1 && g[0].warnings[0].contains("Anforderung Nr. 2"));
+}
+
+#[test]
+fn voided_requests_occupy_nothing_and_overlap_is_per_venue() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    occupy(&conn, &svc(&conn, &a, &["2026-01-11"]), AUTO, AFTER_Q1, false);
+    let rid: String = conn.query_row("SELECT id FROM pay_request", [], |r| r.get(0)).unwrap();
+    requests::void(&conn, &rid).unwrap();
+    let c = &choices(&conn, &svc(&conn, &a, &["2026-02-01"]), AUTO, AFTER_Q1, false)[0];
+    assert!(c.blocked.is_none() && c.form_type == FormType::Quarter);
+
+    let payer = catalog::create_payer(
+        &conn,
+        &catalog::NewPayer {
+            short_name: "Pfarre",
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let kirche = catalog::create_venue(&conn, &catalog::NewVenue::new("Kirche", &payer)).unwrap();
+    let kapelle = catalog::create_venue(&conn, &catalog::NewVenue::new("Kapelle", &payer)).unwrap();
+    occupy(&conn, &svc(&conn, &kirche, &["2026-04-02"]), AUTO, AFTER_APRIL, false);
+    let ca = &choices(&conn, &svc(&conn, &kirche, &["2026-05-03"]), AUTO, AFTER_Q2, false)[0];
+    let cb = &choices(&conn, &svc(&conn, &kapelle, &["2026-05-03"]), AUTO, AFTER_Q2, false)[0];
+    assert_eq!((ca.form_type, cb.form_type), (FormType::Month, FormType::Quarter));
+}
+
+#[test]
+fn collision_matrix_and_two_day_locks() {
+    let q2 = frame_months(FormType::Quarter, "2026-04", &[]);
+    let may = frame_months(FormType::Month, "2026-05", &[]);
+    let two: BTreeSet<String> = ["2026-05".to_owned()].into();
+    assert!(
+        collide(FormType::Quarter, &q2, FormType::Month, &may)
+            && collide(FormType::Month, &may, FormType::Quarter, &q2)
+    );
+    assert!(
+        collide(FormType::Month, &may, FormType::TwoDay, &two)
+            && collide(FormType::Quarter, &q2, FormType::TwoDay, &two)
+    );
+    assert!(!collide(FormType::TwoDay, &two, FormType::TwoDay, &two));
+    assert!(!collide(
+        FormType::Month,
+        &may,
+        FormType::Month,
+        &frame_months(FormType::Month, "2026-06", &[])
+    ));
+
+    let occupied = Occupied {
+        request_id: "r1".into(),
+        number: 1,
+        payer_id: "p".into(),
+        form_type: FormType::TwoDay,
+        period: "2026-05".into(),
+        part: None,
+        parts: None,
+        status: RequestStatus::Submitted,
+        venue_id: "v".into(),
+        venue_name: "Eidenberg".into(),
+        months: two,
+        dates: vec![d("2026-05-10")],
+    };
+    let occ = [("v".to_owned(), vec![occupied])].into_iter().collect();
+    let today = d(AFTER_Q2);
+    let c = choose(&occ, d("2026-05-24"), "v", AUTO, false, today);
+    assert_eq!((c.form_type, c.blocked), (FormType::TwoDay, None));
+    let c = choose(&occ, d("2026-06-07"), "v", AUTO, false, today);
+    assert_eq!((c.form_type, c.blocked), (FormType::Month, None));
+    assert!(
+        choose(&occ, d("2026-05-24"), "v", MONTH, false, today)
+            .blocked
+            .is_some()
+    );
+    assert!(
+        choose(&occ, d("2026-06-07"), "v", QUARTER, false, today)
+            .blocked
+            .is_some()
+    );
+    assert_eq!(
+        choose(&occ, d("2026-05-24"), "other", AUTO, false, today).form_type,
+        FormType::Quarter
+    );
+    let c = choose(&occ, d("2026-06-12"), "v", TWODAY, false, d("2026-06-12"));
+    assert_eq!(c.available_on, Some(d("2026-06-13")));
+}
+
+#[test]
+fn existing_overlaps_are_reported_but_quarter_parts_are_not() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let nine = [
+        "2026-01-04",
+        "2026-01-11",
+        "2026-01-18",
+        "2026-02-01",
+        "2026-02-08",
+        "2026-02-15",
+        "2026-03-01",
+        "2026-03-08",
+        "2026-03-15",
+    ];
+    let g = occupy(&conn, &svc(&conn, &a, &nine), AUTO, AFTER_Q1, false);
+    assert_eq!(g.iter().map(|g| g.parts).collect::<Vec<_>>(), [Some(2), Some(2)]);
+    assert_eq!(form_rules::overlaps(&conn).unwrap(), []);
+    occupy(&conn, &svc(&conn, &a, &["2026-02-22"]), MONTH, AFTER_Q1, true);
+    let found = form_rules::overlaps(&conn).unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(
+        found
+            .iter()
+            .all(|o| o.text().contains("Eidenberg") && o.text().contains("Anforderung Nr. 3"))
+    );
+}
+
+// ---------------------------------------------------------------- grouping (test_quarters / test_twoday)
+
+#[test]
+fn quarters_split_and_rows() {
+    let conn = db();
+    let (a, b) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-01-11", "2026-02-08", "2026-03-15", "2026-04-02"]);
+    let g = groups(&conn, &ids, AUTO, AFTER_APRIL);
+    assert_eq!(
+        g.iter()
+            .map(|g| (g.form_type, g.label(), g.services.len()))
+            .collect::<Vec<_>>(),
+        [
+            (FormType::Quarter, "Q1/2026".to_owned(), 3),
+            (FormType::Month, "04/2026".to_owned(), 1)
+        ]
+    );
+    let ten = [
+        "2026-03-08",
+        "2026-03-01",
+        "2026-02-15",
+        "2026-02-08",
+        "2026-02-01",
+        "2026-01-25",
+        "2026-01-18",
+        "2026-01-11",
+        "2026-01-06",
+        "2026-01-04",
+    ];
+    let ids = svc(&conn, &b, &ten);
+    let g = groups(&conn, &ids, AUTO, AFTER_Q1);
+    assert_eq!(
+        g.iter().map(|g| (g.label(), g.dates().len())).collect::<Vec<_>>(),
+        [
+            ("Q1/2026 – Teil 1/2".to_owned(), 8),
+            ("Q1/2026 – Teil 2/2".to_owned(), 2)
+        ]
+    );
+    assert_eq!(g[0].entries()[0], (d("2026-01-04"), Cents(2000)));
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = vec![
+        svc_with(&conn, &a, "2026-02-08", "10:00", 1500),
+        svc_with(&conn, &a, "2026-02-08", "18:00", 1000),
+    ];
+    assert_eq!(
+        groups(&conn, &ids, AUTO, AFTER_Q1)[0].entries(),
+        [(d("2026-02-08"), Cents(2500))]
+    );
+}
+
+#[test]
+fn two_day_forms_pair_per_payer_and_month_with_running_numbers() {
+    let conn = db();
+    let (a, b) = venues(&conn);
+    let mut ids = svc(&conn, &a, &["2026-06-19", "2026-06-07", "2026-06-12", "2026-05-31"]);
+    ids.extend(svc(&conn, &b, &["2026-06-07"]));
+    let g = groups(&conn, &ids, TWODAY, AFTER_Q2);
+    let got: Vec<(String, Vec<String>, Option<i64>)> = g
+        .iter()
+        .map(|g| (g.payer_short.clone(), g.dates().iter().map(Date::iso).collect(), g.seq))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Eidenberg".into(), vec!["2026-05-31".into()], Some(1)),
+            (
+                "Eidenberg".into(),
+                vec!["2026-06-07".into(), "2026-06-12".into()],
+                Some(2)
+            ),
+            ("Eidenberg".into(), vec!["2026-06-19".into()], Some(3)),
+            ("Musterort".into(), vec!["2026-06-07".into()], Some(1)),
+        ]
+    );
+    assert_eq!(g[1].label(), "07.06.2026 + 12.06.2026 (2T02)");
+
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = vec![
+        svc_with(&conn, &a, "2026-06-12", "18:00", 1000),
+        svc_with(&conn, &a, "2026-06-12", "08:00", 1500),
+    ];
+    assert_eq!(
+        groups(&conn, &ids, TWODAY, AFTER_Q2)[0].entries(),
+        [(d("2026-06-12"), Cents(1500)), (d("2026-06-12"), Cents(1000))]
+    );
+    let first = occupy(&conn, &ids, TWODAY, AFTER_Q2, false);
+    assert_eq!(first[0].seq, Some(1));
+    let rid: String = conn.query_row("SELECT id FROM pay_request", [], |r| r.get(0)).unwrap();
+    requests::void(&conn, &rid).unwrap(); // voided forms keep their number
+    assert_eq!(
+        groups(&conn, &svc(&conn, &a, &["2026-06-19"]), TWODAY, AFTER_Q2)[0].seq,
+        Some(2)
+    );
+    assert_eq!(
+        groups(&conn, &svc(&conn, &a, &["2025-12-28"]), TWODAY, AFTER_Q2)[0].seq,
+        Some(1)
+    );
+}
+
+#[test]
+fn zero_fee_cash_and_paid_services_are_rejected() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let zero = services::create_service(
+        &conn,
+        &NewService {
+            fee: Some(Cents(0)),
+            ..NewService::new(d("2026-01-06"), &a)
+        },
+    )
+    .unwrap();
+    assert!(error(requests::build_groups(&conn, &[zero], false, MONTH, d(AFTER_Q1))).contains("0 €"));
+    let cash = services::create_service(
+        &conn,
+        &NewService {
+            settlement: Some(Settlement::Cash),
+            ..NewService::new(d("2026-01-06"), &a)
+        },
+    )
+    .unwrap();
+    assert!(error(requests::build_groups(&conn, &[cash], false, MONTH, d(AFTER_Q1))).contains("bar ohne Formular"));
+    let paid = svc(&conn, &a, &["2026-01-13"]);
+    payments::record(
+        &conn,
+        &paid,
+        &NewPayment {
+            received_on: None,
+            amount: None,
+            method: PaymentMethod::Transfer,
+            reference: None,
+            note: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        error(requests::build_groups(&conn, &paid, false, MONTH, d(AFTER_Q1))),
+        "Nr. 3 ist bereits bezahlt."
+    );
+    assert!(error(requests::build_groups(&conn, &[], false, MONTH, d(AFTER_Q1))).contains("mindestens einen Dienst"));
+}
+
+#[test]
+fn lifecycle_and_day_limit_problems() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-01-06", "2026-01-06"]);
+    let g = groups(&conn, &ids, MONTH, AFTER_Q1);
+    assert_eq!(g[0].problems.len(), 1); // 40 € on one day
+    assert!(g[0].problems[0].text().contains("höchstens 30,00 €"));
+    let ok = svc(&conn, &a, &["2026-02-01"]);
+    let g = occupy(&conn, &ok, MONTH, AFTER_Q1, false);
+    assert!(g[0].problems.is_empty());
+    let rid: String = conn.query_row("SELECT id FROM pay_request", [], |r| r.get(0)).unwrap();
+    requests::unsubmit(&conn, &rid).unwrap();
+    requests::void(&conn, &rid).unwrap();
+    assert!(error(requests::submit(&conn, &rid, d(AFTER_Q1))).contains("verworfene"));
+    assert!(error(requests::submit(&conn, "nope", d(AFTER_Q1))).contains("gibt es nicht"));
+}
+
+#[test]
+fn file_names_per_form_type() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let dir = tempfile::tempdir().unwrap();
+    let person = NameParts {
+        surname: "Muster",
+        given_name: "Maria",
+    };
+    let name = |ids: &[String], mode: Mode| -> Vec<String> {
+        let mut reserved = BTreeSet::new();
+        groups(&conn, ids, mode, AFTER_Q2)
+            .iter()
+            .map(|g| {
+                let n = requests::file_name(&conn, &person, g, dir.path(), &reserved).unwrap();
+                reserved.insert(n.clone());
+                n
+            })
+            .collect()
+    };
+    let june = svc(&conn, &a, &["2026-06-07"]);
+    assert_eq!(name(&june, MONTH), ["requests/2026/Muster_Eidenberg_2026_Jun.xlsx"]);
+    assert_eq!(
+        name(&june, TWODAY),
+        ["requests/2026/Muster_Eidenberg_07.06.2026_2T01.xlsx"]
+    );
+    let nine = svc(
+        &conn,
+        &a,
+        &[
+            "2026-04-03",
+            "2026-04-10",
+            "2026-04-17",
+            "2026-05-03",
+            "2026-05-10",
+            "2026-05-17",
+            "2026-06-03",
+            "2026-06-10",
+            "2026-06-17",
+        ],
+    );
+    assert_eq!(
+        name(&nine, QUARTER),
+        [
+            "requests/2026/Muster_Eidenberg_2026_Q2_Teil1.xlsx",
+            "requests/2026/Muster_Eidenberg_2026_Q2_Teil2.xlsx"
+        ]
+    );
+    let two = svc(&conn, &a, &["2026-06-12", "2026-06-14"]);
+    assert_eq!(
+        name(&two, TWODAY),
+        ["requests/2026/Muster_Eidenberg_12.06.2026+14.06.2026_2T01.xlsx"]
+    );
+    settings::set(
+        &conn,
+        "form.filename_month",
+        &json!("{year}-{month} {payer_short}.xlsx"),
+    )
+    .unwrap();
+    settings::set(
+        &conn,
+        "form.filename_quarter",
+        &json!("{payer_short} {quarter}-{year}.xlsx"),
+    )
+    .unwrap();
+    assert_eq!(name(&june, MONTH), ["requests/2026/2026-06 Eidenberg.xlsx"]);
+    assert_eq!(
+        name(&nine, QUARTER),
+        [
+            "requests/2026/Eidenberg Q2-2026_Teil1.xlsx",
+            "requests/2026/Eidenberg Q2-2026_Teil2.xlsx"
+        ]
+    );
+}
+
+// ---------------------------------------------------------------- quarter reminders
+
+#[test]
+fn quarter_status_due_then_overdue_and_submitted_no_longer_reminded() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-02-08", "2026-03-15"]);
+    svc(&conn, &a, &["2026-04-02"]);
+    let s = quarters::quarter_status(&conn, d("2026-04-05")).unwrap();
+    assert_eq!((s.label(), s.days_left, s.current_count), ("Q2/2026".to_owned(), 86, 1));
+    assert_eq!(s.deadline(), Some(d("2026-07-14")));
+    assert_eq!(s.due().len(), 1);
+    assert_eq!(
+        (s.due()[0].label(), s.due()[0].count, s.due()[0].total),
+        ("Q1/2026".to_owned(), 2, Cents(4000))
+    );
+    let s = quarters::quarter_status(&conn, d("2026-04-15")).unwrap();
+    assert_eq!((s.due().len(), s.overdue().len()), (0, 1));
+    requests::mark_manual(&conn, &ids, d("2026-04-15"), false, AUTO, d("2026-04-15")).unwrap();
+    assert!(
+        quarters::quarter_status(&conn, d("2026-04-15"))
+            .unwrap()
+            .reminders
+            .is_empty()
+    );
+    assert_eq!(quarters::parse_quarter_key("2026-Q3"), Some((2026, 3)));
+    assert_eq!(quarters::parse_quarter_key("x"), None);
+    assert_eq!(
+        quarters::quarter_bounds(2026, 4),
+        Some((d("2026-10-01"), d("2026-12-31")))
+    );
+}
+
+// ---------------------------------------------------------------- payments (test_payment_edit / test_requests_payments)
+
+fn pay(conn: &Connection, ids: &[String], amount: Option<i64>) -> String {
+    payments::record(
+        conn,
+        ids,
+        &NewPayment {
+            received_on: Some(d("2026-03-01")),
+            amount: amount.map(Cents),
+            method: PaymentMethod::Transfer,
+            reference: Some("R-1"),
+            note: None,
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn bulk_payment_mismatch_and_editing() {
+    let conn = db();
+    let (a, b) = venues(&conn);
+    let ida = svc(&conn, &a, &["2026-01-06", "2026-01-13"]);
+    let idb = svc(&conn, &b, &["2026-01-20"]);
+    let all: Vec<String> = ida.iter().chain(&idb).cloned().collect();
+    let pid = pay(&conn, &all, Some(4000));
+    let payer: Option<String> = conn
+        .query_row("SELECT payer_id FROM payment WHERE id = ?1", [&pid], |r| r.get(0))
+        .unwrap();
+    assert_eq!(payer, None); // several payers
+    let m = rules::payment_mismatches(&conn).unwrap();
+    assert_eq!((m.len(), m[0].amount, m[0].expected), (1, Cents(4000), Cents(6000)));
+    assert!(
+        error(payments::record(
+            &conn,
+            &ida,
+            &NewPayment {
+                received_on: None,
+                amount: None,
+                method: PaymentMethod::Cash,
+                reference: None,
+                note: None
+            }
+        ))
+        .starts_with("Bereits bezahlt: Nr. 1, 2")
+    );
+    payments::unlink(&conn, &pid, &idb[0]).unwrap();
+    let payer: Option<String> = conn
+        .query_row("SELECT payer_id FROM payment WHERE id = ?1", [&pid], |r| r.get(0))
+        .unwrap();
+    assert!(payer.is_some(), "single payer again");
+    assert_eq!(payments::match_amount(&conn, &pid).unwrap(), Cents(4000));
+    assert!(rules::payment_mismatches(&conn).unwrap().is_empty());
+
+    let other = pay(&conn, &idb, None);
+    assert!(
+        error(payments::add_services(&conn, &pid, &idb, false))
+            .contains("Bereits in einer anderen Zahlung: Nr. 3 (Zahlung vom 01.03.2026)")
+    );
+    let result = payments::add_services(&conn, &pid, &idb, true).unwrap();
+    assert_eq!(
+        (result.added.clone(), result.emptied.clone()),
+        (vec![3], vec![other.clone()])
+    );
+    assert_eq!(result.moved_from[&other], [3]);
+    assert_eq!(
+        payments::add_services(&conn, &pid, &idb, false).unwrap().added,
+        Vec::<i64>::new()
+    ); // already here
+    services::create_service(&conn, &NewService::new(d("2026-02-01"), &a)).unwrap();
+    let deleted = svc(&conn, &a, &["2026-02-08"]);
+    dienstwerk_core::domain::repo::soft_delete(&conn, "service", &deleted[0]).unwrap();
+    assert!(error(payments::add_services(&conn, &pid, &deleted, false)).contains("existiert nicht mehr"));
+    assert_eq!(payments::delete(&conn, &pid).unwrap(), 3);
+    assert!(error(payments::match_amount(&conn, &pid)).contains("gibt es nicht"));
+}
