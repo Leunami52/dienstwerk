@@ -1,0 +1,44 @@
+# Dienstwerk 2.0 – Rust workspace (ROADMAP.md phase B). The Python 1.x code stays in src/ and tests/ until 2.0;
+# shared assets (SQL migrations, form templates, frozen fixtures) are used by both from their current place.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "2.0.0-alpha.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+# License: open decision D10 (ROADMAP.md §2) – set before phase E.
+
+[workspace.dependencies]
+dienstwerk-core = { path = "crates/dienstwerk-core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+unused_qualifications = "warn"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# No panics outside tests: errors are values (thiserror), never unwrap/expect/panic.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+# Money and dates: no silent lossy conversions.
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+float_arithmetic = "warn"
+# Pedantic lints that only add noise here.
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

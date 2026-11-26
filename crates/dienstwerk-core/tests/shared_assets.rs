@@ -1,0 +1,51 @@
+//! The Rust and Python versions share assets: migrations, form templates and the frozen sample data of every
+//! released schema version. These tests fail as soon as the two drift apart.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test code: failing loudly is the point
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use dienstwerk_core::migrations::{MIGRATIONS, SCHEMA_VERSION};
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn file_names(dir: &Path, suffix: &str) -> BTreeSet<String> {
+    fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(suffix))
+        .collect()
+}
+
+#[test]
+fn every_python_migration_is_embedded() {
+    let on_disk = file_names(&repo().join("src/dienstwerk/db/migrations"), ".sql");
+    let embedded: BTreeSet<String> = MIGRATIONS.iter().map(|m| m.name.to_owned()).collect();
+    assert_eq!(on_disk, embedded);
+}
+
+#[test]
+fn frozen_sample_data_exists_for_every_released_schema() {
+    let fixtures = repo().join("tests/fixtures");
+    for version in 3..=SCHEMA_VERSION {
+        for name in [
+            format!("schema_v{version}.sqlite"),
+            format!("export_v{version}.json"),
+            format!("expected_v{version}.json"),
+        ] {
+            assert!(fixtures.join(&name).is_file(), "missing fixture {name}");
+        }
+    }
+}
+
+#[test]
+fn form_templates_are_present() {
+    let templates = repo().join("src/dienstwerk/forms/templates");
+    for id in ["linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"] {
+        assert!(templates.join(id).join("template.xlsx").is_file(), "{id}");
+        assert!(templates.join(id).join("spec.toml").is_file(), "{id}");
+    }
+}

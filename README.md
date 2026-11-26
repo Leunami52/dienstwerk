@@ -124,3 +124,12 @@ that file atomically.
 uv sync
 uv run pytest
 ```
+
+## Development
+
+- Python 1.x: `uv run pytest -q`.
+- Rust 2.0 (in progress, `crates/`): `cargo test --workspace`. The toolchain version is pinned in `rust-toolchain.toml`
+  and installed automatically by rustup.
+- Everything at once (formatting, lints, tests, licence/advisory check): `scripts/check.sh`. Quick mode as git hook:
+  `ln -sf ../../scripts/check.sh .git/hooks/pre-commit`. Needs `cargo install --locked cargo-deny` once.
+- The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`.

@@ -1,0 +1,28 @@
+# cargo deny check – licenses, security advisories, duplicate crates, sources (ROADMAP.md §5.1).
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+unused-allowed-license = "allow"   # the list covers crates added in later milestones
+# Permissive licenses; MPL-2.0 is file-level copyleft (fine for an application, keep in mind for D10).
+allow = [
+    "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC",
+    "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0",
+]
+
+[licenses.private]
+ignore = true            # our own crates (publish = false)
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

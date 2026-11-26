@@ -153,6 +153,12 @@ crates/
 python/                1.x code until 2.0, then archived (tag v1.x stays)
 ```
 
+*As built (B1):* the Python code stays in `src/` and `tests/` until 2.0, so the installed `dienstwerk` command and
+the launcher keep working; it moves when 1.x is archived (F2). The Rust crates embed the shared assets (SQL
+migrations, form templates) from there and use the frozen fixtures in `tests/fixtures/`. Toolchain pinned in
+`rust-toolchain.toml`; lints in the workspace `Cargo.toml`; `deny.toml`; `scripts/check.sh` runs every check
+(also as git pre-commit hook in quick mode) and GitHub Actions runs the same for Rust and Python.
+
 ### 5.3 Crates (tried and trusted)
 
 | Purpose | Crate | Note |
@@ -178,7 +184,7 @@ python/                1.x code until 2.0, then archived (tag v1.x stays)
 
 ### 5.4 Milestones
 
-- [ ] **B1 Workspace & tooling**: workspace, lints, `cargo deny`, pre-commit checks, test fixtures shared with Python.
+- [x] **B1 Workspace & tooling**: workspace, lints, `cargo deny`, pre-commit checks, test fixtures shared with Python.
 - [ ] **B2 Database layer**: connection settings (rollback journal, foreign keys), migrations from the shared `.sql`
       files, typed row models, `v_service` and status logic. Conformance: open all frozen fixtures.
 - [ ] **B3 Sync store & merge**: working copy, atomic publish (`rename` replaces atomically on Linux and Windows),

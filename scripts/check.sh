@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# All checks for both code bases. Used as git pre-commit hook (quick) and before every merge (full).
+#   scripts/check.sh          full: Rust fmt + clippy + tests + cargo deny, Python tests
+#   scripts/check.sh --quick  fast: Rust fmt + clippy only (pre-commit hook)
+# Install the hook once:  ln -sf ../../scripts/check.sh .git/hooks/pre-commit
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+quick=false
+[[ "${1:-}" == "--quick" || "$(basename "$0")" == "pre-commit" ]] && quick=true
+
+step() { printf '\n== %s\n' "$*"; }
+step "cargo fmt";    cargo fmt --all --check
+step "cargo clippy"; cargo clippy --quiet --workspace --all-targets -- -D warnings
+$quick && { echo; echo "quick checks ok"; exit 0; }
+step "cargo test";   cargo test --quiet --workspace
+step "cargo deny";   cargo deny --log-level error check
+step "pytest";       uv run pytest -q
+echo; echo "all checks ok"
