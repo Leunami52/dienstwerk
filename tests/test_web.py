@@ -224,12 +224,12 @@ def test_payer_cycle_is_rejected(web):
 
 def test_settings_activity(web):
     resp = post(web, "/einstellungen", default_fee="20,00", limit_day="30,00", limit_year="1000,00",
-                activity="Organist:in", filename_pattern="{surname}_{payer_short}_{year}_{mon}.xlsx")
+                activity="Organist:in", filename_month="{surname}_{payer_short}_{year}_{mon}.xlsx")
     assert resp.status_code == 302
     with web.store, web.store.read() as conn:
         assert settings.get(conn, "form.activity") == "Organist:in"
     resp = post(web, "/einstellungen", default_fee="20,00", limit_day="30,00", limit_year="1000,00",
-                activity="", filename_pattern="{nachname}.xlsx")
+                activity="", filename_month="{nachname}.xlsx")
     assert resp.status_code == 400 and "Unbekannte Platzhalter" in resp.get_data(as_text=True)
 
 

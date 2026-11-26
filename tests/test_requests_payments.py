@@ -107,7 +107,7 @@ def test_regenerate_and_manual(db, data, tmp_path):
 
 
 def test_month_abbreviations_follow_settings(db, data, tmp_path):
-    settings.set(db, "form.filename_pattern", "{year}-{month}_{payer_short}.xlsx")
+    settings.set(db, "form.filename_month", "{year}-{month}_{payer_short}.xlsx")
     g = requests.build_groups(db, [data[3]], mode="month")[0]
     assert requests.file_name(db, PROFILE, g, tmp_path) == "requests/2026/2026-02_Eidenberg.xlsx"
 

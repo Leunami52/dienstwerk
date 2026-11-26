@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-import string
 
 from flask import Blueprint, flash, g, jsonify, redirect, render_template, request, url_for
 
 from ..db.migrate import SchemaTooNew
 from ..db.schema import get_meta
-from ..domain import form_rules, rules, settings, stats
+from ..domain import filenames, form_rules, rules, settings, stats
 from ..profile import LABELS as PROFILE_LABELS
 from ..profile import Profile, iban_valid, load_profile, missing_fields, normalize_iban, profile_path, save_profile, svnr_warnings
 from ..util import parse_amount_cents, parse_date
@@ -20,7 +19,8 @@ settings_bp = Blueprint("settings", __name__)
 sync_bp = Blueprint("sync", __name__)
 
 MONTHS_SHORT = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
-FILENAME_FIELDS = {"surname", "given_name", "payer_short", "year", "mon", "month"}
+FILENAME_LABELS = {"month": "Dateiname Monatsformular", "quarter": "Dateiname Quartalsformular",
+                   "twoday": "Dateiname 2-Tage-Formular"}
 
 
 # ---------------------------------------------------------------- overview
@@ -68,21 +68,33 @@ def index():
 
 
 def _render(conn, form=None, errors=None, status_code: int = 200):
-    values = form or {
+    stored = {
         "default_fee": amount_input(int(settings.get(conn, "default_fee_cents"))),
         "limit_day": amount_input(int(settings.get(conn, "limit_day_cents"))),
         "limit_year": amount_input(int(settings.get(conn, "limit_year_cents"))),
         "activity": settings.get(conn, "form.activity"),
-        "filename_pattern": settings.get(conn, "form.filename_pattern"),
         "limit_scope": settings.get(conn, "limit_scope"),
+        **{f"filename_{t}": settings.get(conn, key) for t, key in filenames.SETTING_KEYS.items()},
     }
+    values = {**stored, **form.to_dict()} if form else stored   # fields missing from a submission: stored value
     defaults = {
         "default_fee": amount_input(settings.DEFAULTS["default_fee_cents"]),
         "limit_day": amount_input(settings.DEFAULTS["limit_day_cents"]),
         "limit_year": amount_input(settings.DEFAULTS["limit_year_cents"]),
-        "filename_pattern": settings.DEFAULTS["form.filename_pattern"],
     }
-    return render_template("settings.html", values=values, defaults=defaults, errors=errors or {}), status_code
+    errors = errors or {}
+    profile = load_profile()
+    payer = conn.execute("SELECT short_name FROM payer WHERE deleted_at IS NULL ORDER BY short_name").fetchone()
+    file_names = []
+    for form_type, key in filenames.SETTING_KEYS.items():
+        field = f"filename_{form_type}"
+        pattern = str(values.get(field) or "")
+        example = None if errors.get(field) or filenames.validate(form_type, pattern) else filenames.example(
+            form_type, pattern, profile.surname, profile.given_name, payer[0] if payer else "Eidenberg")
+        file_names.append({"field": field, "label": FILENAME_LABELS[form_type], "default": settings.DEFAULTS[key],
+                           "example": example, "placeholders": filenames.PLACEHOLDERS[form_type]})
+    return render_template("settings.html", values=values, defaults=defaults, errors=errors,
+                           file_names=file_names), status_code
 
 
 @settings_bp.post("/einstellungen")
@@ -97,16 +109,14 @@ def save():
             errors[field] = str(e)
     parsed["form.activity"] = form.get("activity", "").strip()
     parsed["limit_scope"] = "total" if form.get("limit_scope") == "total" else "payer"
-    pattern = form.get("filename_pattern", "").strip()
-    try:
-        fields = {name for _, name, _, _ in string.Formatter().parse(pattern) if name is not None}
-        if not pattern.endswith(".xlsx"):
-            errors["filename_pattern"] = "Der Dateiname muss auf .xlsx enden."
-        elif unknown := fields - FILENAME_FIELDS:
-            errors["filename_pattern"] = f"Unbekannte Platzhalter: {', '.join(sorted(unknown))}"
-    except ValueError:
-        errors["filename_pattern"] = "Ungültiges Muster (geschweifte Klammern prüfen)."
-    parsed["form.filename_pattern"] = pattern
+    for form_type, key in filenames.SETTING_KEYS.items():
+        field = f"filename_{form_type}"
+        if field not in form:
+            continue                                  # not on the submitted page: keep the stored value
+        pattern = form.get(field, "").strip() or str(settings.DEFAULTS[key])
+        if error := filenames.validate(form_type, pattern):
+            errors[field] = error
+        parsed[key] = pattern
     with store.read() as conn:
         if errors:
             return _render(conn, form, errors, 400)

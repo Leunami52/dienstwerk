@@ -248,6 +248,6 @@ def test_web_overview_countdown_and_limit_setting(web):
     page = web.client.get("/einstellungen").get_data(as_text=True)
     assert re.search(r'name="limit_scope" value="payer" checked', page)
     post(web, "/einstellungen", default_fee="20,00", limit_day="30,00", limit_year="1000,00", activity="",
-         filename_pattern="{surname}_{payer_short}_{year}_{mon}.xlsx", limit_scope="total")
+         filename_month="{surname}_{payer_short}_{year}_{mon}.xlsx", limit_scope="total")
     with web.store, web.store.read() as conn:
         assert settings.get(conn, "limit_scope") == "total"

@@ -114,7 +114,7 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
       (requires rebuilding `pay_request`, because SQLite can't change a CHECK constraint – done as a careful
       table-rebuild migration) and a sequential number for two-day forms (`seq`). Check-out data v3 (reads v1/v2).
       Verified against `Muster_Eidenberg_12.06.2026.xlsx`, as was done for the other forms.
-- [ ] **A3 File-name settings** per form type (§3.4), settings migration, settings page with three fields and a
+- [x] **A3 File-name settings** per form type (§3.4), settings migration, settings page with three fields and a
       preview of an example name.
 - [ ] **A4 Browser-version shutdown fix**: the page sends a heartbeat; the server publishes and stops by itself
       ~30 s after the last tab is closed. Reproduce and fix the reported "can't start again" case: second start

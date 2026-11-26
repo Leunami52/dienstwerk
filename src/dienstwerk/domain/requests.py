@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,9 +22,8 @@ from pathlib import Path
 from ..forms.xlsx_filler import TEMPLATE_FOR, FormData, FormTemplate, fill, load_template
 from ..profile import Profile
 from ..util import atomic_write_bytes, fmt_date, today_iso
-from . import form_rules, quarters, repo, rules, settings
+from . import filenames, form_rules, quarters, repo, rules, settings
 
-_UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
 QUARTER_ROWS = 8          # rows (days) on the quarterly form "1–8 Tage"
 TWODAY_ROWS = 2           # rows (services) on the two-day form
 FORM_MODES = {"auto": "automatisch", "month": "Monatsformular", "quarter": "Quartalsformular",
@@ -266,20 +264,17 @@ def file_name(conn: sqlite3.Connection, profile: Profile, group: FormGroup, data
     """Relative path like 'requests/2026/Muster_Eidenberg_2026_Jul.xlsx', '…_2026_Q1_Teil1.xlsx' or
     '…_12.06.2026_2T07.xlsx', unique."""
     abbr = list(settings.get(conn, "form.month_abbr"))
-    if group.form_type == "quarter":
-        mon = month = f"Q{group.quarter}"
-    else:
-        mon, month = abbr[group.month - 1], f"{group.month:02d}"
     dates = [fmt_date(d) for d in group.dates]
-    key = "form.filename_twoday" if group.form_type == "twoday" else "form.filename_pattern"
-    name = str(settings.get(conn, key)).format(
-        surname=profile.surname, given_name=profile.given_name, payer_short=group.payer_short, year=group.year,
-        mon=mon, month=month, dates="+".join(dates), date1=dates[0] if dates else "",
-        date2=dates[1] if len(dates) > 1 else "", seq=seq_label(group.seq))
-    name = _UNSAFE.sub("-", name).strip() or "Anforderung.xlsx"
-    stem, suffix = (name[:-5], ".xlsx") if name.lower().endswith(".xlsx") else (name, ".xlsx")
-    if group.parts and group.parts > 1:
-        stem += f"_Teil{group.part}"
+    values = {
+        "surname": profile.surname, "given_name": profile.given_name, "payer_short": group.payer_short,
+        "year": group.year, "mon": abbr[group.month - 1], "month": f"{group.month:02d}",
+        "quarter": f"Q{group.quarter}", "part": f"_Teil{group.part}" if group.parts and group.parts > 1 else "",
+        "dates": "+".join(dates), "date1": dates[0] if dates else "", "date2": dates[1] if len(dates) > 1 else "",
+        "seq": seq_label(group.seq),
+    }
+    pattern = str(settings.get(conn, filenames.SETTING_KEYS[group.form_type]))
+    name = filenames.render(group.form_type, pattern, values)
+    stem, suffix = name[:-5], ".xlsx"
     taken = _existing_file_names(conn) | (reserved or set())
     candidate, n = f"requests/{group.year}/{stem}{suffix}", 1
     while candidate in taken or (data_dir / candidate).exists():

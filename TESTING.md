@@ -193,3 +193,11 @@ On this device the switch is already done (command, menu entry, settings, data f
     quarter as Monatsformular.
 78. Two services on the same day → two rows with the same date (and the file name has only one date).
 79. A check-out made afterwards restores the two-day request with its number (*Import → Aus Check-out*).
+
+## Q. File names per form type (new in 1.2)
+
+80. *Einstellungen → Anforderungsformular* shows three file-name fields (Monats-, Quartals-, 2-Tage-Formular), each
+    with its placeholders and an example built from your name.
+81. Change one (e.g. the quarterly one to `{payer_short}_{year}_{quarter}{part}.xlsx`), save, and generate a form of
+    that type: the file is named accordingly. An unknown placeholder (e.g. `{seq}` in the quarterly field) is refused
+    with a message; an empty field means the standard pattern.

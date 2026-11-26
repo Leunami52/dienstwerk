@@ -583,8 +583,15 @@ B29, signature Q29; same checkbox mapping as the other forms. Verified cell by c
    `xl/ctrlProps/*.xml` and the VML drawing), signature date (default today) and name. Write the computed
    total as the cached value of the total formula and set `fullCalcOnLoad="1"` in `workbook.xml`. Nothing
    else in the file is touched.
-5. **File name.** Configurable pattern, default `{surname}_{payer_short}_{year}_{mon}.xlsx` with German month
-   abbreviations (`Jän Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez`). If the name already exists, a
+5. **File name.** One pattern per form type (1.2; `domain/filenames.py`), placeholders checked per type and an
+   example shown under each field in the settings:
+   - monthly `form.filename_month`, default `{surname}_{payer_short}_{year}_{mon}.xlsx` (`{mon}` Jän…Dez, `{month}` 01…12);
+   - quarterly `form.filename_quarter`, default `{surname}_{payer_short}_{year}_{quarter}{part}.xlsx` (`{quarter}` Q1…Q4,
+     `{part}` `_Teil1`… or empty; a split form always gets `_Teil<n>`, even without `{part}`);
+   - two-day `form.filename_twoday`, default `{surname}_{payer_short}_{dates}_{seq}.xlsx` (`{dates}`, `{date1}`, `{date2}`,
+     `{seq}` 2T01…).
+   Common: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. A pattern stored by 1.1 under `form.filename_pattern`
+   counts as the monthly pattern until that one is saved. Unsafe characters become "-". If the name already exists, a
    suffix `_2`, `_3` is added. Saved under `requests/<year>/`.
 6. **Record.** A `pay_request` with status `draft` (+ `request_item`s with the amounts) is created, together
    with `form_json` (activity, sign date, payment method; added by migration `0002`). One click marks it

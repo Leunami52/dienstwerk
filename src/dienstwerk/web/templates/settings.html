@@ -33,7 +33,16 @@
         <a href="#" data-fill="Organist:in" data-target="activity">„Organist:in“ einsetzen</a> ·
         <a href="#" data-fill="" data-target="activity">leeren</a></small>
     </label>
-    {{ field("filename_pattern", "Dateiname", v, e, hint="Platzhalter: {surname}, {given_name}, {payer_short}, {year}, {mon} (Jän…Dez), {month} (01…12). Standard: " ~ defaults.filename_pattern) }}
+    {% for f in file_names %}
+    <label>{{ f.label }}
+      <input type="text" name="{{ f.field }}" value="{{ v.get(f.field, '') }}"
+        {%- if e.get(f.field) %} aria-invalid="true" aria-describedby="{{ f.field }}-err"{% endif %}>
+      {% if e.get(f.field) %}<small id="{{ f.field }}-err" class="error">{{ e[f.field] }}</small>
+      {% elif f.example %}<small>Beispiel: <code>{{ f.example }}</code></small>{% endif %}
+      <small class="muted">Platzhalter: {% for name, what in f.placeholders.items() %}<code>{{ "{" ~ name ~ "}" }}</code> {{ what }}{{ ", " if not loop.last }}{% endfor %}.
+        Standard: <code>{{ f.default }}</code> (leer lassen = Standard).</small>
+    </label>
+    {% endfor %}
   </article>
   <button type="submit">Speichern</button>
 </form>

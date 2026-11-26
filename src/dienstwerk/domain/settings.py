@@ -15,7 +15,9 @@ DEFAULTS: dict[str, object] = {
     "limit_scope": "payer",  # "payer": limits apply per paying entity; "total": all payers together
     # Request form
     "form.activity": "",  # e.g. "Organist:in"; empty = leave the field empty
-    "form.filename_pattern": "{surname}_{payer_short}_{year}_{mon}.xlsx",
+    # File names, one pattern per form type (domain/filenames.py lists the placeholders)
+    "form.filename_month": "{surname}_{payer_short}_{year}_{mon}.xlsx",
+    "form.filename_quarter": "{surname}_{payer_short}_{year}_{quarter}{part}.xlsx",
     "form.filename_twoday": "{surname}_{payer_short}_{dates}_{seq}.xlsx",
     "form.month_abbr": ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
     "form.month_names": [
@@ -25,8 +27,14 @@ DEFAULTS: dict[str, object] = {
 }
 
 
+# Settings renamed later: a value stored under the old key still counts until the new key is saved.
+LEGACY_KEYS = {"form.filename_month": "form.filename_pattern"}   # until 1.1: one pattern for all forms
+
+
 def get(conn: sqlite3.Connection, key: str) -> object:
     row = conn.execute("SELECT value FROM setting WHERE key = ?", (key,)).fetchone()
+    if row is None and key in LEGACY_KEYS:
+        row = conn.execute("SELECT value FROM setting WHERE key = ?", (LEGACY_KEYS[key],)).fetchone()
     if row is not None:
         return json.loads(row[0])
     if key not in DEFAULTS:
