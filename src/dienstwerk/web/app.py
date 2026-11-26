@@ -16,6 +16,7 @@ from ..domain.quarters import quarter_status
 from ..domain.services import STATUS_LABELS
 from ..sync.store import ReadOnly, Store, StoreError
 from ..util import fmt_cents, fmt_date
+from .lifecycle import HEARTBEAT_SECONDS
 from .helpers import amount_input, date_input, datetime_de, request_period, weekday_short
 
 NAV = [
@@ -68,7 +69,7 @@ def create_app(
 
     @app.before_request
     def _open_store() -> None:
-        if request.endpoint == "static":
+        if request.endpoint in ("static", "ping", "tab_alive", "tab_bye"):
             return
         stack = ExitStack()
         g.store = stack.enter_context(Store(app.config["DATA_DIR"], app.config["STATE_DIR"], app.config["DEVICE"]))
@@ -143,12 +144,27 @@ def create_app(
             "app_version": __version__,
             "schema_version": SCHEMA_VERSION,
             "can_quit": app.config.get("SHUTDOWN") is not None,
+            "tab_watch": app.config.get("TAB_WATCH") is not None,
+            "heartbeat_seconds": HEARTBEAT_SECONDS,
             "data_dir": app.config["DATA_DIR"],
         }
 
     @app.get("/ping")
     def ping() -> str:
         return "dienstwerk"
+
+    # Open browser tabs report in; the server stops once none is left (web/lifecycle.py).
+    @app.post("/tab/alive")
+    def tab_alive():
+        if (tabs := app.config.get("TAB_WATCH")) is not None and (tab := request.form.get("tab")):
+            tabs.alive(tab)
+        return "", 204
+
+    @app.post("/tab/bye")
+    def tab_bye():
+        if (tabs := app.config.get("TAB_WATCH")) is not None and (tab := request.form.get("tab")):
+            tabs.bye(tab)
+        return "", 204
 
     @app.post("/beenden")
     def quit_app():
@@ -159,7 +175,7 @@ def create_app(
         shutdown = app.config.get("SHUTDOWN")
         if shutdown is not None:
             shutdown()
-        return render_template("quit.html")
+        return render_template("quit.html", stopped=True)
 
     from . import views_catalog, views_checkouts, views_import, views_misc, views_payments, views_requests, views_services
 

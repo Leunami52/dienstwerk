@@ -201,3 +201,12 @@ On this device the switch is already done (command, menu entry, settings, data f
 81. Change one (e.g. the quarterly one to `{payer_short}_{year}_{quarter}{part}.xlsx`), save, and generate a form of
     that type: the file is named accordingly. An unknown placeholder (e.g. `{seq}` in the quarterly field) is refused
     with a message; an empty field means the standard pattern.
+
+## R. Closing the browser ends Dienstwerk (new in 1.2)
+
+82. Start Dienstwerk from the menu, then close the browser window (or all Dienstwerk tabs). After about 10 seconds
+    the program has ended: starting it again from the menu opens a fresh instance (no "läuft bereits" in a terminal,
+    `pgrep -af "dienstwerk serve"` shows nothing once closed).
+83. With two Dienstwerk tabs open, closing one keeps the program running; clicking through pages never ends it.
+84. Leave a Dienstwerk tab in the background for 10 minutes (other tabs in front): the program keeps running.
+85. Starting from the menu while it runs just opens another tab of the running program.

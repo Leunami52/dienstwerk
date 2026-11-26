@@ -263,20 +263,55 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
+PORT_TRIES = 10   # the configured port and the next nine, in case another program holds it
+
+
+def _running_instance(port: int) -> bool:
+    """Is Dienstwerk already answering on this port?"""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=2) as resp:
+            return resp.read() == b"dienstwerk"
+    except OSError:
+        return False
+
+
+def _port_free(port: int) -> bool:
+    """Can we listen on this port? (Werkzeug's own error handling would end the program instead of raising.)"""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # same as Werkzeug: TIME_WAIT is no obstacle
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import threading
-    import urllib.request
     import webbrowser
 
     from werkzeug.serving import make_server
 
     from .web.app import create_app
+    from .web.lifecycle import TabWatch, watch
 
     cfg = load_config()
     if cfg.data_dir is None:
         raise StoreError("Noch nicht eingerichtet. Zuerst: dienstwerk init <Datenordner> [--new]")
-    port = args.port or cfg.port
-    url = f"http://127.0.0.1:{port}/"
+    first = args.port or cfg.port
+    candidates = [first] if args.port else list(range(first, first + PORT_TRIES))
+    for port in candidates:                     # a second start just opens the running instance
+        if _running_instance(port):
+            url = f"http://127.0.0.1:{port}/"
+            print(f"Dienstwerk läuft bereits auf {url}")
+            if not args.no_browser:
+                webbrowser.open(url)
+            return 0
+
     sdir = state_dir()
     device = load_or_create_device(sdir)
     store = Store(cfg.data_dir, sdir, device)
@@ -287,25 +322,35 @@ def cmd_serve(args: argparse.Namespace) -> int:
         finally:
             _print_messages(store)
 
-    app = create_app(cfg.data_dir, sdir, device, read_only=read_only,
-                     allowed_hosts={f"127.0.0.1:{port}", f"localhost:{port}"})
-    try:
-        server = make_server("127.0.0.1", port, app, threaded=False)
-    except OSError:
+    server = app = None
+    for port in candidates:
+        if not _port_free(port):
+            continue                            # held by another program: try the next port
+        app = create_app(cfg.data_dir, sdir, device, read_only=read_only,
+                         allowed_hosts={f"127.0.0.1:{port}", f"localhost:{port}"})
         try:
-            with urllib.request.urlopen(url + "ping", timeout=2) as resp:
-                running = resp.read() == b"dienstwerk"
-        except OSError:
-            running = False
-        if not running:
-            _err(f"Port {port} ist belegt. Anderen Port wählen: dienstwerk serve --port 8766")
-            return 1
-        print(f"Dienstwerk läuft bereits auf {url}")
-        if not args.no_browser:
-            webbrowser.open(url)
-        return 0
-    app.config["SHUTDOWN"] = lambda: threading.Thread(target=server.shutdown, daemon=True).start()
-    print(f"Dienstwerk läuft auf {url} – beenden mit Strg+C oder „Beenden“ in der Oberfläche")
+            server = make_server("127.0.0.1", port, app, threaded=False)
+            break
+        except (OSError, SystemExit):           # taken in the meantime (Werkzeug exits instead of raising)
+            continue
+    if server is None:
+        _err(f"Port {candidates[0]}{f'–{candidates[-1]}' if len(candidates) > 1 else ''} belegt. "
+             f"Anderen Port wählen: dienstwerk serve --port 8800")
+        return 1
+    url = f"http://127.0.0.1:{port}/"
+
+    def stop() -> None:
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    app.config["SHUTDOWN"] = stop
+    if not args.keep_running:
+        tabs = TabWatch()
+        app.config["TAB_WATCH"] = tabs
+        watch(tabs, stop)
+    if port != candidates[0]:
+        print(f"Port {candidates[0]} ist belegt – weiche auf {port} aus.")
+    print(f"Dienstwerk läuft auf {url} – beenden mit Strg+C, „Beenden“ in der Oberfläche"
+          + ("" if args.keep_running else " oder durch Schließen aller Dienstwerk-Fenster im Browser"))
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
     try:
@@ -369,6 +414,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("serve", help="Weboberfläche starten (öffnet den Browser)")
     p.add_argument("--port", type=int, help="Port (Standard: 8765)")
     p.add_argument("--no-browser", action="store_true", help="Browser nicht automatisch öffnen")
+    p.add_argument("--keep-running", action="store_true",
+                   help="weiterlaufen, auch wenn alle Browserfenster geschlossen sind")
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("status", help="Zustand von Datenbestand und Synchronisation anzeigen")

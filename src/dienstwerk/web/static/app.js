@@ -100,6 +100,23 @@
     form.addEventListener("submit", () => { delete form.dataset.dirty; });
   }
 
+  // Report this tab to the local server, which stops once no tab is left (closing the browser ends Dienstwerk).
+  const watch = document.querySelector('meta[name="tab-watch"]');
+  if (watch) {
+    let tab = "";
+    try {
+      tab = sessionStorage.getItem("dienstwerk-tab") || "";
+      if (!tab) { tab = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("dienstwerk-tab", tab); }
+    } catch (_) { tab = Math.random().toString(36).slice(2); }
+    const body = () => { const f = new FormData(); f.append("tab", tab); f.append("csrf_token", csrf); return f; };
+    const alive = () => fetch("/tab/alive", { method: "POST", body: body(), keepalive: true }).catch(() => {});
+    alive();
+    setInterval(alive, (Number(watch.content) || 20) * 1000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") alive(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) alive(); });   // back from the browser cache
+    window.addEventListener("pagehide", () => { navigator.sendBeacon("/tab/bye", body()); });
+  }
+
   // Coming back to the tab: pick up changes made on other devices.
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible") return;

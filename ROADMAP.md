@@ -116,7 +116,7 @@ Common placeholders: `{surname}`, `{given_name}`, `{payer_short}`, `{year}`. The
       Verified against `Muster_Eidenberg_12.06.2026.xlsx`, as was done for the other forms.
 - [x] **A3 File-name settings** per form type (§3.4), settings migration, settings page with three fields and a
       preview of an example name.
-- [ ] **A4 Browser-version shutdown fix**: the page sends a heartbeat; the server publishes and stops by itself
+- [x] **A4 Browser-version shutdown fix**: the page sends a heartbeat; the server publishes and stops by itself
       ~30 s after the last tab is closed. Reproduce and fix the reported "can't start again" case: second start
       must reliably open the running instance, and a stale port is detected and cleared.
 - [ ] **A5 Release 1.2**: fixtures for schema 5, `TESTING.md` section N, docs, tag `v1.2.0`.

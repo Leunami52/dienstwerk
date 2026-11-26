@@ -59,8 +59,10 @@ dienstwerk launcher remove
 ```
 
 The launcher starts the server in the background and opens the browser. Clicking it again while it runs just
-opens the browser. Stop it with **Beenden** in the navigation bar. If it can't start (e.g. the data folder isn't
-set up yet), a desktop notification says why.
+opens the browser. **Closing all Dienstwerk tabs/windows ends the program** (after about 10 seconds; if the
+browser crashed, after 2½ minutes). **Beenden** in the navigation bar ends it immediately. If the usual port 8765
+is taken by another program, the next free one (up to 8774) is used. If it can't start (e.g. the data folder isn't
+set up yet), a desktop notification says why. `dienstwerk serve --keep-running` keeps it running without a browser.
 The page footer and `dienstwerk --version` show the program and schema version.
 
 ## First device

@@ -777,6 +777,21 @@ restore their requests as monthly. Snapshots only gain these fields for quarterl
 entries don't appear as "changed".
 
 
+### 8.6 Lifetime of the local server (1.2)
+
+`dienstwerk serve` (also behind the desktop launcher) ends by itself once no browser tab is open any more
+(`web/lifecycle.py`): each page reports in every 20 s (`POST /tab/alive`, id per tab in `sessionStorage`) and says
+goodbye on `pagehide` (`navigator.sendBeacon("/tab/bye")`). Navigating within the app is a goodbye followed at once
+by a new report, so the server only stops 8 s after the last tab is gone; a tab without any sign of life for 150 s
+(browser crash; background tabs are throttled to about one timer per minute) counts as closed. The clock is
+monotonic, so sleep/suspend doesn't count. Nothing stops before the first tab has reported in; `--keep-running`
+disables it. Both endpoints skip opening the store and still require the CSRF token.
+
+Start-up: first look for a running instance on the configured port and the next nine (`GET /ping` →
+`dienstwerk`) and just open the browser there, *before* opening the data; otherwise use the first free port of
+that range (checked with a socket of our own, because Werkzeug ends the program on a busy port instead of raising).
+An explicit `--port` is used strictly.
+
 ### 8.5 Form rules (1.2): time frames and overlaps
 
 Implemented in `domain/form_rules.py`; used for generated forms, "Nur als angefordert markieren", the selection
