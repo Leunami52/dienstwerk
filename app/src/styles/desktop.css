@@ -4,6 +4,8 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 main.container { flex: 1; }
 footer.container { padding-block: .5rem; }
 .banner button.link { margin-left: .5rem; }
+.banner span button.link { margin-left: 0; }
+.quarter-banner button.link { white-space: nowrap; }
 .center-note { max-width: 40rem; margin: 3rem auto; }
 /* input + button in one row (folder and file pickers) */
 [role="group"] > button { width: auto; white-space: nowrap; flex: 0 0 auto; }

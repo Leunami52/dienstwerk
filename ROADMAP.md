@@ -296,19 +296,27 @@ alternative.**
       test mark, optional CSV import), test data with a striped orange header and a badge, a data set that
       fails to open names itself and offers switching. End-to-end test: add a test data set, switch, the most
       recently used opens on the next start, remove it (folder stays), 1.x configuration unchanged.
-- [ ] **C4 All screens** with feature parity to 1.2: services, entry dialog, requests (all three forms), payments,
+- [x] **C4 All screens** with feature parity to 1.2: services, entry dialog, requests (all three forms), payments,
       overview, check-outs, import/restore, places & payers, settings, personal data, sync status, trash.
-      *In progress:* C4a done – services (quick entry with venue defaults, date/time shorthand and calendar, live
+      *As built:* C4a – services (quick entry with venue defaults, date/time shorthand and calendar, live
       warnings, daily-limit dialog, filters and sums, "paid today" with undo), editing (number change, its
       requests and payment), delete with undo, trash; venues and payers (new payer from the venue form, payer
       change with open services, parish without cycles, delete only when unused). The logic of the 1.x web views
       moved into the core (`domain::entry`, `domain::places`) with ported tests. Build fix: the app crate is a
       plain Rust library (the mobile crate types filled the CI disk) and debug info is line tables only.
-      C4b done – requests (list with status tabs; detail with submit / take back / void / regenerate, open the
+      C4b – requests (list with status tabs; detail with submit / take back / void / regenerate, open the
       file or show it in its folder; new requests: selection with form mode, emergency and blocked services,
       preview with file names and daily-limit fixes, generation, "filled out by hand") and payments (list,
       bulk payment from grouped candidates, editing, adding and moving services, taking one out, "set amount to
       sum", delete), on top of the existing core functions.
+      C4c – overview (quarter countdown, tiles, monthly chart with table, years with the yearly-limit meter,
+      by venue and by payer with links to the filtered list, overlapping requests, days over the limit with
+      their fixes, payment mismatches), quarter reminder banners (due / overdue), settings (amounts, limit
+      scope, activity, file name patterns with example), personal data, sync status with merge log and
+      "mark as read", taking over changes from other devices when the window gets the focus (with a reload
+      banner), check-outs (new and changed, full, reconstruction; detail; open the PDF), import (CSV, empty
+      templates) and restore from check-out files (PDF, JSON, scans, photos) or pasted QR texts, with a check
+      first. In the desktop app files are picked on disk, so the upload step of 1.x falls away.
 - [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
 - [ ] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
 

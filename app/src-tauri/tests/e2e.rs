@@ -893,3 +893,108 @@ fn requests_and_payments() {
     let list = home.cli_within(&["list", "--year", "2026"], Duration::from_secs(10));
     assert!(list.contains("angefordert"), "{list}");
 }
+
+/// Files below `dir` (recursively) with the given extension.
+fn files_with_extension(dir: &Path, extension: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(files_with_extension(&path, extension));
+        } else if path.extension().is_some_and(|e| e == extension) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[test]
+fn overview_settings_checkouts_restore() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    write_profile(&home);
+    let driver = Driver::start(&home, 4580);
+    let w = driver.session();
+
+    // a service of Q3/2026: the quarter is over and its deadline has passed
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.type_and_leave("[data-testid=field-date]", "6.9.2026");
+    w.type_and_leave("[data-testid=field-note]", "Erntedank");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=notes]", "gespeichert");
+    w.wait_text("[data-testid=quarter-overdue]", "Q3/2026");
+
+    // overview
+    w.click("[data-testid=nav-overview]");
+    let countdown = w.wait_text("[data-testid=countdown]", "Das laufende Quartal");
+    assert!(countdown.contains("Q3/2026 (überfällig)"), "{countdown}");
+    let per_year = w.wait_text("[data-testid=per-year]", "2026");
+    assert!(per_year.contains("20,00 €"), "{per_year}");
+    w.screenshot("c4-overview");
+    // a venue of the overview → its services
+    w.click("[data-testid=per-venue] tbody button");
+    let filters = w.wait_text("[data-testid=filters]", "Zurücksetzen");
+    assert!(filters.contains("2026"), "{filters}");
+    let services = w.content("main table");
+    assert!(services.contains("Erntedank"), "{services}");
+
+    // settings: a wrong file name pattern is refused, then saved
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-settings]");
+    w.fill("[data-testid=field-filename_month]", "{Unsinn}");
+    w.click("[data-testid=save-settings]");
+    w.wait_text("[data-testid=settings-form]", "muss auf .xlsx enden");
+    w.fill(
+        "[data-testid=field-filename_month]",
+        "{surname}_{payer_short}_{year}_{month}.xlsx",
+    );
+    w.fill("[data-testid=field-activity]", "Organist:in");
+    w.click("[data-testid=save-settings]");
+    w.wait_text("[data-testid=notes]", "Einstellungen gespeichert.");
+    w.screenshot("c4-settings");
+
+    // a full check-out, then its detail
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-checkouts]");
+    w.click("[data-testid=checkout-full]");
+    w.wait_text("[data-testid=notes]", "Check-out Nr. 1 (vollständig");
+    w.wait_text("[data-testid=checkout-created]", "PDF erstellt");
+    let checkouts = home.path().join("Daten/checkouts");
+    assert_eq!(files_with_extension(&checkouts, "pdf").len(), 1);
+    let json = files_with_extension(&checkouts, "json");
+    assert_eq!(json.len(), 1);
+    w.screenshot("c4-checkouts");
+    w.click("[data-testid=open-checkout]");
+    let items = w.content("[data-testid=checkout-items]");
+    assert!(items.contains("Erntedank"), "{items}");
+
+    // change the service, then take the check-out's state back
+    w.click("[data-testid=nav-services]");
+    w.click("[data-testid=service-2] button");
+    w.type_and_leave("[data-testid=field-fee]", "25");
+    w.click("[data-testid=save-edit]");
+    w.wait_text("[data-testid=notes]", "gespeichert");
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-import]");
+    w.fill("[data-testid=restore-path]", json[0].to_str().unwrap());
+    w.click("[data-testid=restore-add]");
+    w.click("[data-testid=restore-check]");
+    let result = w.wait_text("[data-testid=restore-result]", "Abweichungen (1)");
+    assert!(result.contains("Dienst Nr. 2"), "{result}");
+    w.screenshot("c4-restore");
+    w.click("[data-testid=restore-result] input[type=radio]:not(:checked)");
+    w.click("[data-testid=restore-apply]");
+    w.wait_text("[data-testid=notes]", "Wiederhergestellt aus Check-out Nr. 1");
+    let row = w.wait_text("[data-testid=service-2]", "20,00 €");
+    assert!(!row.contains("25,00"), "{row}");
+
+    // sync status
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-sync]");
+    let info = w.wait_text("[data-testid=sync-info]", "Laptop");
+    assert!(info.contains("erreichbar"), "{info}");
+    w.click("[data-testid=sync-now]");
+    w.wait_text("[data-testid=notes]", "Synchronisiert.");
+}
