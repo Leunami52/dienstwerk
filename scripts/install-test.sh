@@ -4,7 +4,8 @@
 #   dienstwerk-test       launcher: own settings and state (config/, state/) – never the real data set
 #   Daten/                with --copy-data: a copy of the real data folder (taken once, never overwritten)
 # plus the menu entry "Dienstwerk 2 (Test)". Run again after a new build: only the AppImage is replaced.
-# Remove everything: rm -r ~/Dienstwerk-Test ~/.local/share/applications/dienstwerk-test.desktop
+# The menu entry is named Dienstwerk.desktop – the name the window reports, so the desktop shows its icon.
+# Remove everything: rm -r ~/Dienstwerk-Test ~/.local/share/applications/Dienstwerk.desktop
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 home="$HOME/Dienstwerk-Test"
@@ -26,7 +27,8 @@ LAUNCHER
 chmod +x "$home/dienstwerk-test"
 
 mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/applications/dienstwerk-test.desktop" <<DESKTOP
+rm -f "$HOME/.local/share/applications/dienstwerk-test.desktop"   # the earlier name
+cat > "$HOME/.local/share/applications/Dienstwerk.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Dienstwerk 2 (Test)
@@ -35,7 +37,7 @@ Exec=$home/dienstwerk-test
 Icon=$home/icon.png
 Categories=Office;
 Terminal=false
-StartupWMClass=dienstwerk-app
+StartupWMClass=Dienstwerk
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
 

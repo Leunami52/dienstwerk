@@ -154,7 +154,7 @@ uv run pytest
   `app/src-tauri/tauri.bundle.json` (only used by the script).
 - Trying a build next to the 1.x in daily use: `scripts/install-test.sh [--copy-data]` puts the newest AppImage
   into `~/Dienstwerk-Test/` with a launcher that uses its own settings and state there (never the real data set)
-  and a menu entry "Dienstwerk 2 (Test)"; `--copy-data` copies the real data folder once to
+  and a menu entry "Dienstwerk 2 (Test)" (`~/.local/share/applications/Dienstwerk.desktop`); `--copy-data` copies the real data folder once to
   `~/Dienstwerk-Test/Daten`. After `scripts/package.sh linux`, run it again to swap in the new build.
 - The German guide for users is in `docs/anleitung/` (Markdown, one file per chapter);
   `uv run --with markdown python scripts/guide.py OUT.pdf VERSION` makes the PDF (`scripts/package.sh` does that,

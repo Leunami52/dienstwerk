@@ -382,6 +382,10 @@ alternative.**
       build really bundles). The script checks each package (program, command line, licences, no `.xlsx`). Smoke
       tested: the AppImage and the unpacked .rpm start; the command line works. Note: Debian sorts `2.0.0-alpha.0`
       after `2.0.0` – only alpha test packages are affected.
+      Desktop integration (2026-11-27, from testing on KDE Plasma/Wayland): the program calls itself "Dienstwerk"
+      (`glib::set_prgname`), so Wayland finds the window's icon through `Dienstwerk.desktop` (also `StartupWMClass`
+      via `app/src-tauri/linux/dienstwerk.desktop`); file dialogs go through the XDG portal – the desktop's own
+      dialog (KDE: Dolphin's, GNOME: GNOME's), zenity as fallback.
 - [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Check that
       "today" uses the Windows time zone (`jiff` needs a time-zone database there: bundle it, B4 used only the
       system zone files available on Linux). Tests: file lock,

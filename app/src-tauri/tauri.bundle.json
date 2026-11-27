@@ -12,12 +12,14 @@
         "section": "office",
         "files": {
           "/usr/bin/dienstwerk": "../../target/release/dienstwerk"
-        }
+        },
+        "desktopTemplate": "linux/dienstwerk.desktop"
       },
       "rpm": {
         "files": {
           "/usr/bin/dienstwerk": "../../target/release/dienstwerk"
-        }
+        },
+        "desktopTemplate": "linux/dienstwerk.desktop"
       }
     },
     "windows": {
