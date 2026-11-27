@@ -14,10 +14,14 @@ pub fn default(key: &str) -> Option<Value> {
         "limit_day_cents" => json!(3000),
         "limit_year_cents" => json!(100_000),
         "limit_scope" => json!("payer"), // "payer": per paying entity; "total": all payers together
-        "form.activity" => json!(""),
+        "form.activity" | "mail.subject" => json!(""),
         "form.filename_month" => json!("{surname}_{payer_short}_{year}_{mon}.xlsx"),
         "form.filename_quarter" => json!("{surname}_{payer_short}_{year}_{quarter}{part}.xlsx"),
         "form.filename_twoday" => json!("{surname}_{payer_short}_{dates}_{seq}.xlsx"),
+        // E-mail to a payer (2.0, D-3): subject presets (empty = the built-in ones) and the text; "mail.subject"
+        // (above, empty = the first preset) is the default subject
+        "mail.subjects" => json!([]),
+        "mail.body" => json!(super::mail::DEFAULT_BODY),
         "form.month_abbr" => json!([
             "Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"
         ]),

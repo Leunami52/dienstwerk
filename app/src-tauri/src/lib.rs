@@ -7,6 +7,7 @@ mod api;
 mod checkouts;
 mod datasets;
 mod error;
+mod mail;
 mod misc;
 mod payments;
 mod places;
@@ -38,6 +39,75 @@ fn focus_main(app: &tauri::AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// Every command the window may call.
+fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        api::app_info,
+        api::status,
+        api::sync_now,
+        wizard::wizard_info,
+        wizard::inspect_folder,
+        wizard::setup_data_set,
+        wizard::get_profile,
+        wizard::save_profile,
+        wizard::import_csv_files,
+        datasets::list_datasets,
+        datasets::switch_dataset,
+        datasets::add_dataset,
+        datasets::update_dataset,
+        datasets::remove_dataset,
+        services::entry_context,
+        services::list_services,
+        services::check_service,
+        services::save_service,
+        services::get_service,
+        services::delete_service,
+        services::restore_service,
+        services::list_trash,
+        services::mark_paid_today,
+        services::delete_payment,
+        places::get_catalog,
+        places::save_venue,
+        places::delete_venue,
+        places::save_payer,
+        places::delete_payer,
+        requests::list_requests,
+        requests::request_detail,
+        requests::submit_request,
+        requests::unsubmit_request,
+        requests::void_request,
+        requests::regenerate_request,
+        requests::request_selection,
+        requests::request_preview,
+        requests::generate_requests,
+        requests::mark_manual,
+        requests::resolve_day_limit,
+        payments::list_payments,
+        payments::payment_candidates,
+        payments::create_payment,
+        payments::payment_detail,
+        payments::update_payment,
+        payments::add_to_payment,
+        payments::match_payment_amount,
+        payments::unlink_from_payment,
+        misc::overview,
+        misc::get_settings,
+        misc::save_settings,
+        misc::sync_info,
+        misc::acknowledge_merges,
+        misc::auto_sync,
+        checkouts::list_checkouts,
+        checkouts::create_checkout,
+        checkouts::checkout_detail,
+        checkouts::restore_check,
+        checkouts::restore_apply,
+        checkouts::save_csv_template,
+        mail::mail_draft,
+        prefs::get_theme,
+        prefs::set_theme,
+    ]
 }
 
 pub fn run() {
@@ -72,70 +142,7 @@ pub fn run() {
                 window.state::<AppState>().close();
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            api::app_info,
-            api::status,
-            api::sync_now,
-            wizard::wizard_info,
-            wizard::inspect_folder,
-            wizard::setup_data_set,
-            wizard::get_profile,
-            wizard::save_profile,
-            wizard::import_csv_files,
-            datasets::list_datasets,
-            datasets::switch_dataset,
-            datasets::add_dataset,
-            datasets::update_dataset,
-            datasets::remove_dataset,
-            services::entry_context,
-            services::list_services,
-            services::check_service,
-            services::save_service,
-            services::get_service,
-            services::delete_service,
-            services::restore_service,
-            services::list_trash,
-            services::mark_paid_today,
-            services::delete_payment,
-            places::get_catalog,
-            places::save_venue,
-            places::delete_venue,
-            places::save_payer,
-            places::delete_payer,
-            requests::list_requests,
-            requests::request_detail,
-            requests::submit_request,
-            requests::unsubmit_request,
-            requests::void_request,
-            requests::regenerate_request,
-            requests::request_selection,
-            requests::request_preview,
-            requests::generate_requests,
-            requests::mark_manual,
-            requests::resolve_day_limit,
-            payments::list_payments,
-            payments::payment_candidates,
-            payments::create_payment,
-            payments::payment_detail,
-            payments::update_payment,
-            payments::add_to_payment,
-            payments::match_payment_amount,
-            payments::unlink_from_payment,
-            misc::overview,
-            misc::get_settings,
-            misc::save_settings,
-            misc::sync_info,
-            misc::acknowledge_merges,
-            misc::auto_sync,
-            checkouts::list_checkouts,
-            checkouts::create_checkout,
-            checkouts::checkout_detail,
-            checkouts::restore_check,
-            checkouts::restore_apply,
-            checkouts::save_csv_template,
-            prefs::get_theme,
-            prefs::set_theme,
-        ])
+        .invoke_handler(commands())
         .run(tauri::generate_context!());
     if let Err(e) = result {
         log::error!("Dienstwerk konnte nicht starten: {e}");

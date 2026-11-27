@@ -3,4 +3,4 @@
 /**
  * A generated form.
  */
-export type CreatedForm = { request_id: string, number: number, file_name: string, path: string, };
+export type CreatedForm = { request_id: string, number: number, file_name: string, path: string, payer_id: string, payer_short: string, };

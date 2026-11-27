@@ -50,6 +50,8 @@
       sie erscheint beim Darüberfahren mit der Maus, auf der Detailseite und auf den Check-out-Ausdrucken.</li>
     <li><strong>Anforderungen erstellen</strong> (<em>Anforderungen → Neue Anforderung</em>): Dienste auswählen,
       Vorschau prüfen, Formulare erzeugen. Die Dateien liegen im Datenordner unter <code>requests/&lt;Jahr&gt;/</code>.
+      <em>E-Mail an Zahler</em> bereitet die Nachricht vor (Empfänger aus <em>Orte &amp; Zahler</em>, Betreff nach einer
+      Vorlage aus den Einstellungen); die Formulare dann im E-Mail-Programm anhängen.
       Nach dem Abgeben die Anforderung als <em>eingereicht</em> markieren.</li>
     <li><strong>Zahlungen erfassen</strong> (<em>Zahlungen → Zahlung erfassen</em>): die bezahlten Dienste ankreuzen;
       eine Zahlung kann viele Dienste abdecken. Für einzelne Dienste geht es auch direkt in der Liste mit

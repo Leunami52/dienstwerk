@@ -48,6 +48,9 @@ import type { ProfileForm } from "./generated/ProfileForm";
 import type { ProfileSaved } from "./generated/ProfileSaved";
 import type { Status } from "./generated/Status";
 import type { WizardInfo } from "./generated/WizardInfo";
+import type { MailDraft } from "./generated/MailDraft";
+import type { MailSettings } from "./generated/MailSettings";
+import type { SubjectPreset } from "./generated/SubjectPreset";
 import type { QuarterInfo } from "./generated/QuarterInfo";
 import type { QuarterReminder } from "./generated/QuarterReminder";
 import type { Overview } from "./generated/Overview";
@@ -81,6 +84,7 @@ export type {
 export type {
   QuarterInfo, QuarterReminder, Overview, SumsDto, MonthDto, YearDto, NamedSums, LimitIssue, Mismatch, OverlapDto, SettingsView, SettingsForm, FileNameSetting, SyncInfo, MergeLog, CheckoutList, CheckoutRow, CheckoutCreated, CheckoutDetail, CheckoutItem, RestoreInput, RestoreCheck,
 };
+export type { MailDraft, MailSettings, SubjectPreset };
 export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
 
@@ -182,4 +186,5 @@ export const api = {
   restoreCheck: (input: RestoreInput) => invoke<RestoreCheck>("restore_check", { input }),
   restoreApply: (input: RestoreInput, overwrite: boolean) => invoke<Note>("restore_apply", { input, overwrite }),
   saveCsvTemplate: (kind: string, path: string) => invoke<Note>("save_csv_template", { kind, path }),
+  mailDraft: (requestIds: string[]) => invoke<MailDraft>("mail_draft", { requestIds }),
 };

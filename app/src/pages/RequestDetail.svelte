@@ -9,6 +9,7 @@
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
   import { navigate } from "../lib/router.svelte";
   import DateInput from "../components/DateInput.svelte";
+  import MailDialog from "../components/MailDialog.svelte";
 
   interface Props {
     id: string;
@@ -18,6 +19,7 @@
   let d = $state<RequestDetail | null>(null);
   let submitDate = $state("");
   let confirmVoid = $state(false);
+  let mailing = $state(false);
 
   async function load(): Promise<void> {
     d = await api.requestDetail(id);
@@ -44,6 +46,7 @@
 </script>
 
 <p><button class="link" onclick={() => navigate("requests")}>← Anforderungen</button></p>
+{#if d && mailing}<MailDialog requestIds={[id]} onclose={() => (mailing = false)} />{/if}
 {#if d}
   <h2 data-testid="request-title">Anforderung Nr. {d.number} <span class={`badge req-${d.status}`}>{d.status_label}</span></h2>
   <p>{d.payer_name} ({d.payer}) · {d.label} · {d.form_label}
@@ -59,6 +62,9 @@
         <button onclick={() => d?.file_path && openFile(d.file_path)} data-testid="open-file">Öffnen</button>
         <button class="secondary" onclick={() => d?.file_path && showInFolder(d.file_path)}>Im Ordner zeigen</button>
         <button class="secondary outline" onclick={() => act(() => api.regenerateRequest(id))} data-testid="regenerate">Neu erzeugen</button>
+        {#if d.status !== "void"}
+          <button class="secondary" onclick={() => (mailing = true)} data-testid="mail-payer">E-Mail an Zahler …</button>
+        {/if}
       </div>
     {:else}
       <div class="banner banner-warning">Die Datei {d.file_name ?? ""} fehlt in diesem Datenordner.
