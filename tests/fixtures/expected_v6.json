@@ -1,0 +1,189 @@
+{
+  "counts": {
+    "checkout": 1,
+    "checkout_item": 14,
+    "pay_request": 6,
+    "payer": 3,
+    "payment": 3,
+    "request_item": 9,
+    "service": 15,
+    "venue": 3
+  },
+  "services": [
+    [
+      1,
+      "2025-01-06",
+      "09:30",
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "paid",
+      "2025-02-01",
+      "2025-03-01",
+      "Hl. Drei Könige"
+    ],
+    [
+      2,
+      "2025-01-12",
+      "09:30",
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "paid",
+      "2025-02-01",
+      "2025-03-01",
+      null
+    ],
+    [
+      3,
+      "2025-01-19",
+      "10:00",
+      "Musterort",
+      "Musterort",
+      2500,
+      "paid",
+      "2025-02-01",
+      null,
+      null
+    ],
+    [
+      4,
+      "2025-02-02",
+      null,
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "draft",
+      null,
+      null,
+      "Lichtmess; mit Chor"
+    ],
+    [
+      5,
+      "2025-02-09",
+      "14:00",
+      "Friedhofskapelle",
+      "Eidenberg",
+      5000,
+      "paid",
+      null,
+      "2025-02-09",
+      "Begräbnis"
+    ],
+    [
+      6,
+      "2025-03-02",
+      "10:00",
+      "Musterort",
+      "Musterort",
+      2500,
+      "open",
+      null,
+      null,
+      null
+    ],
+    [
+      7,
+      "2025-03-09",
+      "09:30",
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "open",
+      null,
+      null,
+      null
+    ],
+    [
+      8,
+      "2025-04-19",
+      "21:00",
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "open",
+      null,
+      null,
+      "Osternacht"
+    ],
+    [
+      9,
+      "2025-04-20",
+      "10:00",
+      "Eidenberg",
+      "Eidenberg",
+      2000,
+      "open",
+      null,
+      null,
+      "Ostersonntag"
+    ],
+    [
+      10,
+      "2025-05-01",
+      null,
+      "Eidenberg",
+      "Eidenberg",
+      0,
+      "settled",
+      null,
+      null,
+      "Probe"
+    ],
+    [
+      12,
+      "2025-07-06",
+      null,
+      "Musterort",
+      "Musterort",
+      2500,
+      "requested",
+      "2025-10-02",
+      null,
+      "Quartal"
+    ],
+    [
+      13,
+      "2025-08-03",
+      null,
+      "Musterort",
+      "Musterort",
+      2500,
+      "requested",
+      "2025-10-02",
+      null,
+      "Quartal"
+    ],
+    [
+      14,
+      "2025-11-01",
+      "08:30",
+      "Eidenberg",
+      "Eidenberg",
+      1500,
+      "requested",
+      "2025-11-03",
+      null,
+      "Allerheiligen"
+    ],
+    [
+      15,
+      "2025-11-01",
+      "10:00",
+      "Eidenberg",
+      "Eidenberg",
+      1500,
+      "requested",
+      "2025-11-03",
+      null,
+      "Allerheiligen"
+    ]
+  ],
+  "status": {
+    "draft": 1,
+    "open": 4,
+    "paid": 4,
+    "requested": 4,
+    "settled": 1
+  }
+}

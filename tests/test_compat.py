@@ -12,7 +12,9 @@ from dienstwerk.domain import checkouts
 from dienstwerk.io import json_export
 
 FIXTURES = Path(__file__).parent / "fixtures"
-VERSIONS = sorted(int(p.stem.split("_v")[1]) for p in FIXTURES.glob("schema_v*.sqlite"))
+# Samples of newer versions (2.0 writes schema 6 and later) are beyond 1.x by design – it opens them read-only.
+VERSIONS = sorted(v for v in (int(p.stem.split("_v")[1]) for p in FIXTURES.glob("schema_v*.sqlite"))
+                  if v <= SCHEMA_VERSION)
 SERVICES_SQL = ("SELECT number, date, start_time, venue_name, payer_short, fee_cents, status, requested_on, paid_on, note "
                 "FROM v_service ORDER BY number")
 

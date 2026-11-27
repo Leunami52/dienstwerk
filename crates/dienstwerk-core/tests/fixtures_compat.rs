@@ -175,12 +175,14 @@ fn rust_migrations_produce_exactly_the_schema_python_writes() {
     db::migrate(&fresh).unwrap();
     for version in versions() {
         let conn = db::connect(&copy_of(version, dir.path())).unwrap();
-        db::migrate_to(&conn, SCHEMA_VERSION_1X).unwrap();
-        assert_eq!(
-            schema_sql(&conn),
-            schema_sql(&reference),
-            "v{version} migrated by Rust to 1.x's schema"
-        );
+        if version <= SCHEMA_VERSION_1X {
+            db::migrate_to(&conn, SCHEMA_VERSION_1X).unwrap();
+            assert_eq!(
+                schema_sql(&conn),
+                schema_sql(&reference),
+                "v{version} migrated by Rust to 1.x's schema"
+            );
+        }
         db::migrate(&conn).unwrap();
         assert_eq!(schema_sql(&conn), schema_sql(&fresh), "v{version} migrated by Rust");
     }
