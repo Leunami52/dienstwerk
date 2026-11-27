@@ -39,7 +39,7 @@
     try {
       onstatus(await api.switchDataset(key));
       await load();
-      navigate("home");
+      navigate("services");
     } catch (e) {
       error = apiError(e).message;
     } finally {
@@ -77,7 +77,7 @@
     adding = false;
     onstatus(next);
     await load();
-    navigate("home");
+    navigate("services");
   }
 </script>
 

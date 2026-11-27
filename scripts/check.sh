@@ -16,6 +16,7 @@ $quick && { echo; echo "quick checks ok"; exit 0; }
 step "app checks";   (cd app && npm run --silent check && npm test --silent && npm run --silent build >/dev/null)
 step "cargo test";   cargo test --quiet --workspace
 git diff --quiet -- app/src/lib/generated || { echo "app/src/lib/generated is out of date – commit the regenerated types"; }
+! grep -l bigint app/src/lib/generated/*.ts || { echo "64-bit integers must be #[ts(type = \"number\")] (JSON numbers, not bigint)"; exit 1; }
 step "cargo deny";   cargo deny --log-level error check
 step "pytest";       uv run pytest -q
 step "interop";      DIENSTWERK_INTEROP=1 cargo test --quiet -p dienstwerk-core --test interop_python --test interop_forms --test interop_checkouts

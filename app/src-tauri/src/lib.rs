@@ -6,6 +6,8 @@
 mod api;
 mod datasets;
 mod error;
+mod places;
+mod services;
 mod session;
 mod wizard;
 
@@ -79,6 +81,21 @@ pub fn run() {
             datasets::add_dataset,
             datasets::update_dataset,
             datasets::remove_dataset,
+            services::entry_context,
+            services::list_services,
+            services::check_service,
+            services::save_service,
+            services::get_service,
+            services::delete_service,
+            services::restore_service,
+            services::list_trash,
+            services::mark_paid_today,
+            services::delete_payment,
+            places::get_catalog,
+            places::save_venue,
+            places::delete_venue,
+            places::save_payer,
+            places::delete_payer,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

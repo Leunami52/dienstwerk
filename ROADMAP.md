@@ -298,6 +298,12 @@ alternative.**
       recently used opens on the next start, remove it (folder stays), 1.x configuration unchanged.
 - [ ] **C4 All screens** with feature parity to 1.2: services, entry dialog, requests (all three forms), payments,
       overview, check-outs, import/restore, places & payers, settings, personal data, sync status, trash.
+      *In progress:* C4a done – services (quick entry with venue defaults, date/time shorthand and calendar, live
+      warnings, daily-limit dialog, filters and sums, "paid today" with undo), editing (number change, its
+      requests and payment), delete with undo, trash; venues and payers (new payer from the venue form, payer
+      change with open services, parish without cycles, delete only when unused). The logic of the 1.x web views
+      moved into the core (`domain::entry`, `domain::places`) with ported tests. Build fix: the app crate is a
+      plain Rust library (the mobile crate types filled the CI disk) and debug info is line tables only.
 - [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
 - [ ] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
 

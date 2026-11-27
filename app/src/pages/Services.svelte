@@ -1,0 +1,207 @@
+<script lang="ts">
+  // Services: quick entry at the top, filters, list with sums (port of services.html).
+  import { onMount } from "svelte";
+  import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
+  import { reportError } from "../lib/errors.svelte";
+  import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
+  import { navigate } from "../lib/router.svelte";
+  import LimitDialog from "../components/LimitDialog.svelte";
+  import ServiceFields from "../components/ServiceFields.svelte";
+
+  interface Props {
+    onchanged: () => void;
+  }
+  let { onchanged }: Props = $props();
+
+  const MONTHS = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const emptyFilter = (): ServiceFilter => ({ year: "", month: "", venue_id: "", payer_id: "", status: "", settlement: "", date: "", search: "", sort: "neu" });
+
+  let ctx = $state<EntryContext | null>(null);
+  let form = $state<ServiceFormDto | null>(null);
+  let errors = $state<Record<string, string>>({});
+  let limit = $state<Limit | null>(null);
+  let pendingThen = $state<"next" | "list">("list");
+  let busy = $state(false);
+  let list = $state<ServiceList | null>(null);
+  let filter = $state<ServiceFilter>(emptyFilter());
+  let highlight = $state<string | null>(null);
+  let formKey = $state(0); // remounts the fields (resets "changed by hand") after saving
+
+  const filterActive = $derived(Object.entries(filter).some(([k, v]) => k !== "sort" && v !== ""));
+
+  async function loadEntry(venueId: string | null = null, date: string | null = null): Promise<void> {
+    ctx = await api.entryContext(venueId, date);
+    form = { ...ctx.defaults };
+    errors = {};
+    formKey += 1;
+  }
+
+  async function loadList(): Promise<void> {
+    list = await api.listServices($state.snapshot(filter));
+  }
+
+  onMount(() => {
+    Promise.all([loadEntry(), loadList()]).catch(reportError);
+  });
+
+  async function save(then: "next" | "list", action: string | null = null): Promise<void> {
+    if (!form) return;
+    busy = true;
+    pendingThen = then;
+    try {
+      const result = await api.saveService($state.snapshot(form), null, action);
+      if (result.limit) {
+        limit = result.limit;
+        return;
+      }
+      limit = null;
+      const saved = result.saved;
+      if (!saved) return;
+      clearNotes();
+      addNotes(saved.notes);
+      highlight = saved.id;
+      if (then === "next") await loadEntry(saved.venue_id, saved.date);
+      else await loadEntry();
+      await loadList();
+      onchanged();
+    } catch (e) {
+      const err = apiError(e);
+      errors = err.fields;
+      limit = null;
+      if (Object.keys(err.fields).length === 0) reportError(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function paidToday(id: string): Promise<void> {
+    try {
+      const done = await api.markPaidToday(id);
+      clearNotes();
+      addNote("info", done.note.text, {
+        label: "Rückgängig",
+        run: async () => { addNotes([await api.deletePayment(done.payment_id)]); await loadList(); onchanged(); },
+      });
+      await loadList();
+      onchanged();
+    } catch (e) {
+      addNote("error", apiError(e).message);
+    }
+  }
+
+  function resetFilter(): void {
+    filter = emptyFilter();
+    void loadList();
+  }
+</script>
+
+{#if limit}
+  <LimitDialog advice={limit} editing={false} ondecide={(a) => save(pendingThen, a)} onback={() => (limit = null)} />
+{:else}
+  {#if list?.no_venues}
+    <article data-testid="no-venues">
+      <h2>Willkommen</h2>
+      <p>Es sind noch keine Orte angelegt. Lege zuerst unter „Orte &amp; Zahler“ einen Ort an, oder importiere deine
+        Papieraufzeichnungen aus einer CSV-Datei.</p>
+    </article>
+  {:else if ctx && form}
+    <article class="entry" data-testid="entry">
+      <header><strong>Neuer Dienst</strong> <span class="muted">Nr. {ctx.next_number}</span></header>
+      <form onsubmit={(e) => { e.preventDefault(); void save("list"); }}>
+        {#key formKey}
+          <ServiceFields bind:form venues={ctx.venues} payers={ctx.payers} {errors} />
+        {/key}
+        <div class="actions">
+          <button type="button" disabled={busy} data-testid="save-next" onclick={() => save("next")}>Speichern &amp; nächster</button>
+          <button type="submit" class="secondary" disabled={busy} data-testid="save">Speichern</button>
+          <small class="muted">„Speichern &amp; nächster“ behält Datum und Ort – praktisch beim Nachtragen.</small>
+        </div>
+      </form>
+    </article>
+  {/if}
+
+  {#if list}
+    <form class="filters" onsubmit={(e) => { e.preventDefault(); void loadList(); }} data-testid="filters">
+      <select bind:value={filter.year} aria-label="Jahr" onchange={loadList}>
+        <option value="">Alle Jahre</option>
+        {#each list.years as y (y)}<option value={y}>{y}</option>{/each}
+      </select>
+      <select bind:value={filter.month} aria-label="Monat" onchange={loadList}>
+        <option value="">Alle Monate</option>
+        {#each MONTHS as m, i (m)}<option value={String(i + 1)}>{m}</option>{/each}
+      </select>
+      <select bind:value={filter.venue_id} aria-label="Ort" onchange={loadList}>
+        <option value="">Alle Orte</option>
+        {#each list.venues as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+      </select>
+      <select bind:value={filter.payer_id} aria-label="Zahler" onchange={loadList}>
+        <option value="">Alle Zahler</option>
+        {#each list.payers as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+      </select>
+      <select bind:value={filter.status} aria-label="Status" onchange={loadList} data-testid="filter-status">
+        <option value="">Jeder Status</option>
+        <option value="unbezahlt">noch nicht bezahlt</option>
+        <option value="offen">offen</option>
+        <option value="entwurf">Entwurf</option>
+        <option value="angefordert">angefordert</option>
+        <option value="bezahlt">bezahlt</option>
+        <option value="erledigt">erledigt (0 €)</option>
+      </select>
+      <select bind:value={filter.settlement} aria-label="Abrechnung" onchange={loadList}>
+        <option value="">Jede Abrechnung</option>
+        <option value="form">über Formular</option>
+        <option value="cash">bar, ohne Formular</option>
+      </select>
+      <input type="search" bind:value={filter.search} placeholder="Suche in Notiz/Ort" aria-label="Suche"
+        data-testid="filter-search" />
+      <select bind:value={filter.sort} aria-label="Sortierung" onchange={loadList}>
+        <option value="neu">Neueste Nr. zuerst</option>
+        <option value="alt">Älteste Nr. zuerst</option>
+        <option value="datum">Datum absteigend</option>
+        <option value="datum_auf">Datum aufsteigend</option>
+      </select>
+      <button type="submit" class="secondary">Filtern</button>
+      {#if filterActive}<button type="button" class="outline secondary" onclick={resetFilter}>Zurücksetzen</button>{/if}
+    </form>
+
+    <div class="overflow-auto">
+      <table class="striped services" data-testid="services">
+        <thead>
+          <tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th>
+            <th>angefordert</th><th>bezahlt</th><th>Notiz</th><th></th></tr>
+        </thead>
+        <tbody>
+          {#each list.rows as r (r.id)}
+            <tr class:highlight={r.id === highlight} data-testid={`service-${r.number}`}>
+              <td class="num"><button class="link" onclick={() => navigate("service", r.id)}>{r.number}</button></td>
+              <td class="nowrap">{r.date_label}</td>
+              <td>{r.start_time}</td>
+              <td>{r.venue}{#if r.payer !== r.venue} <small class="muted">({r.payer})</small>{/if}</td>
+              <td class="num nowrap">{r.fee}</td>
+              <td><span class={`badge st-${r.status}`}>{r.status_label}</span>{#if r.cash} <span class="badge st-cash" title="bar, ohne Formular – zählt nicht zum Limit">bar</span>{/if}</td>
+              <td class="nowrap">{#if r.request_id}{r.request_draft ? "Entwurf" : r.requested_on || "ja"}{/if}</td>
+              <td class="nowrap">
+                {#if r.status === "paid"}{r.paid_on || "ja"}
+                {:else if r.status === "open" || r.status === "draft" || r.status === "requested"}
+                  <button class="link quick" title="Heute als bezahlt markieren" data-testid="paid-today"
+                    onclick={() => paidToday(r.id)}>bezahlt ✓</button>
+                {/if}
+              </td>
+              <td class="note">{r.note}</td>
+              <td><button class="link" onclick={() => navigate("service", r.id)} aria-label={`Nr. ${r.number} bearbeiten`}>Bearbeiten</button></td>
+            </tr>
+          {:else}
+            <tr><td colspan="10" class="muted">{filterActive ? "Keine Dienste für diese Filter." : "Noch keine Dienste erfasst."}</td></tr>
+          {/each}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="10" data-testid="totals">
+            <strong>{list.count} Dienste</strong> · Summe {list.sum} · offen {list.open} · angefordert {list.requested}
+            · bezahlt {list.paid}
+          </td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <p><button class="link" onclick={() => navigate("trash")} data-testid="nav-trash">Papierkorb</button></p>
+  {/if}
+{/if}
