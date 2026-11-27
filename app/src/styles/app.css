@@ -29,6 +29,19 @@
     --db-grid: rgba(255, 255, 255, 0.1);
   }
 }
+:root[data-theme="dark"] {
+  --db-series: #3987e5;
+  --db-warn-bg: #3d3214;
+  --db-warn-fg: #ffd98a;
+  --db-error-bg: #47201b;
+  --db-error-fg: #ffb4a8;
+  --db-info-bg: #18304d;
+  --db-info-fg: #b9d6f7;
+  --db-ok-bg: #173a17;
+  --db-ok-fg: #a8e6a8;
+  --db-highlight: #3a3a1a;
+  --db-grid: rgba(255, 255, 255, 0.1);
+}
 
 header.container nav { flex-wrap: wrap; }
 .brand { text-decoration: none; }

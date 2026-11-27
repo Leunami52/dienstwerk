@@ -4,7 +4,7 @@ import { clearNotes } from "./notes.svelte";
 
 export type Page = "services" | "service" | "trash" | "datasets" | "catalog" | "venue" | "payer"
   | "requests" | "request" | "request-new" | "payments" | "payment" | "payment-new"
-  | "overview" | "settings" | "profile" | "sync" | "checkouts" | "checkout" | "import";
+  | "overview" | "settings" | "profile" | "sync" | "checkouts" | "checkout" | "import" | "help";
 
 /** `version` changes on every navigation, so going to the open page again reloads it. */
 export const route = $state<{ page: Page; id: string | null; version: number }>({ page: "services", id: null, version: 0 });

@@ -299,6 +299,12 @@ impl Session<'_> {
     }
 
     /// Run JavaScript in the window (e.g. to choose an option of a select).
+    /// The string a script returns.
+    fn eval(&self, script: &str) -> String {
+        let value = self.post("/execute/sync", &json!({"script": script, "args": []}));
+        value.and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+    }
+
     fn script(&self, script: &str, args: &[Value]) {
         self.post("/execute/sync", &json!({"script": script, "args": args}));
     }
@@ -997,4 +1003,58 @@ fn overview_settings_checkouts_restore() {
     assert!(info.contains("erreichbar"), "{info}");
     w.click("[data-testid=sync-now]");
     w.wait_text("[data-testid=notes]", "Synchronisiert.");
+}
+
+#[test]
+fn theme_and_help() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4590);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-settings]");
+    w.wait_text("[data-testid=theme]", "Darstellung");
+
+    // theme of this device: light, stored next to the 1.x configuration, then back to automatic
+    let wait_theme = |expected: &str| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let theme = w.eval("return document.documentElement.dataset.theme || 'auto';");
+            if theme == expected || Instant::now() > deadline {
+                assert_eq!(theme, expected);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    w.click("[data-testid=theme-light]");
+    wait_theme("light");
+    let stored = std::fs::read_to_string(home.path().join("config/desktop.toml")).unwrap();
+    assert!(stored.contains("theme = \"light\""), "{stored}");
+    w.screenshot("c5-light-settings");
+    w.click("[data-testid=nav-overview]");
+    w.wait_text("[data-testid=countdown]", "Das laufende Quartal");
+    w.screenshot("c5-light-overview");
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-settings]");
+    w.click("[data-testid=theme-auto]");
+    wait_theme("auto");
+    assert!(
+        std::fs::read_to_string(home.path().join("config/desktop.toml"))
+            .unwrap()
+            .contains("\"auto\"")
+    );
+
+    // help: from the import page to the CSV guide, from the footer to the banners
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-import]");
+    w.click("[data-testid=help-csv-link]");
+    w.wait_text("[data-testid=help-csv]", "services.csv");
+    w.screenshot("c6-help-csv");
+    w.click("[data-testid=footer-help]");
+    let banners = w.wait_text("[data-testid=help-banners]", "Überfällig");
+    assert!(banners.contains("Nur-Lese-Modus"), "{banners}");
 }

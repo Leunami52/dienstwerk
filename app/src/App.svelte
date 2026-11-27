@@ -24,6 +24,7 @@
   import Checkouts from "./pages/Checkouts.svelte";
   import CheckoutDetail from "./pages/CheckoutDetail.svelte";
   import Import from "./pages/Import.svelte";
+  import Help from "./pages/Help.svelte";
   import Notes from "./components/Notes.svelte";
   import QuarterBanners from "./components/QuarterBanners.svelte";
   import { addNote } from "./lib/notes.svelte";
@@ -38,7 +39,7 @@
   let moreOpen = $state(false);
   const MORE: [Page, string][] = [
     ["checkouts", "Check-outs"], ["import", "Import & Wiederherstellen"], ["settings", "Einstellungen"],
-    ["profile", "Persönliche Daten"], ["sync", "Synchronisation"],
+    ["profile", "Persönliche Daten"], ["sync", "Synchronisation"], ["help", "Hilfe"],
   ];
   function go(page: Page): void {
     moreOpen = false;
@@ -146,6 +147,8 @@
 
   {#if wizard}
     <Wizard onstatus={takeStatus} onfinish={(s) => { takeStatus(s); wizard = false; }} />
+  {:else if route.page === "help"}
+    {#key route.version}<Help section={route.id} />{/key}
   {:else if route.page === "datasets" && status && status.state !== "not_configured"}
     <Datasets {status} onstatus={takeStatus} />
   {:else if status?.state === "ready"}
@@ -233,5 +236,6 @@
     Dienstwerk {info?.version ?? ""} (Schema {info?.schema_version ?? ""})
     {#if status?.device}· Gerät: {status.device}{/if}
     {#if status?.data_dir}· Datenordner: {status.data_dir}{/if}
+    {#if !wizard}· <button class="link" onclick={() => navigate("help")} data-testid="footer-help">Hilfe</button>{/if}
   </small>
 </footer>

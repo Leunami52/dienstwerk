@@ -317,8 +317,14 @@ alternative.**
       banner), check-outs (new and changed, full, reconstruction; detail; open the PDF), import (CSV, empty
       templates) and restore from check-out files (PDF, JSON, scans, photos) or pasted QR texts, with a check
       first. In the desktop app files are picked on disk, so the upload step of 1.x falls away.
-- [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
-- [ ] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
+- [x] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
+      *As built:* stored in `desktop.toml` in the configuration folder (the 1.x `config.toml` stays untouched),
+      applied through Pico's `data-theme` and to the window frame; the last choice is cached in the web view so
+      the window opens without a flash.
+- [x] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
+      *As built:* a help page (menu "Mehr", footer) with first steps, further devices, every banner and notice,
+      limits and form rules, the CSV guide with column tables and an example, and where the data lives; the
+      import page links to its CSV part.
 
 ---
 

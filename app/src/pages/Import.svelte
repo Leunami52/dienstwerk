@@ -145,7 +145,8 @@
 <article>
   <header><strong>Vorlagen und Format</strong></header>
   <p>Leere Vorlagen: <button class="link" onclick={() => template("services")}>services.csv</button> ·
-    <button class="link" onclick={() => template("venues")}>venues.csv</button>.</p>
+    <button class="link" onclick={() => template("venues")}>venues.csv</button>.
+    Ausführliche Anleitung mit Beispiel: <button class="link" onclick={() => navigate("help", "csv")} data-testid="help-csv-link">Hilfe → CSV-Import</button>.</p>
   <ul>
     <li><strong>Zeichensatz</strong> UTF-8, <strong>Trennzeichen</strong> Strichpunkt <code>;</code> (Komma geht auch), erste Zeile = Spaltennamen.</li>
     <li><strong>Datum</strong> <code>06.01.2025</code> · <strong>Uhrzeit</strong> <code>9:30</code> · <strong>Betrag</strong> <code>20</code>,
