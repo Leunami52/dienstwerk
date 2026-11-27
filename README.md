@@ -149,3 +149,17 @@ uv run pytest
   removes old build artefacts – every dependency, feature or profile change leaves a full set behind, so `target/`
   keeps growing (a clean build of everything is ~5 GB; `scripts/check.sh` points it out above 20 GB). `cargo clean`
   frees it.
+
+## Licence
+
+Copyright (C) 2026 Imanuel Leibovitz
+
+Dienstwerk is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for details.
+
+The bundled Liberation fonts are under the SIL Open Font License 1.1
+(`crates/dienstwerk-pdf/assets/fonts/LICENSE-Liberation-OFL.txt`); libraries keep their own licences, all
+compatible with the GPL (checked by `cargo deny`).
+

@@ -186,5 +186,6 @@ export const api = {
   restoreCheck: (input: RestoreInput) => invoke<RestoreCheck>("restore_check", { input }),
   restoreApply: (input: RestoreInput, overwrite: boolean) => invoke<Note>("restore_apply", { input, overwrite }),
   saveCsvTemplate: (kind: string, path: string) => invoke<Note>("save_csv_template", { kind, path }),
+  licenseText: () => invoke<string>("license_text"),
   mailDraft: (requestIds: string[]) => invoke<MailDraft>("mail_draft", { requestIds }),
 };

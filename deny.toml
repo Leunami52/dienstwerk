@@ -18,7 +18,8 @@ ignore = [
 version = 2
 confidence-threshold = 0.9
 unused-allowed-license = "allow"   # the list covers crates added in later milestones
-# Permissive licenses; MPL-2.0 is file-level copyleft (fine for an application, keep in mind for D10).
+# Licences of dependencies – all compatible with Dienstwerk's GPL-3.0-or-later (decision D10). MPL-2.0 is
+# file-level copyleft and GPL-compatible (none of those crates is marked "Incompatible With Secondary Licenses").
 allow = [
     "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC",
     "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0",

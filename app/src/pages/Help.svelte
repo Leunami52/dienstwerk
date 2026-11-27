@@ -1,6 +1,7 @@
 <script lang="ts">
   // Help inside the app: first steps, what the banners mean, the rules, the CSV guide (no external documents).
   import { onMount, tick } from "svelte";
+  import { api } from "../lib/api";
   import { SERVICE_COLUMNS, VENUE_COLUMNS } from "../lib/csvColumns";
 
   interface Props { section: string | null }
@@ -13,7 +14,12 @@
     ["regeln", "Grenzen und Formulare"],
     ["csv", "Papieraufzeichnungen (CSV) importieren"],
     ["daten", "Wo die Daten liegen"],
+    ["ueber", "Über Dienstwerk und Lizenz"],
   ];
+  let licenseText = $state<string | null>(null);
+  async function showLicense(e: Event): Promise<void> {
+    if ((e.currentTarget as HTMLDetailsElement).open && licenseText === null) licenseText = await api.licenseText();
+  }
 
   function show(id: string): void {
     document.getElementById(`hilfe-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -207,7 +213,25 @@
   </ul>
 </article>
 
+<article id="hilfe-ueber" data-testid="help-about">
+  <header><strong>Über Dienstwerk und Lizenz</strong></header>
+  <p>Dienstwerk – Copyright © 2026 Imanuel Leibovitz</p>
+  <p>Dieses Programm ist freie Software: Sie können es unter den Bedingungen der GNU General Public License, wie von
+    der Free Software Foundation veröffentlicht, weitergeben und/oder verändern, entweder gemäß Version 3 der Lizenz
+    oder (nach Ihrer Wahl) jeder späteren Version.</p>
+  <p>Dieses Programm wird in der Hoffnung verbreitet, dass es nützlich sein wird, aber <strong>ohne jede
+    Gewährleistung</strong>; sogar ohne die implizite Gewährleistung der Marktreife oder der Verwendbarkeit für einen
+    bestimmten Zweck. Einzelheiten stehen in der GNU General Public License.</p>
+  <p class="muted"><small>Die eingebauten Schriften (Liberation) stehen unter der SIL Open Font License 1.1, die
+    verwendeten Bibliotheken unter ihren eigenen, mit der GPL vereinbaren Lizenzen.</small></p>
+  <details ontoggle={showLicense} data-testid="license">
+    <summary>Lizenztext (GNU General Public License, Version 3 – englisch, verbindlich)</summary>
+    {#if licenseText}<pre class="license">{licenseText}</pre>{:else}<p aria-busy="true">Wird geladen …</p>{/if}
+  </details>
+</article>
+
 <style>
+  .license { white-space: pre-wrap; font-size: .8rem; max-height: 30rem; overflow: auto; padding: .8rem; }
   .toc { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-bottom: 1rem; }
   dt { margin-top: .8rem; }
   dd { margin-left: 0; }

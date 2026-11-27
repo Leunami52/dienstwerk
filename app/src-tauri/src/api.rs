@@ -29,6 +29,12 @@ pub fn app_info() -> AppInfo {
     }
 }
 
+/// The full text of Dienstwerk's licence (GNU GPL, version 3) for the help page.
+#[tauri::command]
+pub fn license_text() -> &'static str {
+    include_str!("../../../LICENSE")
+}
+
 /// Whether a data set is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
