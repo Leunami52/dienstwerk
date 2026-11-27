@@ -374,13 +374,29 @@ alternative.**
   `scripts/fetch_forms.sh`. Users get the forms from their parish or the diocese. The git history was purged of
   them on 2026-11-27 (every `.xlsx` ever committed, with git-filter-repo; branch and tags rewritten, Actions
   caches deleted).
-- [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon. All packages ship
+- [x] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon. All packages ship
       the licence texts of the embedded fonts (SIL OFL, `crates/dienstwerk-pdf/assets/fonts/`) and of the crates.
+      *As built:* `scripts/package.sh linux` (Tauri bundler, settings in `app/src-tauri/tauri.bundle.json`); .deb and
+      .rpm also install the command line as `/usr/bin/dienstwerk`; every package has `LICENSE`, the font licence and
+      `THIRD-PARTY-LICENSES.txt` (Rust: `cargo about`; app window: `app/scripts/web-licenses.mjs`, which lists what the
+      build really bundles). The script checks each package (program, command line, licences, no `.xlsx`). Smoke
+      tested: the AppImage and the unpacked .rpm start; the command line works. Note: Debian sorts `2.0.0-alpha.0`
+      after `2.0.0` – only alpha test packages are affected.
 - [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Check that
       "today" uses the Windows time zone (`jiff` needs a time-zone database there: bundle it, B4 used only the
       system zone files available on Linux). Tests: file lock,
       atomic replace and Syncthing on Windows; paths with umlauts.
+      *In progress:* the installer (NSIS, German, per user – no admin rights, WebView2 bootstrapper) is cross-built
+      by `scripts/package.sh windows` and its contents checked. The time-zone database is bundled on Windows
+      (`jiff` feature `tzdb-bundle-platform`). All core, PDF and command-line tests run for Windows under Wine
+      (`scripts/check-windows.sh`, part of `scripts/check.sh`) – they found that publishing failed on Windows
+      ("Access denied": a file was flushed through a read-only handle; fixed with `fsutil::sync_file`). Still open: a
+      run on a real Windows (CI job `windows`, tags / by hand) and installing and starting the installer there.
 - [ ] **E3 Build pipeline** (D6): every tag builds all packages and runs all tests on Linux and Windows.
+      *Changed 2026-11-27 (user: shift the work to the developer's machine):* packages are built locally with
+      `scripts/package.sh` (Windows cross-built); Windows tests also run locally under Wine. CI runs the quick
+      checks on every push; the 1.x comparison, the end-to-end tests and a real-Windows job only for version tags or
+      when started by hand.
 - [ ] **E4 Signing & updates**: not for now (D7); revisit after 2.0.
 - [ ] **E5 Documentation for lay people** (German): installation, first steps, syncing between devices with
       Syncthing, backups, restoring from check-outs.

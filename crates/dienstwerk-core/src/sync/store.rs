@@ -929,7 +929,7 @@ impl Store {
         }
         conn.backup(MAIN_DB, &tmp, None::<fn(rusqlite::backup::Progress)>)?;
         drop(conn);
-        File::open(&tmp)?.sync_all()?;
+        crate::fsutil::sync_file(&tmp)?;
         fs::rename(&tmp, self.canonical_path())?;
         sync_dir(&self.data_dir)?;
         copy_db(&self.working_path(), &self.base_path())?;

@@ -64,11 +64,14 @@ fn form_descriptions_are_present_and_the_forms_themselves_not_in_git() {
     for id in ["linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"] {
         assert!(templates.join(id).join("spec.toml").is_file(), "{id}");
     }
-    let tracked = std::process::Command::new("git")
+    let Ok(tracked) = std::process::Command::new("git")
         .args(["ls-files", "--", "*.xlsx", "*.xls"])
         .current_dir(repo())
         .output()
-        .unwrap();
+    else {
+        eprintln!("skipped: no git here (e.g. the Windows tests under Wine)");
+        return;
+    };
     assert_eq!(
         String::from_utf8_lossy(&tracked.stdout),
         "",

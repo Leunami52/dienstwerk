@@ -1,6 +1,6 @@
 //! Crash-safe file writes: a file is either completely old or completely new, never half written.
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -24,6 +24,12 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> io::Result<()> {
     }
     fs::rename(&tmp, path)?;
     sync_dir(dir)
+}
+
+/// Flush a finished file to disk. Opened for writing: Windows refuses to flush a read-only handle ("Access
+/// denied"), Linux doesn't mind.
+pub fn sync_file(path: &Path) -> io::Result<()> {
+    OpenOptions::new().write(true).open(path)?.sync_all()
 }
 
 /// Make a rename inside `dir` durable (no-op where the platform doesn't support syncing folders).
@@ -52,5 +58,14 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"two");
         let left: Vec<_> = fs::read_dir(path.parent().unwrap()).unwrap().collect();
         assert_eq!(left.len(), 1, "no temporary file left behind");
+    }
+
+    #[test]
+    fn flushes_a_finished_file_without_changing_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.sqlite");
+        fs::write(&path, b"content").unwrap();
+        sync_file(&path).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"content");
     }
 }
