@@ -41,7 +41,11 @@ fn set_up_inspect_export_and_check_out() {
     let (code, out, _) = dienstwerk(root, &["status"]);
     assert_eq!(code, 0);
     assert!(
-        out.contains("Gerät:            Testgerät\n") && out.contains("Schema-Version:   5\n"),
+        out.contains("Gerät:            Testgerät\n")
+            && out.contains(&format!(
+                "Schema-Version:   {}\n",
+                dienstwerk_core::migrations::SCHEMA_VERSION
+            )),
         "{out}"
     );
     let (code, out, _) = dienstwerk(root, &["list"]);
@@ -75,7 +79,12 @@ fn set_up_inspect_export_and_check_out() {
         (code, out.trim()),
         (
             0,
-            format!("dienstwerk {} (Schema 5)", dienstwerk_core_version()).as_str()
+            format!(
+                "dienstwerk {} (Schema {})",
+                dienstwerk_core_version(),
+                dienstwerk_core::migrations::SCHEMA_VERSION
+            )
+            .as_str()
         )
     );
 }

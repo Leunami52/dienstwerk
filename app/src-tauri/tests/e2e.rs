@@ -461,7 +461,8 @@ fn a_second_start_only_focuses_the_running_window() {
     let result = home.path().join("single-instance.txt");
     let script = format!("{{ {script}; }} > {} 2>/dev/null", result.display());
     let mut cmd = Command::new("dbus-run-session");
-    cmd.args(["--", "xvfb-run", "-n", "460", "sh", "-c", &script])
+    // (display 499: the drivers use port / 10, i.e. 450, 451, … – a shared display breaks both tests)
+    cmd.args(["--", "xvfb-run", "-n", "499", "sh", "-c", &script])
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     home.apply(&mut cmd);
@@ -1082,4 +1083,43 @@ fn theme_and_help() {
     w.click("[data-testid=footer-help]");
     let banners = w.wait_text("[data-testid=help-banners]", "Überfällig");
     assert!(banners.contains("Nur-Lese-Modus"), "{banners}");
+}
+
+#[test]
+fn payer_contacts() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4600);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.click("[data-testid=nav-catalog]");
+    w.click("[data-testid=payer-Eidenberg] [data-testid=edit-payer]");
+    w.wait_text("[data-testid=contact]", "Kontakt");
+    w.fill("[data-testid=field-contact_person]", "Muster Maria");
+    w.fill("[data-testid=field-phone]", "0732 000000");
+    // (U+E007 is WebDriver's Enter key: a plain \n is dropped when typing)
+    w.fill("[data-testid=field-address]", "Kirchenplatz 1\u{E007}4000 Musterort");
+    // a wrong address is refused at the field, a list of two is tidied
+    w.fill("[data-testid=field-email]", "pfarre@beispiel");
+    w.click("[data-testid=save-payer]");
+    w.wait_text("#email-help", "gültige E-Mail-Adressen");
+    w.fill("[data-testid=field-email]", "pfarre@beispiel.at; kanzlei@beispiel.at");
+    w.click("[data-testid=save-payer]");
+    w.wait_text("[data-testid=notes]", "Zahler „Eidenberg“ gespeichert.");
+    let row = w.wait_text("[data-testid=payer-Eidenberg]", "Muster Maria");
+    assert!(
+        row.contains("pfarre@beispiel.at, kanzlei@beispiel.at") && row.contains("0732 000000"),
+        "{row}"
+    );
+    let link = w.eval("return document.querySelector('[data-testid=payer-Eidenberg] [data-testid=email-link]').href;");
+    assert_eq!(link, "mailto:pfarre%40beispiel.at");
+    w.screenshot("d2-payers");
+    // kept when editing again
+    w.click("[data-testid=payer-Eidenberg] [data-testid=edit-payer]");
+    w.wait_text("[data-testid=contact]", "Kontakt");
+    let address = w.eval("return document.querySelector('[data-testid=field-address]').value;");
+    assert_eq!(address, "Kirchenplatz 1\n4000 Musterort");
+    w.screenshot("d2-payer-edit");
 }

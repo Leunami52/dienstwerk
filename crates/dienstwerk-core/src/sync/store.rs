@@ -120,6 +120,9 @@ pub struct Store {
     pub read_only: bool,
     /// Seconds before an unknown history snapshot counts as lost (tests set 0).
     pub orphan_grace_seconds: i64,
+    /// Schema this store migrates to and accepts – [`SCHEMA_VERSION`]; the interop tests set 1.x's schema to
+    /// check that the sync format still works together with the Python version.
+    pub schema: u32,
     state: State,
     exporter: Option<Exporter>,
     lock: File,
@@ -210,6 +213,7 @@ impl Store {
             messages: Vec::new(),
             read_only: false,
             orphan_grace_seconds: ORPHAN_GRACE_SECONDS,
+            schema: SCHEMA_VERSION,
             state,
             exporter: Some(Box::new(|conn, dir| {
                 crate::io::exports::write_all(conn, dir).map(|_| ())
@@ -367,10 +371,10 @@ impl Store {
                 )));
             }
         }
-        if schema > SCHEMA_VERSION {
+        if schema > self.schema {
             return Err(DbError::SchemaTooNew {
                 found: schema,
-                supported: SCHEMA_VERSION,
+                supported: self.schema,
             }
             .into());
         }
@@ -438,7 +442,7 @@ impl Store {
         fs::create_dir_all(&self.data_dir)?;
         self.backup_local_dbs()?;
         let mut conn = db::connect(&self.working_path())?;
-        db::migrate(&conn)?;
+        db::migrate_to(&conn, self.schema)?;
         db::transaction(&mut conn, |tx| -> std::result::Result<(), DbError> {
             set_meta(tx, "app_id", Some(APP_ID))?;
             set_meta(tx, "dataset_id", Some(&new_id()))?;
@@ -530,23 +534,21 @@ impl Store {
 
     fn migrate_working(&mut self) -> Result<()> {
         let version = db::schema_version(&db::connect(&self.working_path())?)?;
-        if version > SCHEMA_VERSION {
+        if version > self.schema {
             return Err(DbError::SchemaTooNew {
                 found: version,
-                supported: SCHEMA_VERSION,
+                supported: self.schema,
             }
             .into());
         }
         self.adopt_legacy_app_id()?;
-        if version == SCHEMA_VERSION {
+        if version == self.schema {
             return Ok(());
         }
         self.snapshot(&format!("pre-migration-v{version}"))?;
-        db::migrate(&db::connect(&self.working_path())?)?;
+        db::migrate_to(&db::connect(&self.working_path())?, self.schema)?;
         self.set_dirty(true)?;
-        self.msg(format!(
-            "Datenbestand auf Schema-Version {SCHEMA_VERSION} aktualisiert."
-        ));
+        self.msg(format!("Datenbestand auf Schema-Version {} aktualisiert.", self.schema));
         Ok(())
     }
 
@@ -766,7 +768,7 @@ impl Store {
         copy_db(incoming, &other)?; // `incoming` may become the new base; keep it unmodified
         let oc = db::connect(&other)?;
         let mut wc = db::connect(&self.working_path())?;
-        db::migrate(&oc)?;
+        db::migrate_to(&oc, self.schema)?;
         let graph = Graph::load(&[&wc, &oc])?;
         let mine = get_meta(&wc, "generation")?.filter(|g| !g.is_empty());
         let theirs = get_meta(&oc, "generation")?.filter(|g| !g.is_empty());
@@ -776,7 +778,7 @@ impl Store {
         };
         let bc = base_path.map(|p| db::connect(&p)).transpose()?;
         if let Some(bc) = &bc {
-            db::migrate(bc)?;
+            db::migrate_to(bc, self.schema)?;
         }
         let report = merge3(bc.as_ref(), &mut wc, &oc, &self.device.name, source)?;
         for line in report.summary() {

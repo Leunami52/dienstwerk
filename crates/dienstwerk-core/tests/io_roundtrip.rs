@@ -494,7 +494,14 @@ fn json_export_is_byte_identical_to_pythons() {
 #[test]
 fn every_released_export_restores_losslessly() {
     let dir = tempfile::tempdir().unwrap();
-    for version in 3..=dienstwerk_core::migrations::SCHEMA_VERSION {
+    let released = (3..=dienstwerk_core::migrations::SCHEMA_VERSION)
+        .filter(|v| fixtures().join(format!("export_v{v}.json")).is_file())
+        .collect::<Vec<u32>>();
+    assert!(
+        released.contains(&dienstwerk_core::migrations::SCHEMA_VERSION_1X),
+        "{released:?}"
+    );
+    for version in released {
         let expected: Value = serde_json::from_str(
             &std::fs::read_to_string(fixtures().join(format!("expected_v{version}.json"))).unwrap(),
         )

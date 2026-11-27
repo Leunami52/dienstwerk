@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use dienstwerk_core::db::{self, TABLES};
-use dienstwerk_core::migrations::SCHEMA_VERSION;
+use dienstwerk_core::migrations::{SCHEMA_VERSION, SCHEMA_VERSION_1X};
 use dienstwerk_core::model::{
     Checkout, CheckoutItem, GenerationLog, MergeLog, PayRequest, Payer, Payment, RequestItem, Service, ServiceView,
     Setting, Venue, load_all,
@@ -78,9 +78,21 @@ fn schema_sql(conn: &rusqlite::Connection) -> Vec<(String, String, Option<String
 #[test]
 fn there_is_a_fixture_for_the_current_schema() {
     assert!(
-        versions().contains(&SCHEMA_VERSION),
-        "fixture for schema {SCHEMA_VERSION} missing"
+        versions().contains(&SCHEMA_VERSION_1X),
+        "fixture of 1.x's schema missing"
     );
+    // Pre-releases (2.0.0-alpha…) may still change their new schema; a release must freeze a sample of it.
+    if !dienstwerk_core::VERSION.contains('-') {
+        assert!(
+            versions().contains(&SCHEMA_VERSION),
+            "release {}: freeze tests/fixtures/schema_v{SCHEMA_VERSION}.sqlite first",
+            dienstwerk_core::VERSION
+        );
+    }
+}
+
+fn newest_fixture() -> u32 {
+    *versions().last().unwrap()
 }
 
 #[test]
@@ -153,21 +165,31 @@ fn every_stored_value_reads_into_the_typed_models() {
 #[test]
 fn rust_migrations_produce_exactly_the_schema_python_writes() {
     let dir = tempfile::tempdir().unwrap();
-    let reference = db::connect(&copy_of(SCHEMA_VERSION, dir.path())).unwrap(); // created by Python's migrate()
+    // up to 1.x's schema: identical to what Python's migrate() created
+    let reference = db::connect(&copy_of(SCHEMA_VERSION_1X, dir.path())).unwrap();
+    let fresh_1x = db::connect(&dir.path().join("fresh-1x.sqlite")).unwrap();
+    db::migrate_to(&fresh_1x, SCHEMA_VERSION_1X).unwrap();
+    assert_eq!(schema_sql(&fresh_1x), schema_sql(&reference));
+    // beyond (2.0 only): the same schema whichever version a database started from
     let fresh = db::connect(&dir.path().join("fresh.sqlite")).unwrap();
     db::migrate(&fresh).unwrap();
-    assert_eq!(schema_sql(&fresh), schema_sql(&reference));
     for version in versions() {
         let conn = db::connect(&copy_of(version, dir.path())).unwrap();
+        db::migrate_to(&conn, SCHEMA_VERSION_1X).unwrap();
+        assert_eq!(
+            schema_sql(&conn),
+            schema_sql(&reference),
+            "v{version} migrated by Rust to 1.x's schema"
+        );
         db::migrate(&conn).unwrap();
-        assert_eq!(schema_sql(&conn), schema_sql(&reference), "v{version} migrated by Rust");
+        assert_eq!(schema_sql(&conn), schema_sql(&fresh), "v{version} migrated by Rust");
     }
 }
 
 #[test]
 fn the_newest_sample_contains_all_form_types() {
     let dir = tempfile::tempdir().unwrap();
-    let conn = db::connect(&copy_of(SCHEMA_VERSION, dir.path())).unwrap();
+    let conn = db::connect(&copy_of(newest_fixture(), dir.path())).unwrap();
     let requests = load_all::<PayRequest>(&conn).unwrap();
     let mut types: Vec<&str> = requests.iter().map(|r| r.form_type.as_str()).collect();
     types.sort_unstable();

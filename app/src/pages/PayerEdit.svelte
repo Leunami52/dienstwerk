@@ -5,6 +5,7 @@
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes } from "../lib/notes.svelte";
   import { navigate } from "../lib/router.svelte";
+  import EmailLinks from "../components/EmailLinks.svelte";
   import Field from "../components/Field.svelte";
 
   interface Props {
@@ -13,7 +14,10 @@
   let { id }: Props = $props();
   const isNew = $derived(id === "new");
 
-  let form = $state<PayerFormDto>({ short_name: "", name: "", parent_id: "", default_fee: "", note: "", active: true });
+  let form = $state<PayerFormDto>({
+    short_name: "", name: "", parent_id: "", default_fee: "", note: "", active: true,
+    contact_person: "", email: "", phone: "", address: "",
+  });
   let others = $state<PayerItem[]>([]);
   let errors = $state<Record<string, string>>({});
   let loaded = $state(false);
@@ -23,7 +27,12 @@
       const c = await api.getCatalog();
       others = c.payers.filter((p) => p.id !== id);
       const p = c.payers.find((x) => x.id === id);
-      if (p) form = { short_name: p.short_name, name: p.name, parent_id: p.parent_id, default_fee: p.fee, note: p.note, active: p.active };
+      if (p) {
+        form = {
+          short_name: p.short_name, name: p.name, parent_id: p.parent_id, default_fee: p.fee, note: p.note, active: p.active,
+          contact_person: p.contact_person, email: p.email, phone: p.phone, address: p.address,
+        };
+      }
       loaded = true;
     } catch (e) {
       reportError(e);
@@ -72,7 +81,20 @@
     </label>
     <Field label="Betrag (€)" name="default_fee" bind:value={form.default_fee} inputmode="decimal" error={errors["default_fee"]}
       hint="Vorgabe für Orte dieses Zahlers ohne eigenen Betrag" />
-    <Field label="Notiz" name="note" bind:value={form.note} />
+    <fieldset class="contact" data-testid="contact">
+      <legend>Kontakt <small class="muted">– wohin Anforderungen gehen</small></legend>
+      <div class="grid">
+        <Field label="Ansprechperson" name="contact_person" bind:value={form.contact_person} hint="z. B. Pfarrsekretärin" />
+        <Field label="Telefon" name="phone" bind:value={form.phone} />
+      </div>
+      <Field label="E-Mail" name="email" bind:value={form.email} error={errors["email"]}
+        hint="mehrere Adressen mit Komma trennen" />
+      {#if form.email && !errors["email"]}<p class="email-links"><EmailLinks addresses={form.email} /></p>{/if}
+      <label>Anschrift
+        <textarea bind:value={form.address} rows="3" data-testid="field-address"></textarea>
+      </label>
+    </fieldset>
+    <Field label="Notiz" name="note" bind:value={form.note} hint="z. B. Öffnungszeiten der Pfarrkanzlei" />
     {#if !isNew}
       <label><input type="checkbox" bind:checked={form.active} /> aktiv</label>
     {/if}
@@ -85,3 +107,8 @@
     </div>
   </form>
 {/if}
+
+<style>
+  .contact { margin-bottom: var(--pico-spacing); }
+  .email-links { margin-top: -.5rem; }
+</style>

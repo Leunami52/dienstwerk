@@ -47,6 +47,11 @@ pub struct PayerItem {
     pub venue_count: i64,
     #[ts(type = "number")]
     pub uses: i64,
+    pub contact_person: String,
+    /// One or more addresses, separated by commas.
+    pub email: String,
+    pub phone: String,
+    pub address: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -94,6 +99,10 @@ pub fn get_catalog(state: State<'_, AppState>) -> ApiResult<Catalog> {
                     active: p.active,
                     venue_count: p.venue_count,
                     uses: p.uses,
+                    contact_person: p.contact.person.unwrap_or_default(),
+                    email: p.contact.email.unwrap_or_default(),
+                    phone: p.contact.phone.unwrap_or_default(),
+                    address: p.contact.address.unwrap_or_default(),
                 })
                 .collect();
             Ok(Catalog { venues, payers })
@@ -188,6 +197,10 @@ pub struct PayerFormDto {
     pub default_fee: String,
     pub note: String,
     pub active: bool,
+    pub contact_person: String,
+    pub email: String,
+    pub phone: String,
+    pub address: String,
 }
 
 #[tauri::command]
@@ -201,6 +214,10 @@ pub fn save_payer(state: State<'_, AppState>, form: PayerFormDto, id: Option<Str
             default_fee: form.default_fee,
             note: form.note,
             active: form.active,
+            contact_person: form.contact_person,
+            email: form.email,
+            phone: form.phone,
+            address: form.address,
         };
         let id = id.filter(|i| !i.is_empty());
         state.with_store(|store| {

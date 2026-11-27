@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use dienstwerk_core::migrations::{MIGRATIONS, SCHEMA_VERSION};
+use dienstwerk_core::migrations::{MIGRATIONS, SCHEMA_VERSION_1X};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -23,14 +23,30 @@ fn file_names(dir: &Path, suffix: &str) -> BTreeSet<String> {
 #[test]
 fn every_python_migration_is_embedded() {
     let on_disk = file_names(&repo().join("src/dienstwerk/db/migrations"), ".sql");
-    let embedded: BTreeSet<String> = MIGRATIONS.iter().map(|m| m.name.to_owned()).collect();
+    let embedded: BTreeSet<String> = MIGRATIONS
+        .iter()
+        .filter(|m| m.number <= SCHEMA_VERSION_1X)
+        .map(|m| m.name.to_owned())
+        .collect();
+    assert_eq!(on_disk, embedded);
+}
+
+#[test]
+fn every_2_0_migration_is_embedded() {
+    let on_disk = file_names(&repo().join("crates/dienstwerk-core/migrations"), ".sql");
+    let embedded: BTreeSet<String> = MIGRATIONS
+        .iter()
+        .filter(|m| m.number > SCHEMA_VERSION_1X)
+        .map(|m| m.name.to_owned())
+        .collect();
     assert_eq!(on_disk, embedded);
 }
 
 #[test]
 fn frozen_sample_data_exists_for_every_released_schema() {
+    // (a 2.0 release adds its own – checked by fixtures_compat::there_is_a_fixture_for_the_current_schema)
     let fixtures = repo().join("tests/fixtures");
-    for version in 3..=SCHEMA_VERSION {
+    for version in 3..=SCHEMA_VERSION_1X {
         for name in [
             format!("schema_v{version}.sqlite"),
             format!("export_v{version}.json"),

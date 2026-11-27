@@ -15,6 +15,7 @@ use serde_json::Value;
 
 #[path = "interop/shared.rs"]
 mod shared;
+use dienstwerk_core::migrations::{SCHEMA_VERSION, SCHEMA_VERSION_1X};
 use shared::{python_built_database, repo};
 
 fn python(command: &str, data: &Path, state: &Path, device: &str, extra: &[&str]) -> Value {
@@ -39,7 +40,15 @@ fn python(command: &str, data: &Path, state: &Path, device: &str, extra: &[&str]
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
+/// A Rust store at 1.x's schema: the sync format itself must still work together with the Python version.
 fn rust_store(data: &Path, state: &Path, device: &str) -> Store {
+    let mut store = rust_store_2_0(data, state, device);
+    store.schema = SCHEMA_VERSION_1X;
+    store
+}
+
+/// A Rust store as 2.0 runs it (newest schema).
+fn rust_store_2_0(data: &Path, state: &Path, device: &str) -> Store {
     let mut store = Store::new(
         data,
         state,
@@ -209,6 +218,77 @@ fn python_and_rust_share_a_folder_and_a_device() {
     let py = python("open", &folder_b, &py_state, "py", &[]);
     assert_eq!(notes(&py).len(), 7);
     assert!(notes(&py).contains(&"R4 on Python's device".to_owned()));
+}
+
+#[test]
+fn a_1x_data_set_is_upgraded_by_2_0_and_then_read_only_for_1x() {
+    if std::env::var("DIENSTWERK_INTEROP").as_deref() != Ok("1") {
+        eprintln!("skipped (set DIENSTWERK_INTEROP=1 to run against the Python version)");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("Daten");
+    let canonical = folder.join("dienstwerk.sqlite");
+    let schema_of =
+        |path: &Path| dienstwerk_core::db::schema_version(&dienstwerk_core::db::connect(path).unwrap()).unwrap();
+    let (laptop, py_state) = (tmp.path().join("state-laptop"), tmp.path().join("state-py"));
+
+    // A 1.x data set used by two 1.x devices.
+    {
+        let mut r = rust_store(&folder, &laptop, "laptop");
+        r.create_new().unwrap();
+        rust_add(&mut r, "2026-01-06", "R1");
+    }
+    let py = python("join", &folder, &py_state, "py", &[]);
+    assert_eq!(py["error"], Value::Null, "{py}");
+    let py = python("add", &folder, &py_state, "py", &["2026-01-13", "P1"]);
+    assert_eq!(
+        (notes(&py), py["error"].clone()),
+        (vec!["P1".to_owned(), "R1".to_owned()], Value::Null)
+    );
+    assert_eq!(schema_of(&canonical), SCHEMA_VERSION_1X);
+
+    // The laptop switches to 2.0: its copy is upgraded (with a snapshot first), nothing is lost.
+    {
+        let mut r = rust_store_2_0(&folder, &laptop, "laptop");
+        r.open().unwrap();
+        assert!(
+            r.messages
+                .iter()
+                .any(|m| m == &format!("Datenbestand auf Schema-Version {SCHEMA_VERSION} aktualisiert.")),
+            "{:?}",
+            r.messages
+        );
+        rust_add(&mut r, "2026-01-20", "R2 with 2.0");
+        assert_eq!(rust_services(&r).len(), 3);
+    }
+    assert_eq!(schema_of(&canonical), SCHEMA_VERSION);
+
+    // 1.x may still read (its last copy), but changes nothing in the data folder.
+    let before = fs::read(&canonical).unwrap();
+    let py = python("open", &folder, &py_state, "py", &[]);
+    assert_eq!(py["read_only"], true, "{py}");
+    assert!(notes(&py).contains(&"P1".to_owned()));
+    let py = python("add", &folder, &py_state, "py", &["2026-01-27", "P2"]);
+    assert!(
+        py["error"].as_str().is_some_and(|e| e.contains("Nur-Lese-Modus")),
+        "{py}"
+    );
+    assert_eq!(fs::read(&canonical).unwrap(), before, "1.x changed the data set");
+
+    // A new 1.x device can't join it at all.
+    let py = python("join", &folder, &tmp.path().join("state-new"), "new", &[]);
+    assert!(py["error"].is_string(), "{py}");
+    assert_eq!(fs::read(&canonical).unwrap(), before);
+
+    // 2.0 still has everything.
+    let r = {
+        let mut r = rust_store_2_0(&folder, &laptop, "laptop");
+        r.open().unwrap();
+        r
+    };
+    let services: Vec<String> = rust_services(&r).into_iter().filter_map(|s| s.2).collect();
+    assert_eq!(services, ["R1", "P1", "R2 with 2.0"]);
 }
 
 // ---------------------------------------------------------------- business logic: same results as Python

@@ -180,3 +180,68 @@ fn payer_cycle_is_rejected() {
         Some("Musterort")
     );
 }
+
+#[test]
+fn payer_contacts_are_saved_and_e_mail_addresses_checked() {
+    let (conn, _) = setup();
+    let id = payer_id(&conn, "Eidenberg");
+    let form = PayerForm {
+        short_name: "Eidenberg".into(),
+        name: "Pfarrteilgemeinde Eidenberg".into(),
+        active: true,
+        contact_person: " Muster Maria ".into(),
+        email: "pfarre@beispiel.at;  kanzlei@beispiel.at ".into(),
+        phone: "0732 000000".into(),
+        address: "Kirchenplatz 1\n4000 Musterort".into(),
+        note: "Pfarrbüro Di und Do".into(),
+        ..PayerForm::default()
+    };
+    places::save_payer(&conn, &form, Some(&id)).unwrap().unwrap();
+    let payer = places::payers(&conn).unwrap().into_iter().find(|p| p.id == id).unwrap();
+    assert_eq!(payer.contact.person.as_deref(), Some("Muster Maria"));
+    assert_eq!(
+        payer.contact.email.as_deref(),
+        Some("pfarre@beispiel.at, kanzlei@beispiel.at")
+    );
+    assert_eq!(payer.contact.phone.as_deref(), Some("0732 000000"));
+    assert_eq!(payer.contact.address.as_deref(), Some("Kirchenplatz 1\n4000 Musterort"));
+    assert_eq!(payer.note.as_deref(), Some("Pfarrbüro Di und Do"));
+
+    // empty fields are stored as empty (NULL), wrong addresses are refused
+    let cleared = PayerForm {
+        email: String::new(),
+        contact_person: String::new(),
+        ..form.clone()
+    };
+    places::save_payer(&conn, &cleared, Some(&id)).unwrap().unwrap();
+    let payer = places::payers(&conn).unwrap().into_iter().find(|p| p.id == id).unwrap();
+    assert_eq!((payer.contact.email, payer.contact.person), (None, None));
+    for wrong in [
+        "pfarre",
+        "pfarre@beispiel",
+        "a@b.at, @b.at",
+        "zwei worte@b.at",
+        "a@@b.at",
+        "a@b.",
+    ] {
+        let errors = places::save_payer(
+            &conn,
+            &PayerForm {
+                email: wrong.into(),
+                ..form.clone()
+            },
+            Some(&id),
+        )
+        .unwrap()
+        .unwrap_err();
+        assert!(errors.contains_key("email"), "{wrong}");
+    }
+}
+
+#[test]
+fn e_mail_lists_are_tidied() {
+    assert_eq!(places::email_list(""), Some(String::new()));
+    assert_eq!(places::email_list(" a@b.at "), Some("a@b.at".to_owned()));
+    assert_eq!(places::email_list("a@b.at;c@d.at,"), Some("a@b.at, c@d.at".to_owned()));
+    assert_eq!(places::email_list("a@b"), None);
+}
