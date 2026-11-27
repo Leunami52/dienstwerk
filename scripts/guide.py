@@ -1,6 +1,6 @@
 """The German guide for users (docs/anleitung/*.md, ROADMAP E5) as a PDF.
 
-    uv run --with markdown python scripts/guide.py OUT.pdf [VERSION]
+    uv run --no-project --with markdown --with weasyprint python scripts/guide.py OUT.pdf [VERSION]
 
 The chapters are rendered in file-name order with the Liberation fonts the project ships (same look everywhere);
 scripts/package.sh puts the PDF next to the packages and into them.

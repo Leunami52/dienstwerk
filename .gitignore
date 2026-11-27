@@ -7,7 +7,7 @@ dist/
 
 # Never commit: personal data (filled forms, profile.toml) – and the diocese's request forms, which are not ours
 # to distribute: every user adds them once (Einstellungen → Formularvorlagen); developers keep them at
-# src/dienstwerk/forms/templates/<id>/template.xlsx.
+# crates/dienstwerk-core/forms/<id>/template.xlsx.
 *.xlsx
 profile.toml
 

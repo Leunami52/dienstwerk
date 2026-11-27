@@ -1,5 +1,5 @@
 {
- "app_version": "2.0.0-alpha.0",
+ "app_version": "2.0.0",
  "dataset_id": "fixture",
  "format": "dienstwerk-export",
  "format_version": 1,
@@ -648,17 +648,17 @@
    },
    {
     "key": "mail.body",
-    "updated_at": "2026-11-27T17:41:26.453Z",
+    "updated_at": "2026-11-27T18:03:45.078Z",
     "value": "\"Grüß Gott,\\n\\nanbei das {form} für {period}.\\n\\n{given_name} {surname}\""
    },
    {
     "key": "mail.subject",
-    "updated_at": "2026-11-27T17:41:26.423Z",
+    "updated_at": "2026-11-27T18:03:45.055Z",
     "value": "\"{surname} - Freiwilligenpauschale - {payer_short} - {period}\""
    },
    {
     "key": "mail.subjects",
-    "updated_at": "2026-11-27T17:41:26.393Z",
+    "updated_at": "2026-11-27T18:03:45.031Z",
     "value": "[\"{payer_short} – {period}\",\"{surname} - Freiwilligenpauschale - {payer_short} - {period}\"]"
    }
   ],

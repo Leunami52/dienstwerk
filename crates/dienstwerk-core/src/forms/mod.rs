@@ -39,14 +39,7 @@ pub fn template_for(form_type: FormType) -> &'static str {
 
 macro_rules! spec {
     ($id:literal) => {
-        (
-            $id,
-            include_str!(concat!(
-                "../../../../src/dienstwerk/forms/templates/",
-                $id,
-                "/spec.toml"
-            )),
-        )
+        ($id, include_str!(concat!("../../forms/", $id, "/spec.toml")))
     };
 }
 
@@ -399,7 +392,7 @@ mod tests {
 
     /// The forms of the developer's working copy (not in git); `None` (test skipped) where they are missing.
     fn local_forms() -> Option<Vec<PathBuf>> {
-        let dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/dienstwerk/forms/templates")];
+        let dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("forms")];
         let complete = template_status(&dirs).unwrap().iter().all(|t| t.found.is_some());
         if !complete {
             eprintln!("skipped: the diocese's form templates are not here (they are not distributed)");

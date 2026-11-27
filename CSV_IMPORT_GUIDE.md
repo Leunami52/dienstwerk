@@ -154,10 +154,9 @@ Result:
 
 ## 7. Importing
 
-**In the web UI** (`dienstwerk serve` → *Import*): choose the file(s) and click *Prüfen*. You get every
-error, warning and note with its line number, and nothing is saved yet. If there are no errors, *Jetzt
-importieren* imports everything (all or nothing; a backup is made first). Empty templates can be downloaded
-on the same page.
+**In the app** (*Mehr → Import*): choose the file(s) and click *Prüfen*. You get every error, warning and note
+with its line number, and nothing is saved yet. If there are no errors, *Importieren* imports everything (all or
+nothing; a backup is made first). Empty templates can be saved on the same page.
 
 **On the command line**, the same in two steps:
 

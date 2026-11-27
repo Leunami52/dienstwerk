@@ -21,24 +21,9 @@ fn file_names(dir: &Path, suffix: &str) -> BTreeSet<String> {
 }
 
 #[test]
-fn every_python_migration_is_embedded() {
-    let on_disk = file_names(&repo().join("src/dienstwerk/db/migrations"), ".sql");
-    let embedded: BTreeSet<String> = MIGRATIONS
-        .iter()
-        .filter(|m| m.number <= SCHEMA_VERSION_1X)
-        .map(|m| m.name.to_owned())
-        .collect();
-    assert_eq!(on_disk, embedded);
-}
-
-#[test]
-fn every_2_0_migration_is_embedded() {
+fn every_migration_file_is_embedded() {
     let on_disk = file_names(&repo().join("crates/dienstwerk-core/migrations"), ".sql");
-    let embedded: BTreeSet<String> = MIGRATIONS
-        .iter()
-        .filter(|m| m.number > SCHEMA_VERSION_1X)
-        .map(|m| m.name.to_owned())
-        .collect();
+    let embedded: BTreeSet<String> = MIGRATIONS.iter().map(|m| m.name.to_owned()).collect();
     assert_eq!(on_disk, embedded);
 }
 
@@ -60,7 +45,7 @@ fn frozen_sample_data_exists_for_every_released_schema() {
 #[test]
 fn form_descriptions_are_present_and_the_forms_themselves_not_in_git() {
     // the forms belong to the diocese: only their descriptions are part of Dienstwerk
-    let templates = repo().join("src/dienstwerk/forms/templates");
+    let templates = repo().join("crates/dienstwerk-core/forms");
     for id in ["linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"] {
         assert!(templates.join(id).join("spec.toml").is_file(), "{id}");
     }

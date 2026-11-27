@@ -1,0 +1,30 @@
+# Diözese Linz – "QUARTALS-Aufzeichnung … kleines Freiwilligenpauschale", 1–8 Tage (template as of 12/2024).
+# Never edit; a new template version gets its own directory.
+id = "linz_kfp_q_v1"
+name = "Quartals-Aufzeichnung kleines Freiwilligenpauschale, 1–8 Tage (Diözese Linz, Stand 12/2024)"
+sha256 = "ce801fd7a14eb5ec348d495ec0529b513dac23fe84eebfc5dcc24ca84ec93e16"
+layout = "quarter"
+sheet = "xl/worksheets/sheet1.xml"
+vml = "xl/drawings/vmlDrawing1.vml"
+max_day_cents = 3000            # data validation of the amount cells
+
+[cells]
+name = "E3"
+svnr = "E4"
+birth_date = "U4"
+address = "E6"
+activity = "B9"
+total = "M15"
+iban = "E26"
+bic = "E28"
+sign_date = "B31"
+signature = "Q31"
+
+[rows]                          # one row per day, filled in this order (left column, then right column)
+dates = ["B11", "B12", "B13", "B14", "O11", "O12", "O13", "O14"]
+amounts = ["D11", "D12", "D13", "D14", "V11", "V12", "V13", "V14"]
+
+[checkboxes]
+confirmation = { ctrl = "xl/ctrlProps/ctrlProp4.xml", shape = "Kontrollkästchen_x0020_22" }
+cash = { ctrl = "xl/ctrlProps/ctrlProp2.xml", shape = "Kontrollkästchen_x0020_26" }
+transfer = { ctrl = "xl/ctrlProps/ctrlProp3.xml", shape = "Kontrollkästchen_x0020_27" }

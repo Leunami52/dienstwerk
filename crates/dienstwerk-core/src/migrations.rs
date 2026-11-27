@@ -1,8 +1,8 @@
-//! Schema migrations, embedded at compile time: 1–5 are the numbered SQL files of the Python version (1.x stays at
-//! schema 5), from 6 on they live in `crates/dienstwerk-core/migrations/` (2.0 only).
+//! Schema migrations, embedded at compile time from `crates/dienstwerk-core/migrations/`: 1–5 are those of the
+//! Python version 1.x (archived in `archive/python-1.x/`; it stays at schema 5), from 6 on 2.0's own.
 //!
-//! Released migration files are never edited; a new schema version is a new file. Adding a file on the Python
-//! side without listing it here makes the test `every_python_migration_is_embedded` fail.
+//! Released migration files are never edited; a new schema version is a new file. A file there that is not
+//! listed here makes the test `every_migration_file_is_embedded` fail.
 
 /// One migration: its number (= schema version after applying it), file name and SQL text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,13 +14,6 @@ pub struct Migration {
 
 macro_rules! migration {
     ($number:literal, $name:literal) => {
-        Migration {
-            number: $number,
-            name: $name,
-            sql: include_str!(concat!("../../../src/dienstwerk/db/migrations/", $name)),
-        }
-    };
-    (2.0, $number:literal, $name:literal) => {
         Migration {
             number: $number,
             name: $name,
@@ -36,7 +29,7 @@ pub const MIGRATIONS: &[Migration] = &[
     migration!(3, "0003_cash_settlement.sql"),
     migration!(4, "0004_quarterly_forms.sql"),
     migration!(5, "0005_twoday_forms.sql"),
-    migration!(2.0, 6, "0006_payer_contacts.sql"),
+    migration!(6, "0006_payer_contacts.sql"),
 ];
 
 /// Schema version a fully migrated database has.

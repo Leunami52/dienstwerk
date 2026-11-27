@@ -4,6 +4,11 @@ A personal system for tracking paid church services (organ duty), payment reques
 received payments, with archival check-outs and automatic generation of the Diözese Linz
 "kleines Freiwilligenpauschale" monthly form.
 
+> **Note (2.0):** this document describes the design as built for 1.x (Python, `src/dienstwerk/…` – now in
+> `archive/python-1.x/`). Dienstwerk 2.0 ports it to Rust and a desktop app with the same data model, sync and
+> rules; what 2.0 changed or added is recorded in [ROADMAP.md](ROADMAP.md) (decisions D1–D11 and the as-built
+> notes of every milestone).
+
 Status: **v1.2** (2026-11-26, schema version 5): rename to Dienstwerk (§9.1), form rules (§8.5), two-day forms (§8.1), file names per form type, server ends with the browser (§8.6). **v1.1** (2026-11-26, schema version 4): quarterly forms, quarter reminders, per-payer limits, German date/time input. v1.0 released 2026-11-24 (schema 3); decisions recorded in §12. Renamed from "Dienstbuch" to **Dienstwerk** on 2026-11-26 (see §9.1).
 
 ---

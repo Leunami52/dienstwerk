@@ -842,7 +842,7 @@ fn local_form_files() -> Option<Vec<PathBuf>> {
         .iter()
         .map(|id| {
             repo()
-                .join("src/dienstwerk/forms/templates")
+                .join("crates/dienstwerk-core/forms")
                 .join(id)
                 .join("template.xlsx")
         })
