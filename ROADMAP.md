@@ -304,6 +304,11 @@ alternative.**
       change with open services, parish without cycles, delete only when unused). The logic of the 1.x web views
       moved into the core (`domain::entry`, `domain::places`) with ported tests. Build fix: the app crate is a
       plain Rust library (the mobile crate types filled the CI disk) and debug info is line tables only.
+      C4b done – requests (list with status tabs; detail with submit / take back / void / regenerate, open the
+      file or show it in its folder; new requests: selection with form mode, emergency and blocked services,
+      preview with file names and daily-limit fixes, generation, "filled out by hand") and payments (list,
+      bulk payment from grouped candidates, editing, adding and moving services, taking one out, "set amount to
+      sum", delete), on top of the existing core functions.
 - [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.
 - [ ] **C6 Help in the app**: CSV guide, first steps, what the banners mean – no external documents needed.
 

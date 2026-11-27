@@ -6,7 +6,9 @@
 mod api;
 mod datasets;
 mod error;
+mod payments;
 mod places;
+mod requests;
 mod services;
 mod session;
 mod wizard;
@@ -96,6 +98,25 @@ pub fn run() {
             places::delete_venue,
             places::save_payer,
             places::delete_payer,
+            requests::list_requests,
+            requests::request_detail,
+            requests::submit_request,
+            requests::unsubmit_request,
+            requests::void_request,
+            requests::regenerate_request,
+            requests::request_selection,
+            requests::request_preview,
+            requests::generate_requests,
+            requests::mark_manual,
+            requests::resolve_day_limit,
+            payments::list_payments,
+            payments::payment_candidates,
+            payments::create_payment,
+            payments::payment_detail,
+            payments::update_payment,
+            payments::add_to_payment,
+            payments::match_payment_amount,
+            payments::unlink_from_payment,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
