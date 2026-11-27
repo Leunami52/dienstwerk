@@ -5,10 +5,14 @@
   import { navigate, route } from "./lib/router.svelte";
   import Wizard from "./components/Wizard.svelte";
   import Datasets from "./pages/Datasets.svelte";
+  import ServiceEdit from "./pages/ServiceEdit.svelte";
+  import Services from "./pages/Services.svelte";
+  import Trash from "./pages/Trash.svelte";
+  import Notes from "./components/Notes.svelte";
+  import { addNote } from "./lib/notes.svelte";
 
   let info = $state<AppInfo | null>(null);
   let status = $state<Status | null>(null);
-  let notes = $state<string[]>([]);
   // shown on the first start, and kept until its last step even after the data set exists
   let wizard = $state(false);
 
@@ -16,7 +20,7 @@
 
   function takeStatus(next: Status): void {
     status = next;
-    notes = [...notes, ...next.messages];
+    for (const m of next.messages) addNote("info", m);
   }
 
   async function refresh(): Promise<void> {
@@ -45,15 +49,20 @@
 <header class="container" class:test-data={testData}>
   <nav>
     <ul>
-      <li><button class="link brand" onclick={() => navigate("home")}><strong>Dienstwerk</strong></button></li>
+      <li><button class="link brand" onclick={() => navigate("services")}><strong>Dienstwerk</strong></button></li>
+      {#if status?.dataset}<li class="muted dataset-name" data-testid="dataset-label">{status.dataset.label}</li>{/if}
       {#if testData}<li><span class="badge badge-test" data-testid="test-badge">Testdaten</span></li>{/if}
     </ul>
     {#if !wizard && status && status.state !== "not_configured"}
       <ul>
+        {#if status.state === "ready"}
+          <li><button class="link" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
+            onclick={() => navigate("services")} data-testid="nav-services">Dienste</button></li>
+        {/if}
         <li>
           <button class="link" aria-current={route.page === "datasets" ? "page" : undefined}
             onclick={() => navigate("datasets")} data-testid="nav-datasets">
-            Datenbestand: {status.dataset?.label ?? "–"} ▾
+            Datenbestände ▾
           </button>
         </li>
       </ul>
@@ -92,16 +101,16 @@
         Beim Zusammenführen von Änderungen anderer Geräte gab es {status.merge_notices} Hinweis(e).
       </div>
     {/if}
-    {#each notes as note, i (i)}
-      <div class="flash flash-info" role="status">
-        {note}<button class="link" onclick={() => (notes = notes.filter((_, j) => j !== i))}>Schließen</button>
-      </div>
-    {/each}
-    <article class="center-note" data-testid="welcome">
-      <h2>{status.dataset?.label ?? "Willkommen"}</h2>
-      <p>Datenbestand geöffnet: {status.services} Dienste.</p>
-      <p class="muted">Die übrigen Seiten folgen in den nächsten Schritten.</p>
-    </article>
+    <Notes />
+    {#key `${status.dataset?.key}-${route.version}`}
+      {#if route.page === "service" && route.id}
+        <ServiceEdit id={route.id} onchanged={refresh} />
+      {:else if route.page === "trash"}
+        <Trash onchanged={refresh} />
+      {:else}
+        <Services onchanged={refresh} />
+      {/if}
+    {/key}
   {:else if status?.state === "failed"}
     <div class="banner banner-error" role="alert" data-testid="open-failed">
       Der Datenbestand {status.dataset ? `„${status.dataset.label}“ ` : ""}konnte nicht geöffnet werden: {status.error}

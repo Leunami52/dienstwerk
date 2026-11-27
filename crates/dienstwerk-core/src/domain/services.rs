@@ -137,3 +137,74 @@ pub fn create_service(conn: &Connection, s: &NewService<'_>) -> Result<String> {
     )?;
     Ok(id.unwrap_or_default())
 }
+
+/// A venue as offered in the entry form, with the defaults to pre-fill.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VenueEntry {
+    pub id: String,
+    pub name: String,
+    pub payer_id: String,
+    pub payer_short: String,
+    pub fee: Cents,
+    /// Default time, else the time of its most recent service.
+    pub time: Option<TimeOfDay>,
+    pub settlement: Settlement,
+    pub uses: i64,
+    pub active: bool,
+}
+
+/// Active venues for the entry form, most used first. `include_id` adds that venue even if it is inactive
+/// (when editing an old service).
+pub fn venue_entry_data(conn: &Connection, include_id: Option<&str>) -> Result<Vec<VenueEntry>> {
+    let mut stmt = conn.prepare(
+        "SELECT v.id, v.name, v.default_payer_id, p.short_name, v.default_time, v.default_settlement, v.active, \
+           (SELECT COUNT(*) FROM service s WHERE s.venue_id = v.id AND s.deleted_at IS NULL) AS uses, \
+           (SELECT s.start_time FROM service s WHERE s.venue_id = v.id AND s.deleted_at IS NULL \
+              AND s.start_time IS NOT NULL ORDER BY s.date DESC, s.created_at DESC LIMIT 1) AS last_time \
+         FROM venue v JOIN payer p ON p.id = v.default_payer_id \
+         WHERE v.deleted_at IS NULL AND (v.active = 1 OR v.id = ?1) ORDER BY uses DESC, v.name",
+    )?;
+    let rows = stmt
+        .query_map([include_id], |r| {
+            let default_time: Option<TimeOfDay> = r.get(4)?;
+            let last_time: Option<TimeOfDay> = r.get(8)?;
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                default_time.or(last_time),
+                r.get::<_, Settlement>(5)?,
+                r.get::<_, bool>(6)?,
+                r.get::<_, i64>(7)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, name, payer_id, payer_short, time, settlement, active, uses)| {
+            Ok(VenueEntry {
+                fee: default_fee(conn, &id, None)?,
+                id,
+                name,
+                payer_id,
+                payer_short,
+                time,
+                settlement,
+                uses,
+                active,
+            })
+        })
+        .collect()
+}
+
+/// The venue of the most recently entered service (pre-selected in the entry form).
+pub fn last_used_venue_id(conn: &Connection) -> Result<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT s.venue_id FROM service s JOIN venue v ON v.id = s.venue_id \
+             WHERE s.deleted_at IS NULL AND v.deleted_at IS NULL AND v.active = 1 ORDER BY s.created_at DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?)
+}

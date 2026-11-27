@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod checkouts;
+pub mod entry;
 pub mod filenames;
 pub mod form_rules;
 pub mod payments;

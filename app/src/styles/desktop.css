@@ -18,3 +18,5 @@ header.test-data {
 header.test-data button.link, header.test-data .brand { color: #fff; }
 .badge-test { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 600; }
 header.test-data .badge-test { background: #fff; color: #9a3412; }
+header .dataset-name { font-size: .9em; }
+.entry .actions button { width: auto; }

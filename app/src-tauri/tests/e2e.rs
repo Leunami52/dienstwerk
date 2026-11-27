@@ -290,6 +290,19 @@ impl Session<'_> {
         self.post(&format!("/element/{element}/value"), &json!({"text": text}));
     }
 
+    /// Run JavaScript in the window (e.g. to choose an option of a select).
+    fn script(&self, script: &str, args: &[Value]) {
+        self.post("/execute/sync", &json!({"script": script, "args": args}));
+    }
+
+    /// Set a field the way typing does and leave it (fires `input` and `change`).
+    fn type_and_leave(&self, selector: &str, text: &str) {
+        self.fill(selector, text);
+        let script = "const el = document.querySelector(arguments[0]); \
+                      el.dispatchEvent(new Event('change', { bubbles: true })); return true;";
+        self.script(script, &[json!(selector)]);
+    }
+
     fn screenshot(&self, name: &str) {
         // without GPU the virtual display paints a little later than the page changes
         std::thread::sleep(Duration::from_millis(400));
@@ -359,10 +372,7 @@ fn opens_the_data_set_and_publishes_on_close() {
 
     let driver = Driver::start(&home, 4510);
     let window = driver.session();
-    assert_eq!(
-        window.text("[data-testid=welcome] p"),
-        "Datenbestand geöffnet: 1 Dienste."
-    );
+    window.wait_text("[data-testid=totals]", "1 Dienste");
     assert!(window.text("footer").contains("Gerät: Testgerät"));
     assert!(window.text(".banner-warning").contains("nicht erreichbar"));
     assert!(
@@ -495,10 +505,7 @@ fn wizard_creates_a_data_set_with_profile_and_import() {
     window.wait_text("[data-testid=import-done]", "Importiert: 1 Dienste");
     window.screenshot("c2-import");
     window.click("[data-testid=finish]");
-    assert_eq!(
-        window.text("[data-testid=welcome] p"),
-        "Datenbestand geöffnet: 1 Dienste."
-    );
+    window.wait_text("[data-testid=totals]", "1 Dienste");
     assert!(window.text("footer").contains("Gerät: Laptop"));
     window.close_window();
 
@@ -545,10 +552,7 @@ fn wizard_opens_an_existing_data_set() {
     window.click("[data-testid=setup]");
     window.click("[data-testid=skip-profile]");
     window.click("[data-testid=skip-import]");
-    assert_eq!(
-        window.text("[data-testid=welcome] p"),
-        "Datenbestand geöffnet: 1 Dienste."
-    );
+    window.wait_text("[data-testid=totals]", "1 Dienste");
     window.screenshot("c2-opened");
     window.close_window();
     let status = home.cli_within(&["status"], Duration::from_secs(10));
@@ -573,7 +577,7 @@ fn several_data_sets_test_data_marked_most_recent_opens() {
 
     // the main data set opens; a test data set is added
     let window = driver.session();
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Daten");
     window.click("[data-testid=nav-datasets]");
     assert!(window.text("[data-testid=datasets]").contains("Hauptdatenbestand"));
     window.click("[data-testid=add-dataset]");
@@ -583,11 +587,8 @@ fn several_data_sets_test_data_marked_most_recent_opens() {
     window.click("[data-testid=test-data]");
     window.click("[data-testid=setup]");
     window.click("[data-testid=skip-import]");
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
-    assert_eq!(
-        window.text("[data-testid=welcome] p"),
-        "Datenbestand geöffnet: 0 Dienste."
-    );
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Spielwiese");
+    window.wait_text("[data-testid=totals]", "0 Dienste");
     assert_eq!(window.text("[data-testid=test-badge]"), "Testdaten");
     window.screenshot("c3-test-data");
 
@@ -596,22 +597,19 @@ fn several_data_sets_test_data_marked_most_recent_opens() {
     window.wait_text("[data-testid=datasets]", "Spielwiese");
     window.screenshot("c3-list");
     window.click("[data-testid=dataset-Daten] [data-testid=open-dataset]");
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
-    assert_eq!(
-        window.text("[data-testid=welcome] p"),
-        "Datenbestand geöffnet: 1 Dienste."
-    );
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Daten");
+    window.wait_text("[data-testid=totals]", "1 Dienste");
     window.close_window();
 
     // the most recently used one opens on the next start
     let window = driver.session();
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Daten");
     window.click("[data-testid=nav-datasets]");
     window.click("[data-testid=dataset-Spielwiese] [data-testid=open-dataset]");
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Spielwiese");
     window.close_window();
     let window = driver.session();
-    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
+    assert_eq!(window.text("[data-testid=dataset-label]"), "Spielwiese");
     let key_dirs: Vec<_> = std::fs::read_dir(home.path().join("state/datasets")).unwrap().collect();
     assert_eq!(key_dirs.len(), 1, "own local folder for the further data set");
 
@@ -631,5 +629,103 @@ fn several_data_sets_test_data_marked_most_recent_opens() {
     assert!(
         status.contains(&home.path().join("Daten").display().to_string()),
         "{status}"
+    );
+}
+
+/// A data set with the CSV template imported (one paid service, Nr. 1).
+fn home_with_data() -> Home {
+    let home = Home::new();
+    home.cli(&["init", "Daten", "--new", "--device-name", "Laptop"]);
+    let templates = repo().join("csv-templates");
+    home.cli(&[
+        "import",
+        templates.join("services.csv").to_str().unwrap(),
+        "--venues",
+        templates.join("venues.csv").to_str().unwrap(),
+    ]);
+    home
+}
+
+#[test]
+fn services_entry_limit_edit_paid_delete() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4550);
+    let w = driver.session();
+
+    // quick entry with shorthand; defaults of the venue
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.type_and_leave("[data-testid=field-date]", "20.4.25");
+    w.type_and_leave("[data-testid=field-start_time]", "10");
+    w.type_and_leave("[data-testid=field-note]", "Ostersonntag");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=notes]", "Dienst Nr. 2 gespeichert (Sonntag, 20.04.2025)");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    assert!(w.text("[data-testid=service-2]").contains("10:00"));
+
+    // validation error and live warning
+    w.type_and_leave("[data-testid=field-date]", "31.02.2025");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=error-date]", "kein existierendes Datum");
+    w.type_and_leave("[data-testid=field-date]", "20.04.2025");
+    w.type_and_leave("[data-testid=field-start_time]", "10:00");
+    w.wait_text("[data-testid=live-warnings]", "doppelt erfasst?");
+
+    // the daily limit: move the night service to Saturday
+    w.type_and_leave("[data-testid=field-start_time]", "530");
+    w.type_and_leave("[data-testid=field-note]", "Osternacht");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=limit-dialog]", "Tageslimit überschritten");
+    w.screenshot("c4-limit");
+    assert!(
+        w.text("[data-testid=limit-shift]")
+            .contains("auf Samstag, 19.04.2025 verschieben")
+    );
+    w.click("[data-testid=limit-shift]");
+    w.wait_text("[data-testid=notes]", "Dienst auf Samstag, 19.04.2025 verschoben");
+    assert!(w.text("[data-testid=service-3]").contains("Sa 19.04.2025"));
+    w.screenshot("c4-services");
+
+    // edit: another fee
+    w.click("[data-testid=service-2] button");
+    w.wait_text("[data-testid=service-title]", "Dienst Nr. 2");
+    w.type_and_leave("[data-testid=field-fee]", "25");
+    w.screenshot("c4-edit");
+    w.click("[data-testid=save-edit]");
+    w.wait_text("[data-testid=service-2]", "25,00 €");
+
+    // paid today, undo
+    w.click("[data-testid=service-3] [data-testid=paid-today]");
+    w.wait_text("[data-testid=service-3]", "bezahlt");
+    w.click("[data-testid=undo]");
+    w.wait_text("[data-testid=service-3]", "offen");
+
+    // delete, undo; delete again and restore from the trash
+    w.click("[data-testid=service-3] button");
+    w.click("[data-testid=delete-service]");
+    w.wait_text("[data-testid=notes]", "Dienst Nr. 3 gelöscht.");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    w.click("[data-testid=undo]");
+    w.wait_text("[data-testid=totals]", "3 Dienste");
+    w.click("[data-testid=service-3] button");
+    w.click("[data-testid=delete-service]");
+    w.click("[data-testid=nav-trash]");
+    w.wait_text("[data-testid=trash]", "Osternacht");
+    w.click("[data-testid=restore]");
+    w.wait_text("[data-testid=notes]", "Dienst Nr. 3 wiederhergestellt.");
+
+    // search filter
+    w.click("[data-testid=nav-services]");
+    w.fill("[data-testid=filter-search]", "oster");
+    w.click("[data-testid=filters] button[type=submit]");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    w.close_window();
+
+    let list = home.cli_within(&["list"], Duration::from_secs(10));
+    assert!(
+        list.contains("Ostersonntag") && list.contains("25,00 €") && list.contains("19.04.2025"),
+        "{list}"
     );
 }
