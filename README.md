@@ -133,9 +133,10 @@ uv run pytest
   `dienstwerk-pdf` the check-out PDFs (Typst) and reading scans and photos; `dienstwerk-cli` the command line
   (same commands and messages as 1.x, e.g. `cargo run -p dienstwerk-cli -- status`; it uses the same settings and
   data folder as the installed 1.x program).
-- Tests against the Python version (same data, same results): `DIENSTWERK_INTEROP=1 cargo test -p dienstwerk-core
-  --test interop_python --test interop_forms --test interop_checkouts`, `… -p dienstwerk-pdf --test interop_pdf` and
-  the conformance gate `… -p dienstwerk-cli --test conformance`.
+- Tests against the Python version (same data, same results): `DIENSTWERK_INTEROP=1 cargo test --workspace
+  --test interop_python --test interop_forms --test interop_checkouts --test interop_pdf` and the conformance gate
+  `… --test conformance`. Select tests by name with `--workspace` rather than `-p <crate>`: Cargo unifies features
+  per command, so `-p` builds a second copy of much of the dependency tree.
   With `DIENSTWERK_INTEROP_DB=/path/to/copy.sqlite` they also compare a copy of real data (never in CI).
 - Desktop app (`app/`, Tauri 2 + Svelte): once `cd app && npm ci`, then `npm run tauri dev` (window with live
   reload). Checks: `npm run check` (types), `npm test`; end-to-end tests of the real window:
@@ -144,4 +145,7 @@ uv run pytest
   `app/e2e/screenshots/`).
 - Everything at once (formatting, lints, tests, licence/advisory check): `scripts/check.sh`. Quick mode as git hook:
   `ln -sf ../../scripts/check.sh .git/hooks/pre-commit`. Needs `cargo install --locked cargo-deny` once.
-- The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`.
+- The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`. Cargo never
+  removes old build artefacts – every dependency, feature or profile change leaves a full set behind, so `target/`
+  keeps growing (a clean build of everything is ~5 GB; `scripts/check.sh` points it out above 20 GB). `cargo clean`
+  frees it.

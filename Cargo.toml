@@ -43,7 +43,8 @@ codegen-units = 1
 [profile.dev]
 debug = "line-tables-only"
 
-# Tests decode images, render PDFs and run SQLite: optimised dependencies keep them fast in debug builds.
+# Dependencies without debug info. They stay at Cargo's default opt-level 0: optimising them (Typst, Tauri, image
+# and QR decoding) cost four times the build CPU (1350 s instead of 320 s for the workspace tests – on CI's 2-core
+# runners about 11 instead of 3 minutes per build) for only ~20 s faster tests (checkout_pdf). Measured 2026-11-27.
 [profile.dev.package."*"]
-opt-level = 2
 debug = false
