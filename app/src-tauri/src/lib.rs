@@ -10,6 +10,7 @@ mod error;
 mod misc;
 mod payments;
 mod places;
+mod prefs;
 mod requests;
 mod services;
 mod session;
@@ -62,6 +63,7 @@ pub fn run() {
             log::info!("Dienstwerk {} startet", dienstwerk_core::VERSION);
             let state = app.state::<AppState>();
             *state.lock() = Session::open_recent();
+            prefs::apply_to_window(app, &prefs::theme());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -131,6 +133,8 @@ pub fn run() {
             checkouts::restore_check,
             checkouts::restore_apply,
             checkouts::save_csv_template,
+            prefs::get_theme,
+            prefs::set_theme,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

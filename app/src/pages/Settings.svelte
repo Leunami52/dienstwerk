@@ -6,6 +6,17 @@
   import { addNote, clearNotes } from "../lib/notes.svelte";
   import { navigate } from "../lib/router.svelte";
   import Field from "../components/Field.svelte";
+  import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
+
+  let theme = $state<Theme>(currentTheme());
+  async function pickTheme(next: Theme): Promise<void> {
+    try {
+      await chooseTheme(next);
+      theme = next;
+    } catch (e) {
+      reportError(e);
+    }
+  }
 
   let view = $state<SettingsView | null>(null);
   let form = $state<SettingsForm>({
@@ -49,6 +60,15 @@
 <p class="muted">Diese Einstellungen werden mit allen Geräten synchronisiert. Die persönlichen Daten für das Formular
   (Name, Sozialversicherungsnummer, IBAN …) liegen getrennt davon nur auf diesem Gerät:
   <button class="link" onclick={() => navigate("profile")}>Persönliche Daten bearbeiten</button>.</p>
+<article data-testid="theme">
+  <header><strong>Darstellung</strong> <small class="muted">– nur auf diesem Gerät</small></header>
+  <fieldset class="theme-choice">
+    {#each [["auto", "Automatisch (wie das System)"], ["light", "Hell"], ["dark", "Dunkel"]] as const as [value, label] (value)}
+      <label><input type="radio" name="theme" {value} checked={theme === value} onchange={() => pickTheme(value)}
+        data-testid={`theme-${value}`} /> {label}</label>
+    {/each}
+  </fieldset>
+</article>
 {#if view}
   {@const v = view}
   <form onsubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="settings-form">
@@ -94,3 +114,7 @@
     <button type="submit" data-testid="save-settings">Speichern</button>
   </form>
 {/if}
+
+<style>
+  .theme-choice { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 0; }
+</style>
