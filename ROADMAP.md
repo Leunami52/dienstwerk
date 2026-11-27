@@ -215,8 +215,9 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
       (123 files over 3 dates × 3 modes; on a copy of real data, too); identical snapshots and hashes (also on real
       data with its 1.x check-outs), so a check-out made by either version leaves nothing pending for the other;
       identical payload JSON; QR codes read both ways; four restore scenarios with identical plans and results;
-      each version reads the other's PDF and 110-dpi scans of it. *Open:* `cargo deny` reports two advisories in
-      `quick-xml` 0.38, which Typst's bibliography support (hayagriva) pulls in – how to handle it is pending.
+      each version reads the other's PDF and 110-dpi scans of it. `cargo deny` reports two advisories in `quick-xml` 0.38,
+      which Typst's bibliography support (hayagriva) pulls in; unreachable for us (no bibliography), so they are a
+      documented exception in `deny.toml` (approved 2026-11-27) – remove it once Typst updates.
 - [ ] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on
       the same data (export JSON identical, `doctor` output equivalent). Only then does phase C start.
 

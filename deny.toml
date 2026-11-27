@@ -5,6 +5,14 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
+# quick-xml 0.38 (via typst → hayagriva → citationberg): slow/unbounded parsing of hostile XML. Only reached when
+# Typst reads bibliography styles (CSL); the check-out template has no bibliography and never reads outside XML
+# (SVG goes through roxmltree). No fixed 0.38.x exists – remove once Typst moves to quick-xml >= 0.41.
+# Exception approved by the project owner on 2026-11-27 (B5).
+ignore = [
+    { id = "RUSTSEC-2026-0194", reason = "unreachable: quick-xml only parses CSL bibliography styles in Typst; none are used" },
+    { id = "RUSTSEC-2026-0195", reason = "unreachable: quick-xml only parses CSL bibliography styles in Typst; none are used" },
+]
 
 [licenses]
 version = 2
