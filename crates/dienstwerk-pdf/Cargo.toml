@@ -10,7 +10,7 @@ authors.workspace = true
 
 [dependencies]
 rxing = { version = "0.9.4", default-features = false, features = ["decoders", "multi_barcode_readers", "qrcode", "encoding_rs"] }
-dienstwerk-core = { path = "../dienstwerk-core", version = "2.0.0-alpha.0" }
+dienstwerk-core = { path = "../dienstwerk-core", version = "2.0.0" }
 hayro = "0.7.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "tiff", "bmp", "gif"] }
 jiff = { version = "1.0.3", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }

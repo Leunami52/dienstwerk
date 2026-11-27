@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # All checks for both code bases. Used as git pre-commit hook (quick) and before every merge (full).
-#   scripts/check.sh          full: Rust fmt + clippy + tests + cargo deny, Python tests, desktop app (type check,
-#                             unit tests, build, end-to-end tests of the real window), cross-version tests
+#   scripts/check.sh          full: Rust fmt + clippy + tests + cargo deny, desktop app (type check, unit tests,
+#                             build, end-to-end tests of the real window), the Windows tests under Wine
 #   scripts/check.sh --quick  fast: Rust fmt + clippy only (pre-commit hook)
 # Install the hook once:  ln -sf ../../scripts/check.sh .git/hooks/pre-commit
 set -euo pipefail
@@ -21,10 +21,6 @@ step "cargo test";   cargo test --quiet "${all[@]}"
 git diff --quiet -- app/src/lib/generated || { echo "app/src/lib/generated is out of date – commit the regenerated types"; }
 ! grep -l bigint app/src/lib/generated/*.ts || { echo "64-bit integers must be #[ts(type = \"number\")] (JSON numbers, not bigint)"; exit 1; }
 step "cargo deny";   cargo deny --log-level error check
-step "pytest";       uv run pytest -q
-step "interop";      DIENSTWERK_INTEROP=1 cargo test --quiet "${all[@]}" --test interop_python --test interop_forms \
-                       --test interop_checkouts --test interop_pdf
-step "conformance";  DIENSTWERK_INTEROP=1 cargo test --quiet "${all[@]}" --test conformance
 if command -v tauri-driver >/dev/null; then
   step "app e2e";    DIENSTWERK_E2E=1 cargo test --quiet "${all[@]}" --test e2e
 else

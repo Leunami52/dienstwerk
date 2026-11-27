@@ -1,5 +1,5 @@
 //! Create the frozen sample data of the current schema version: `tests/fixtures/schema_vN.sqlite`, `export_vN.json`
-//! and `expected_vN.json` (up to schema 5 the Python version wrote them, `tests/fixtures/make_fixture.py`).
+//! and `expected_vN.json` (up to schema 5 the Python version wrote them, `archive/python-1.x/tests/fixtures/make_fixture.py`).
 //!
 //! Run ONCE when a schema version is released: `cargo run -p dienstwerk-core --example make_fixture`. Released
 //! fixture files must never be changed or regenerated – they prove that every later version can still read data

@@ -28,7 +28,7 @@ $(grep -c '^-\{80\}$' target/licenses/THIRD-PARTY-WEB.txt) web libraries"
 
 step "guide (PDF)"
 mkdir -p target/guide
-uv run --quiet --with markdown python scripts/guide.py target/guide/Dienstwerk-Anleitung.pdf "$version"
+uv run --quiet --no-project --with markdown --with weasyprint python scripts/guide.py target/guide/Dienstwerk-Anleitung.pdf "$version"
 echo "target/guide/Dienstwerk-Anleitung.pdf"
 
 tauri_build() { (cd app && npx tauri build --config src-tauri/tauri.bundle.json "$@"); }
@@ -46,7 +46,10 @@ if [[ $what == all || $what == linux ]]; then
   cargo build --quiet --release -p dienstwerk-cli
   tauri_build --bundles deb,rpm,appimage
   bundle=target/release/bundle
-  deb=$(ls "$bundle"/deb/*.deb) rpm=$(ls "$bundle"/rpm/*.rpm) appimage=$(ls "$bundle"/appimage/*.AppImage)
+  # (exactly this version's files – the bundle folders keep those of earlier builds)
+  deb="$bundle/deb/Dienstwerk_${version}_amd64.deb" rpm="$bundle/rpm/Dienstwerk-${version/-/\~}-1.x86_64.rpm"
+  appimage="$bundle/appimage/Dienstwerk_${version}_amd64.AppImage"
+  for f in "$deb" "$rpm" "$appimage"; do [[ -f $f ]] || fail "$f fehlt"; done
   tmp=$(mktemp -d)
   dpkg-deb -c "$deb" | awk '{print $6}' > "$tmp/deb"
   must_have "$tmp/deb" .deb 'usr/bin/dienstwerk$' 'usr/bin/dienstwerk-app$' 'licenses/THIRD-PARTY-LICENSES.txt$' \
@@ -65,7 +68,8 @@ fi
 if [[ $what == all || $what == windows ]]; then
   step "Windows: installer (cross-built)"
   tauri_build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
-  exe=$(ls target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe)
+  exe="target/x86_64-pc-windows-msvc/release/bundle/nsis/Dienstwerk_${version}_x64-setup.exe"
+  [[ -f $exe ]] || fail "$exe fehlt"
   if command -v 7z >/dev/null; then
     tmp=$(mktemp -d)
     7z l -slt "$exe" | sed -n 's/^Path = //p' > "$tmp/exe"

@@ -1,0 +1,30 @@
+# Diözese Linz – "Aufzeichnung über Einsätze … kleines Freiwilligenpauschale", 1–2 Einsätze ("2-Tage-Formular").
+# Never edit; a new template version gets its own directory.
+id = "linz_kfp_2t_v1"
+name = "Aufzeichnung kleines Freiwilligenpauschale, 1–2 Einsätze (Diözese Linz)"
+sha256 = "984f3422caefe14aaf74d5245421d9af5f33d01934c6e350b16614dce3e47061"
+layout = "twoday"
+sheet = "xl/worksheets/sheet1.xml"
+vml = "xl/drawings/vmlDrawing1.vml"
+max_day_cents = 3000            # data validation of the amount cells
+
+[cells]
+name = "E3"
+svnr = "E4"
+birth_date = "U4"
+address = "E6"
+activity = "B9"
+total = "M13"
+iban = "E24"
+bic = "E26"
+sign_date = "B29"
+signature = "Q29"
+
+[rows]                          # one row per service (two services of one day = two rows with the same date)
+dates = ["B11", "B12"]
+amounts = ["I11", "I12"]
+
+[checkboxes]                    # Kontrollkästchen 23 (Q32) belongs to the paying office and is never touched
+confirmation = { ctrl = "xl/ctrlProps/ctrlProp4.xml", shape = "Kontrollkästchen_x0020_22" }
+cash = { ctrl = "xl/ctrlProps/ctrlProp2.xml", shape = "Kontrollkästchen_x0020_26" }
+transfer = { ctrl = "xl/ctrlProps/ctrlProp3.xml", shape = "Kontrollkästchen_x0020_27" }
