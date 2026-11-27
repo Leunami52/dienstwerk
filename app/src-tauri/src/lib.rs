@@ -1,0 +1,72 @@
+//! Dienstwerk desktop app (ROADMAP.md phase C): one window around `dienstwerk-core`.
+//!
+//! Closing the window publishes pending changes and ends the program; a second start brings the running window
+//! to the front; everything is logged to a file; failures show a message instead of the window disappearing.
+
+mod api;
+mod error;
+mod session;
+
+use std::sync::Mutex;
+
+use tauri::{Manager, WindowEvent};
+use tauri_plugin_log::{Target, TargetKind};
+
+use crate::session::{AppState, Session};
+
+/// Log failures that would otherwise go unnoticed (panics outside commands).
+fn install_panic_hook() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("Absturz: {info}");
+        default(info);
+    }));
+}
+
+fn focus_main(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn run() {
+    install_panic_hook();
+    let result = tauri::Builder::default()
+        // must be the first plugin: a second start only focuses the running window
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_main(app)))
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .targets([
+                    Target::new(TargetKind::LogDir {
+                        file_name: Some("dienstwerk".into()),
+                    }),
+                    Target::new(TargetKind::Stdout),
+                ])
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(AppState(Mutex::new(Session::closed())))
+        .setup(|app| {
+            log::info!("Dienstwerk {} startet", dienstwerk_core::VERSION);
+            let state = app.state::<AppState>();
+            *state.lock() = Session::open_configured();
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { .. } = event {
+                log::info!("Fenster wird geschlossen – Änderungen werden übertragen");
+                window.state::<AppState>().close();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![api::app_info, api::status, api::sync_now])
+        .run(tauri::generate_context!());
+    if let Err(e) = result {
+        log::error!("Dienstwerk konnte nicht starten: {e}");
+        eprintln!("Dienstwerk konnte nicht starten: {e}");
+        std::process::exit(1);
+    }
+}

@@ -149,7 +149,7 @@ crates/
                        (payload, QR, restore), csv/json import-export, profile, settings  – no GUI dependencies
   dienstwerk-pdf/      check-out PDF rendering
   dienstwerk-cli/      the current CLI commands (import, export, restore, doctor, checkout, list, …)
-  dienstwerk-app/      desktop app (phase C)
+  dienstwerk-app/      desktop app (phase C) – as built: app/ (UI) and app/src-tauri (crate), see C1
 python/                1.x code until 2.0, then archived (tag v1.x stays)
 ```
 
@@ -260,9 +260,18 @@ alternative.**
 
 ## 7. Phase C – Desktop app (2.0-beta)
 
-- [ ] **C1 App shell**: own window, single instance (a second start focuses the running window), closing the window
+- [x] **C1 App shell**: own window, single instance (a second start focuses the running window), closing the window
       publishes pending changes and exits cleanly (fixes the "keeps running" problem for good), log file, crash
       handler that shows a message instead of disappearing.
+      *As built:* Tauri 2.12 in `app/` (Tauri's standard layout instead of `crates/dienstwerk-app`, so its tools
+      work unchanged): UI in `app/src` (Svelte 5, TypeScript strict, Vite; Pico CSS and the 1.x stylesheet), crate
+      in `app/src-tauri`. Types of the commands are generated from Rust with `ts-rs` (stable) instead of
+      `tauri-specta` (still a release candidate); CI fails if they are out of date. Commands catch panics and
+      return a German message; unexpected errors in the window show an error banner and go to the log file.
+      The data set stays open while the window is open (it holds the lock, like the 1.x web server).
+      End-to-end tests drive the real window (tauri-driver + WebKitWebDriver) on a virtual display with its own
+      D-Bus session, with screenshots: first start, opening a data set, the "data folder unreachable" banner,
+      publishing on close and releasing the lock, the error banner, single instance.
 - [ ] **C2 First-run wizard** (no command line): "Neuen Datenbestand anlegen" (folder picker, suggested
       `Dokumente/Dienstwerk`) or "Bestehenden öffnen" (e.g. a Syncthing folder delivered from another device),
       device name, optional personal data, optional CSV import.

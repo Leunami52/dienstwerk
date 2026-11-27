@@ -137,6 +137,11 @@ uv run pytest
   --test interop_python --test interop_forms --test interop_checkouts`, `… -p dienstwerk-pdf --test interop_pdf` and
   the conformance gate `… -p dienstwerk-cli --test conformance`.
   With `DIENSTWERK_INTEROP_DB=/path/to/copy.sqlite` they also compare a copy of real data (never in CI).
+- Desktop app (`app/`, Tauri 2 + Svelte): once `cd app && npm ci`, then `npm run tauri dev` (window with live
+  reload). Checks: `npm run check` (types), `npm test`; end-to-end tests of the real window:
+  `npm run build && DIENSTWERK_E2E=1 cargo test -p dienstwerk-app --features custom-protocol --test e2e`
+  (needs `cargo install tauri-driver --version 2.1.0 --locked`, Xvfb and WebKitWebDriver; screenshots in
+  `app/e2e/screenshots/`).
 - Everything at once (formatting, lints, tests, licence/advisory check): `scripts/check.sh`. Quick mode as git hook:
   `ln -sf ../../scripts/check.sh .git/hooks/pre-commit`. Needs `cargo install --locked cargo-deny` once.
 - The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`.

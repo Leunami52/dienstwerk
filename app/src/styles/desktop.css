@@ -1,0 +1,7 @@
+/* Desktop app additions on top of app.css (shared look with 1.x). */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+#app { flex: 1; display: flex; flex-direction: column; }
+main.container { flex: 1; }
+footer.container { padding-block: .5rem; }
+.banner button.link { margin-left: .5rem; }
+.center-note { max-width: 40rem; margin: 3rem auto; }

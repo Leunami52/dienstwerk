@@ -9,3 +9,9 @@ dist/
 *.xlsx
 !src/dienstwerk/forms/templates/**/*.xlsx
 profile.toml
+
+# Desktop app (phase C): frontend dependencies and build output
+node_modules/
+/app/dist/
+/app/src-tauri/gen/
+/app/e2e/screenshots/
