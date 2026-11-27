@@ -2,12 +2,14 @@
 //! payment requests and their form rules, payments.
 
 pub mod catalog;
+pub mod checkouts;
 pub mod filenames;
 pub mod form_rules;
 pub mod payments;
 pub mod quarters;
 pub mod repo;
 pub mod requests;
+pub mod restore;
 pub mod rules;
 pub mod services;
 pub mod settings;
@@ -24,6 +26,10 @@ pub enum DomainError {
     Db(#[from] crate::db::DbError),
     #[error(transparent)]
     Store(#[from] crate::sync::store::StoreError),
+    #[error(transparent)]
+    Form(#[from] crate::forms::FormError),
+    #[error("Datei kann nicht geschrieben werden: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 pub type Result<T, E = DomainError> = std::result::Result<T, E>;

@@ -168,13 +168,13 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 | Serialization | `serde`, `serde_json`, `toml`, `csv` | |
 | Dates/times | `jiff` | *as built:* `chrono` was declared unmaintained (RUSTSEC-2026-0543, found by `cargo deny` in B2); `jiff` is the recommended successor. German formatting by own small helpers |
 | UUIDs | `uuid` (v4 + v7) | |
-| XLSX form patching | `zip` + `quick-xml` | same approach as today (no XLSX library keeps form checkboxes) |
-| Compression / hashes | `flate2`, `sha2`, `hex` | |
-| base45 | `base45` | RFC 9285, used for EU COVID certificates |
-| QR create / read | `qrcode` / `rxing` (ZXing port) + `image` | reading photos and scans |
-| PDF: read attachments | `lopdf` | |
-| PDF: scanned PDFs | `pdfium-render` (bundles the PDFium library) | alternative: accept only images of scans – decide in B5 |
-| PDF: create check-outs | `typst` (as a library) | real layout engine with tables and page numbers |
+| XLSX form patching | `zip` + `regex` | same approach as today (no XLSX library keeps form checkboxes). *As built:* the same regular-expression patches as Python (so the XML parts are identical); unchanged parts are copied raw |
+| Compression / hashes | `flate2`, `sha2` | *as built:* `flate2` with the `zlib-rs` backend – compresses like zlib(-ng), so check-outs need as many QR codes as with Python (the texts are even identical where Python uses zlib-ng) |
+| base45 | own (~40 lines) | *as built:* RFC 9285 is tiny; tested against the RFC examples and the Python version |
+| QR create / read | `qrcode` / `rxing` (ZXing port) + `image` | reading photos and scans. *As built:* `rqrr` was tried first and read only 1 of 3 codes on 110-dpi scans; `rxing` reads all, also at 90 dpi |
+| PDF: read attachments | `hayro-syntax` | *as built:* instead of `lopdf` (which pulls in `chrono`, see above); comes with `hayro` anyway |
+| PDF: scanned PDFs | `hayro` | *decided in B5:* a PDF renderer in pure Rust (Typst uses it) renders the pages like PDFium does for Python – no native library to ship on Linux and Windows; reads scanner PDFs (JPEG, JBIG2, CCITT) and re-printed PDFs |
+| PDF: create check-outs | `typst` (as a library) | real layout engine with tables and page numbers. *As built:* separate crate `dienstwerk-pdf`; fonts (Liberation Sans/Mono, SIL OFL) embedded, so the PDF looks the same everywhere |
 | Platform folders | `directories` | XDG on Linux, AppData on Windows |
 | File locking | `std::fs::File::lock` | *as built:* the standard library has file locks since Rust 1.89 (`flock` on Unix – the same lock Python's `fcntl.flock` takes, so both versions exclude each other; `LockFileEx` on Windows), so `fs4` isn't needed |
 | Temp files | `tempfile` | |
@@ -205,8 +205,19 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
       exports, limits, quarter status, the form chosen for every service, overlaps, gaps and mismatches on the
       fixture and on a richer generated dataset for four different "today"s (also run once on a copy of the real
       data: identical). Generating XLSX files (`create_requests`, `regenerate`) moves to B5 with the filler.
-- [ ] **B5 Forms & check-outs**: XLSX filling for all three templates (cell-by-cell comparison with Python
+- [x] **B5 Forms & check-outs**: XLSX filling for all three templates (cell-by-cell comparison with Python
       output), check-out payload + QR (cross-tested with Python), restore, PDF rendering with Typst.
+      *As built:* `forms` (templates embedded from the Python package, checksum verified), `profile`,
+      `requests::{create_requests, regenerate}`, `domain::{checkouts, restore}`, `io::checkout_codec`; the PDF
+      side in the crate `dienstwerk-pdf` (Typst rendering, reading attachments, rendering scanned PDFs with `hayro`,
+      QR codes with `rxing`). `checkouts::create` takes the renderer as a function, so the core has no Typst
+      dependency. Cross-language tests: identical XLSX parts (11 cases, all templates) and generated requests
+      (123 files over 3 dates × 3 modes; on a copy of real data, too); identical snapshots and hashes (also on real
+      data with its 1.x check-outs), so a check-out made by either version leaves nothing pending for the other;
+      identical payload JSON; QR codes read both ways; four restore scenarios with identical plans and results;
+      each version reads the other's PDF and 110-dpi scans of it. `cargo deny` reports two advisories in `quick-xml` 0.38,
+      which Typst's bibliography support (hayagriva) pulls in; unreachable for us (no bibliography), so they are a
+      documented exception in `deny.toml` (approved 2026-11-27) – remove it once Typst updates.
 - [ ] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on
       the same data (export JSON identical, `doctor` output equivalent). Only then does phase C start.
 
@@ -276,7 +287,8 @@ alternative.**
 
 ## 9. Phase E – Packages & distribution (2.0-rc)
 
-- [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon.
+- [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon. All packages ship
+      the licence texts of the embedded fonts (SIL OFL, `crates/dienstwerk-pdf/assets/fonts/`) and of the crates.
 - [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Check that
       "today" uses the Windows time zone (`jiff` needs a time-zone database there: bundle it, B4 used only the
       system zone files available on Linux). Tests: file lock,

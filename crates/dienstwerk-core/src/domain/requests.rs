@@ -1,19 +1,23 @@
-//! Payment requests: grouping services into forms, numbering, file names, lifecycle (port of
-//! `domain/requests.py`; generating the XLSX files themselves follows in B5).
+//! Payment requests: grouping services into forms, numbering, file names, generating the files, lifecycle
+//! (port of `domain/requests.py`).
 //!
 //! Three official forms: monthly (one per payer × month), quarterly (one per payer × quarter, up to 8 days,
 //! more → "Teil 1", "Teil 2" …) and two-day (1–2 services, paired chronologically per payer and month, with a
 //! running number per payer and year). Which form is allowed at all is decided in [`form_rules`].
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::form_rules::{self, Choice, Mode};
 use super::rules::{self, DayLimitAdvice};
 use super::{Result, filenames, invalid, quarters, repo, settings};
+use crate::forms::{self, FormData, FormTemplate};
+use crate::fsutil::atomic_write;
 use crate::model::ServiceView;
-use crate::types::{Cents, Date, FormType, RequestOrigin, RequestStatus, ServiceStatus, Settlement};
+use crate::profile::Profile;
+use crate::types::{Cents, Date, FormType, PaymentMethod, RequestOrigin, RequestStatus, ServiceStatus, Settlement};
 use crate::values;
 
 pub const QUARTER_ROWS: usize = 8;
@@ -402,7 +406,7 @@ pub fn file_name(
     conn: &Connection,
     person: &NameParts<'_>,
     group: &FormGroup,
-    data_dir: &std::path::Path,
+    data_dir: &Path,
     reserved: &BTreeSet<String>,
 ) -> Result<String> {
     let abbr = settings::get_list(conn, "form.month_abbr")?;
@@ -557,4 +561,248 @@ pub fn void(conn: &Connection, request_id: &str) -> Result<()> {
         request_id,
         values![("status", RequestStatus::Void)],
     )
+}
+
+// ---------------------------------------------------------------- generating the files
+
+/// What the user chooses when generating forms (stored per request as `form_json`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormOptions {
+    pub activity: String,
+    pub sign_date: Date,
+    pub payment_method: PaymentMethod,
+}
+
+impl FormOptions {
+    /// The JSON stored with a request, exactly as the Python version writes it.
+    pub fn to_json(&self) -> String {
+        let quoted = |s: &str| serde_json::Value::from(s).to_string();
+        format!(
+            r#"{{"activity": {}, "sign_date": {}, "payment_method": {}}}"#,
+            quoted(&self.activity),
+            quoted(&self.sign_date.iso()),
+            quoted(self.payment_method.as_str())
+        )
+    }
+
+    /// The options a request was generated with (missing values: no activity, signed `today`, transfer).
+    pub fn from_json(text: Option<&str>, today: Date) -> FormOptions {
+        let data: serde_json::Value = text.and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        let text_of = |key: &str| data.get(key).and_then(serde_json::Value::as_str).unwrap_or_default();
+        FormOptions {
+            activity: text_of("activity").to_owned(),
+            sign_date: Date::parse_iso(text_of("sign_date")).unwrap_or(today),
+            payment_method: PaymentMethod::parse(text_of("payment_method")).unwrap_or(PaymentMethod::Transfer),
+        }
+    }
+}
+
+/// What goes on the form of a group.
+pub fn form_data(conn: &Connection, profile: &Profile, group: &FormGroup, options: &FormOptions) -> Result<FormData> {
+    let mut data = FormData {
+        name: profile.form_name(),
+        svnr: profile.svnr.clone(),
+        birth_date: profile.birth_date.clone(),
+        address: profile.address.clone(),
+        activity: options.activity.clone(),
+        payment_method: options.payment_method,
+        iban: profile.iban.clone(),
+        bic: profile.bic.clone(),
+        sign_date: options.sign_date.german(),
+        signature: profile.signature(),
+        ..FormData::default()
+    };
+    if group.form_type == FormType::Month {
+        let names = settings::get_list(conn, "form.month_names")?;
+        data.month_name = names.get(usize::from(group.month()) - 1).cloned().unwrap_or_default();
+        data.year = group.year();
+        data.day_amounts = group.day_amounts();
+    } else {
+        data.entries = group.entries().into_iter().map(|(d, c)| (d.german(), c)).collect();
+    }
+    Ok(data)
+}
+
+/// A request just generated.
+#[derive(Debug, Clone)]
+pub struct Created {
+    pub request_id: String,
+    pub number: i64,
+    pub file_name: String,
+    pub group: FormGroup,
+}
+
+/// Official templates, each loaded (and verified) once, on demand.
+#[derive(Debug, Default)]
+struct Templates(BTreeMap<String, FormTemplate>);
+
+impl Templates {
+    fn get(&mut self, id: &str) -> Result<&FormTemplate> {
+        if !self.0.contains_key(id) {
+            self.0.insert(id.to_owned(), forms::load_template(id)?);
+        }
+        self.0
+            .get(id)
+            .map_or_else(|| invalid(format!("Unbekannte Formularvorlage {id}")), Ok)
+    }
+}
+
+/// Generate one form per group, write the files and record the requests as drafts. Runs inside the caller's
+/// transaction; on any error the files written so far are removed again.
+pub fn create_requests(
+    conn: &Connection,
+    groups: &[FormGroup],
+    profile: &Profile,
+    options: &FormOptions,
+    data_dir: &Path,
+) -> Result<Vec<Created>> {
+    if groups.iter().any(|g| !g.problems.is_empty()) {
+        return invalid("Zuerst das Tageslimit klären (siehe Hinweise).");
+    }
+    let mut written: Vec<PathBuf> = Vec::new();
+    let result = generate_all(conn, groups, profile, options, data_dir, &mut written);
+    if result.is_err() {
+        for path in &written {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    result
+}
+
+fn generate_all(
+    conn: &Connection,
+    groups: &[FormGroup],
+    profile: &Profile,
+    options: &FormOptions,
+    data_dir: &Path,
+    written: &mut Vec<PathBuf>,
+) -> Result<Vec<Created>> {
+    let person = NameParts {
+        surname: &profile.surname,
+        given_name: &profile.given_name,
+    };
+    let mut templates = Templates::default();
+    let mut reserved: BTreeSet<String> = BTreeSet::new();
+    let mut created = Vec::new();
+    for g in groups {
+        let template = templates.get(forms::template_for(g.form_type))?;
+        let rel = file_name(conn, &person, g, data_dir, &reserved)?;
+        reserved.insert(rel.clone());
+        let content = forms::fill(template, &form_data(conn, profile, g, options)?)?;
+        let path = data_dir.join(&rel);
+        atomic_write(&path, &content)?;
+        written.push(path);
+        let (request_id, number) = record(
+            conn,
+            g,
+            &RecordOptions {
+                status: RequestStatus::Draft,
+                submitted_on: None,
+                origin: RequestOrigin::Generated,
+                file_name: Some(rel.clone()),
+                file_sha256: Some(forms::sha256_hex(&content)),
+                template_id: Some(template.id.clone()),
+                form_json: Some(options.to_json()),
+            },
+        )?;
+        created.push(Created {
+            request_id,
+            number,
+            file_name: rel,
+            group: g.clone(),
+        });
+    }
+    Ok(created)
+}
+
+/// The services of a request with their requested amounts – from the `service` table, so a service deleted
+/// after it was requested still appears on a regenerated form (as in the Python version). Only the columns
+/// the form needs are meaningful; payment and status are placeholders.
+fn request_lines(conn: &Connection, request_id: &str) -> Result<Vec<ServiceView>> {
+    let mut stmt = conn.prepare(
+        "SELECT s.id, s.number, s.date, s.start_time, i.amount_cents AS fee_cents, s.note, s.settlement,
+                s.venue_id, v.name AS venue_name, s.payer_id, p.short_name AS payer_short, p.name AS payer_name,
+                NULL AS payment_id, NULL AS paid_on, NULL AS payment_method, NULL AS payment_reference,
+                r.id AS request_id, r.number AS request_number, r.status AS request_status,
+                r.submitted_on AS requested_on, 'requested' AS status, s.created_at, s.updated_at
+         FROM request_item i
+         JOIN service s ON s.id = i.service_id
+         JOIN venue v ON v.id = s.venue_id
+         JOIN payer p ON p.id = s.payer_id
+         JOIN pay_request r ON r.id = i.request_id
+         WHERE i.request_id = ?1
+         ORDER BY s.date, s.start_time",
+    )?;
+    let rows = stmt
+        .query_map([request_id], ServiceView::from_row)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// (Re)create the file of an existing request from its stored amounts, e.g. when a copy got lost. Uses the
+/// stored options unless `options` is given; returns the file name.
+pub fn regenerate(
+    conn: &Connection,
+    request_id: &str,
+    profile: &Profile,
+    data_dir: &Path,
+    options: Option<FormOptions>,
+    today: Date,
+) -> Result<String> {
+    let req = conn
+        .query_row(
+            "SELECT r.payer_id, p.short_name, p.name, r.period, r.form_type, r.part, r.parts, r.seq,
+                    r.template_id, r.file_name, r.form_json
+             FROM pay_request r JOIN payer p ON p.id = r.payer_id
+             WHERE r.id = ?1 AND r.deleted_at IS NULL",
+            [request_id],
+            |r| {
+                let group = FormGroup {
+                    payer_id: r.get(0)?,
+                    payer_short: r.get(1)?,
+                    payer_name: r.get(2)?,
+                    period: r.get(3)?,
+                    form_type: r.get(4)?,
+                    part: r.get(5)?,
+                    parts: r.get(6)?,
+                    seq: r.get(7)?,
+                    services: Vec::new(),
+                    problems: Vec::new(),
+                    warnings: Vec::new(),
+                };
+                let stored: (Option<String>, Option<String>, Option<String>) = (r.get(8)?, r.get(9)?, r.get(10)?);
+                Ok((group, stored))
+            },
+        )
+        .optional()?;
+    let Some((mut group, (template_id, stored_name, form_json))) = req else {
+        return invalid("Diese Anforderung gibt es nicht.");
+    };
+    group.services = request_lines(conn, request_id)?;
+    let options = options.unwrap_or_else(|| FormOptions::from_json(form_json.as_deref(), today));
+    let template_id = template_id.unwrap_or_else(|| forms::template_for(group.form_type).to_owned());
+    let template = forms::load_template(&template_id)?;
+    let rel = if let Some(name) = stored_name {
+        name
+    } else {
+        let person = NameParts {
+            surname: &profile.surname,
+            given_name: &profile.given_name,
+        };
+        file_name(conn, &person, &group, data_dir, &BTreeSet::new())?
+    };
+    let content = forms::fill(&template, &form_data(conn, profile, &group, &options)?)?;
+    atomic_write(&data_dir.join(&rel), &content)?;
+    repo::update(
+        conn,
+        "pay_request",
+        request_id,
+        values![
+            ("file_name", rel.clone()),
+            ("file_sha256", forms::sha256_hex(&content)),
+            ("template_id", template.id.clone()),
+            ("form_json", options.to_json()),
+        ],
+    )?;
+    Ok(rel)
 }

@@ -129,7 +129,11 @@ uv run pytest
 
 - Python 1.x: `uv run pytest -q`.
 - Rust 2.0 (in progress, `crates/`): `cargo test --workspace`. The toolchain version is pinned in `rust-toolchain.toml`
-  and installed automatically by rustup.
+  and installed automatically by rustup. `dienstwerk-core` holds everything without a user interface;
+  `dienstwerk-pdf` the check-out PDFs (Typst) and reading scans and photos.
+- Tests against the Python version (same data, same results): `DIENSTWERK_INTEROP=1 cargo test -p dienstwerk-core
+  --test interop_python --test interop_forms --test interop_checkouts` and `… -p dienstwerk-pdf --test interop_pdf`.
+  With `DIENSTWERK_INTEROP_DB=/path/to/copy.sqlite` they also compare a copy of real data (never in CI).
 - Everything at once (formatting, lints, tests, licence/advisory check): `scripts/check.sh`. Quick mode as git hook:
   `ln -sf ../../scripts/check.sh .git/hooks/pre-commit`. Needs `cargo install --locked cargo-deny` once.
 - The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`.
