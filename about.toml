@@ -1,0 +1,10 @@
+# Licence texts of the Rust libraries in the packages (`cargo about`, see scripts/package.sh). The accepted
+# licences mirror deny.toml – all compatible with Dienstwerk's GPL-3.0-or-later.
+accepted = [
+    "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC",
+    "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0",
+]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }

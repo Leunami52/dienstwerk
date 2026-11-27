@@ -146,6 +146,24 @@ impl<E: std::fmt::Display> From<E> for Failure {
 
 type Outcome = Result<u8, Failure>;
 
+/// Like `println!`, but a reader that stops early (`dienstwerk list | head`) ends the program quietly instead of
+/// a panic about a broken pipe.
+macro_rules! out {
+    ($($arg:tt)*) => {{
+        if let Err(e) = writeln!(std::io::stdout(), $($arg)*) {
+            output_failed(&e);
+        }
+    }};
+}
+
+fn output_failed(e: &std::io::Error) -> ! {
+    if e.kind() == std::io::ErrorKind::BrokenPipe {
+        std::process::exit(0);
+    }
+    eprintln!("Fehler: Ausgabe nicht möglich: {e}");
+    std::process::exit(1);
+}
+
 fn err(text: &str) {
     eprintln!("{text}");
 }
@@ -235,13 +253,13 @@ fn cmd_init(data_dir: &Path, new: bool, device_name: Option<&str>, force: bool) 
     match setup::init(&request) {
         Ok((mut store, outcome)) => {
             match outcome {
-                InitOutcome::AlreadySetUp => println!("Bereits eingerichtet – Datenordner: {}", data_dir.display()),
-                InitOutcome::Joined => println!(
+                InitOutcome::AlreadySetUp => out!("Bereits eingerichtet – Datenordner: {}", data_dir.display()),
+                InitOutcome::Joined => out!(
                     "Gerät „{}“ ist dem Datenbestand in {} beigetreten.",
                     store.device().name,
                     data_dir.display()
                 ),
-                InitOutcome::Created => println!("Neuer Datenbestand angelegt in {}.", data_dir.display()),
+                InitOutcome::Created => out!("Neuer Datenbestand angelegt in {}.", data_dir.display()),
             }
             print_messages(&mut store);
             Ok(0)
@@ -286,21 +304,21 @@ fn cmd_status(store: &mut Store) -> Outcome {
     } else {
         "NICHT erreichbar"
     };
-    println!("Datenordner:      {} ({reachable})", store.data_dir().display());
-    println!("Gerät:            {}", store.device().name);
-    println!(
+    out!("Datenordner:      {} ({reachable})", store.data_dir().display());
+    out!("Gerät:            {}", store.device().name);
+    out!(
         "Datenbestand:     {}",
         get_meta(&conn, "dataset_id")?.unwrap_or_else(|| "None".to_owned())
     );
-    println!("Schema-Version:   {}", db::schema_version(&conn)?);
-    println!(
+    out!("Schema-Version:   {}", db::schema_version(&conn)?);
+    out!(
         "Letzter Stand:    {} von {}",
         local_time(get_meta(&conn, "written_at")?.as_deref()),
         get_meta(&conn, "written_by_device")?
             .filter(|d| !d.is_empty())
             .unwrap_or_else(|| "–".to_owned())
     );
-    println!(
+    out!(
         "Unveröffentlicht: {}",
         if store.dirty() {
             "ja – wird beim nächsten Sync übertragen"
@@ -313,9 +331,9 @@ fn cmd_status(store: &mut Store) -> Outcome {
     } else {
         format!(" ({})", detail.join(", "))
     };
-    println!("Dienste:          {total}{detail}");
+    out!("Dienste:          {total}{detail}");
     if store.read_only {
-        println!("Modus:            NUR LESEN (Programm-Update nötig)");
+        out!("Modus:            NUR LESEN (Programm-Update nötig)");
     }
     let mut stmt = conn.prepare(
         "SELECT happened_at, device, details_json FROM merge_log WHERE acknowledged = 0 ORDER BY happened_at",
@@ -324,15 +342,15 @@ fn cmd_status(store: &mut Store) -> Outcome {
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     if !logs.is_empty() {
-        println!(
+        out!(
             "\nZusammenführungen mit Hinweisen ({}) – bestätigen mit „dienstwerk ack“:",
             logs.len()
         );
         for (happened_at, device, details) in logs {
-            println!("  {} auf {device}:", local_time(Some(&happened_at)));
+            out!("  {} auf {device}:", local_time(Some(&happened_at)));
             let details: serde_json::Value = serde_json::from_str(&details).unwrap_or_default();
             for line in details["summary"].as_array().into_iter().flatten() {
-                println!("    – {}", line.as_str().unwrap_or_default());
+                out!("    – {}", line.as_str().unwrap_or_default());
             }
         }
     }
@@ -341,7 +359,7 @@ fn cmd_status(store: &mut Store) -> Outcome {
 
 #[allow(clippy::unnecessary_wraps)] // same signature as the other commands (run through `with_store`)
 fn cmd_sync(store: &mut Store) -> Outcome {
-    println!(
+    out!(
         "{}",
         if store.dirty() {
             "Änderungen konnten noch nicht übertragen werden."
@@ -376,7 +394,7 @@ fn cmd_import(store: &mut Store, services: &Path, venues: Option<&Path>, auto_ve
         return Ok(2);
     }
     if dry_run {
-        println!(
+        out!(
             "\nProbelauf ohne Fehler: {}. Es wurde nichts gespeichert.",
             report.summary()
         );
@@ -391,14 +409,14 @@ fn cmd_import(store: &mut Store, services: &Path, venues: Option<&Path>, auto_ve
         }
         Ok(final_report)
     })?;
-    println!("\nImportiert: {}.", final_report.summary());
+    out!("\nImportiert: {}.", final_report.summary());
     Ok(0)
 }
 
 fn cmd_export(store: &mut Store, out: Option<&Path>) -> Outcome {
     let out = out.map_or_else(|| store.export_dir(), config::expand_user);
     for path in exports::write_all(&store.read()?, &out)? {
-        println!("{}", path.display());
+        out!("{}", path.display());
     }
     Ok(0)
 }
@@ -428,7 +446,7 @@ fn cmd_restore(export_file: &Path, data_dir: &Path, force: bool) -> Outcome {
             data_dir: Some(data_dir.clone()),
             ..Config::default()
         })?;
-        println!(
+        out!(
             "Datenbestand aus {} wiederhergestellt in {}.",
             export_file.display(),
             data_dir.display()
@@ -489,7 +507,7 @@ fn cmd_list(store: &mut Store, year: Option<i32>, venue: Option<&str>, status: O
         "bezahlt",
         "Notiz",
     ];
-    println!("{}", table(&headers, &lines, &[0, 4]));
+    out!("{}", table(&headers, &lines, &[0, 4]));
     let sum = |statuses: &[ServiceStatus]| {
         Cents(
             rows.iter()
@@ -498,7 +516,7 @@ fn cmd_list(store: &mut Store, year: Option<i32>, venue: Option<&str>, status: O
                 .sum(),
         )
     };
-    println!(
+    out!(
         "\n{} Dienste · Summe {} · offen {} · angefordert {} · bezahlt {}",
         rows.len(),
         sum(&STATUS_ORDER),
@@ -514,8 +532,8 @@ fn cmd_doctor(store: &mut Store) -> Outcome {
     let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
     let mut stmt = conn.prepare("PRAGMA foreign_key_check")?;
     let fk = stmt.query_map([], |_| Ok(()))?.count();
-    println!("Integrität der lokalen Kopie: {integrity}");
-    println!(
+    out!("Integrität der lokalen Kopie: {integrity}");
+    out!(
         "Verweise:                     {}",
         if fk == 0 {
             "ok".to_owned()
@@ -530,11 +548,11 @@ fn cmd_doctor(store: &mut Store) -> Outcome {
             .iter()
             .map(|(a, b)| if a == b { a.to_string() } else { format!("{a}–{b}") })
             .collect();
-        println!("Lücken in der Nummerierung:   {}", shown.join(", "));
+        out!("Lücken in der Nummerierung:   {}", shown.join(", "));
     }
     for (date, payer_id, _total) in rules::day_totals_over_limit(&conn)? {
         if let Some(advice) = rules::day_limit_advice(&conn, date, None, None, payer_id.as_deref())? {
-            println!("Warnung: Tageslimit – {}", advice.text());
+            out!("Warnung: Tageslimit – {}", advice.text());
         }
     }
     let year_limit = settings::get_cents(&conn, "limit_year_cents")?;
@@ -543,7 +561,7 @@ fn cmd_doctor(store: &mut Store) -> Outcome {
     } else {
         "für alle Zahler zusammen"
     };
-    println!("Grenzen gelten {scope}.");
+    out!("Grenzen gelten {scope}.");
     for u in rules::year_limit_usage(&conn)? {
         let marker = if u.used() > year_limit {
             "  ← über der Jahresgrenze!"
@@ -556,28 +574,31 @@ fn cmd_doctor(store: &mut Store) -> Outcome {
             .filter(|p| !p.is_empty())
             .map(|p| format!(" {p}"))
             .unwrap_or_default();
-        println!(
+        out!(
             "{}{who}: Dienste {}, erhalten {} (Grenze {year_limit}){marker}",
-            u.year, u.by_service_date, u.by_payment_date
+            u.year,
+            u.by_service_date,
+            u.by_payment_date
         );
     }
     for o in form_rules::overlaps(&conn)? {
-        println!("Warnung: Überschneidung – {}", o.text());
+        out!("Warnung: Überschneidung – {}", o.text());
     }
     for p in rules::payment_mismatches(&conn)? {
         let date = Some(fmt_date(p.received_on))
             .filter(|d| !d.is_empty())
             .unwrap_or_else(|| "?".to_owned());
-        println!(
+        out!(
             "Warnung: Zahlung vom {date} über {} – zugeordnete Dienste ergeben {}",
-            p.amount, p.expected
+            p.amount,
+            p.expected
         );
     }
     if problems == 0 {
-        println!("\nKeine Fehler gefunden.");
+        out!("\nKeine Fehler gefunden.");
         Ok(0)
     } else {
-        println!("\n{problems} Fehler gefunden.");
+        out!("\n{problems} Fehler gefunden.");
         Ok(1)
     }
 }
@@ -588,7 +609,7 @@ fn cmd_checkout(store: &mut Store, full: bool) -> Outcome {
     let created = store.transaction(|tx| -> Result<checkouts::Created, DomainError> {
         checkouts::create(tx, kind, &data_dir, &[], dienstwerk_pdf::renderer(&device))
     })?;
-    println!(
+    out!(
         "Check-out Nr. {} ({} Dienste): {}",
         created.number,
         created.count,
@@ -609,7 +630,7 @@ fn cmd_ack(store: &mut Store) -> Outcome {
             Ok(())
         })?;
     }
-    println!("{pending} Hinweis(e) bestätigt.");
+    out!("{pending} Hinweis(e) bestätigt.");
     Ok(0)
 }
 

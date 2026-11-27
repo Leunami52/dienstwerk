@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../../LICENSE": "licenses/LICENSE",
+      "../../target/licenses/THIRD-PARTY-LICENSES.txt": "licenses/THIRD-PARTY-LICENSES.txt",
+      "../../crates/dienstwerk-pdf/assets/fonts/LICENSE-Liberation-OFL.txt": "licenses/LICENSE-Liberation-OFL.txt"
+    },
+    "linux": {
+      "deb": {
+        "section": "office",
+        "files": { "/usr/bin/dienstwerk": "../../target/release/dienstwerk" }
+      },
+      "rpm": {
+        "files": { "/usr/bin/dienstwerk": "../../target/release/dienstwerk" }
+      }
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["German"],
+        "displayLanguageSelector": false,
+        "startMenuFolder": "Dienstwerk"
+      }
+    }
+  }
+}

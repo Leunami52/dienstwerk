@@ -145,9 +145,21 @@ uv run pytest
   `app/e2e/screenshots/`).
 - Everything at once (formatting, lints, tests, licence/advisory check): `scripts/check.sh`. Quick mode as git hook:
   `ln -sf ../../scripts/check.sh .git/hooks/pre-commit`. Needs `cargo install --locked cargo-deny` once.
+- Installation packages (ROADMAP phase E) are built on the developer's machine: `scripts/package.sh` (or
+  `… linux` / `… windows`) makes the Linux `.deb`, `.rpm` and AppImage and the Windows installer (NSIS,
+  cross-built with `cargo-xwin` – no Windows needed), checks each one (program, command line, licence texts, never
+  an `.xlsx`) and puts them with `SHA256SUMS` into `target/packages/<version>/`. Every package ships `LICENSE`, the
+  font licence and `THIRD-PARTY-LICENSES.txt` (Rust libraries via `cargo about`, `about.toml`; the libraries of the
+  app window via `app/scripts/web-licenses.mjs`). The packaging settings are in
+  `app/src-tauri/tauri.bundle.json` (only used by the script).
+- Windows tests on this machine: `cargo xwin test --target x86_64-pc-windows-msvc -p dienstwerk-core -p dienstwerk-pdf
+  -p dienstwerk-cli` with `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER=wine` (and `WINEDLLOVERRIDES="mscoree,mshtml="`
+  so Wine doesn't wait for a hidden dialog). On a real Windows they run in CI for version tags.
+- CI (`.github/workflows/tests.yml`) runs the quick checks on every push; the 1.x comparison, the end-to-end tests
+  and Windows only for version tags or when started by hand – `scripts/check.sh` covers them before every merge.
 - The build folder `target/` must not be synced: it is in `.gitignore` and in Syncthing's `.stignore`. Cargo never
   removes old build artefacts – every dependency, feature or profile change leaves a full set behind, so `target/`
-  keeps growing (a clean build of everything is ~5 GB; `scripts/check.sh` points it out above 20 GB). `cargo clean`
+  keeps growing (everything, with the packages and the Windows builds, is ~15 GB; `scripts/check.sh` points it out above 30 GB). `cargo clean` (which also removes `target/packages/` and the Wine environment)
   frees it.
 
 ## Form templates (not included)

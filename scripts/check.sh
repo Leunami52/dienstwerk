@@ -30,7 +30,12 @@ if command -v tauri-driver >/dev/null; then
 else
   echo "(skipping app e2e: cargo install tauri-driver --version 2.1.0 --locked)"
 fi
+if command -v wine >/dev/null && command -v cargo-xwin >/dev/null; then
+  step "windows (wine)"; scripts/check-windows.sh
+else
+  echo "(skipping the Windows tests: cargo install --locked cargo-xwin, and wine)"
+fi
 # Cargo never removes old build artefacts: every dependency, feature or profile change leaves a full set behind.
 size_gb=$(du -s --block-size=1G target 2>/dev/null | cut -f1 || echo 0)
-(( size_gb > 20 )) && echo "note: target/ has grown to ${size_gb} GB of old build artefacts – 'cargo clean' frees it (a clean build is ~5 GB)"
+(( size_gb > 30 )) && echo "note: target/ has grown to ${size_gb} GB of old build artefacts – 'cargo clean' frees it (everything, with packages and Windows, is ~15 GB)"
 echo; echo "all checks ok"

@@ -33,6 +33,15 @@
     "licenseFile": "../../LICENSE",
     "copyright": "Copyright (C) 2026 Imanuel Leibovitz",
     "shortDescription": "Kirchendienste, Anforderungen und Zahlungen",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "longDescription": "Dienstwerk verwaltet bezahlte Kirchendienste (z. B. Orgeldienste), die Anforderungen über das kleine Freiwilligenpauschale der Diözese und die Zahlungen – mit Synchronisation über einen gemeinsamen Ordner (z. B. Syncthing) und Check-outs zum Archivieren."
   }
 }

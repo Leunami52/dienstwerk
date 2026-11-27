@@ -1,9 +1,14 @@
 name: Tests
 
+# Most of the work runs on the developer's machine (scripts/check.sh before every merge, scripts/package.sh for
+# the packages, the Windows tests under Wine). Here: the quick checks on every push; the slow ones (1.x
+# comparison, end-to-end tests of the window) and real Windows only for version tags or when started by hand.
 on:
   push:
     branches: [main, "m/**"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 # A newer push to the same branch supersedes the running checks (saves runner minutes).
 concurrency:
@@ -52,6 +57,7 @@ jobs:
 
   interop:
     # Python 1.x and Rust 2.0 on the same synced folder and device (ROADMAP.md B3)
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -77,6 +83,7 @@ jobs:
 
   app:
     # Desktop app (ROADMAP.md phase C): frontend checks, generated types, end-to-end tests of the real window
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -118,3 +125,16 @@ jobs:
           name: app-screenshots
           path: app/e2e/screenshots/
           if-no-files-found: ignore
+
+  windows:
+    # Windows (ROADMAP E2): core, PDF and command line on a real Windows – file replacement and locks, paths with
+    # umlauts, the bundled time-zone database. (The installer is built and checked with scripts/package.sh.)
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain; if (-not $?) { rustup toolchain install }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p dienstwerk-core -p dienstwerk-pdf -p dienstwerk-cli
