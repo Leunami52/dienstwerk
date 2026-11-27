@@ -394,8 +394,10 @@ alternative.**
       by `scripts/package.sh windows` and its contents checked. The time-zone database is bundled on Windows
       (`jiff` feature `tzdb-bundle-platform`). All core, PDF and command-line tests run for Windows under Wine
       (`scripts/check-windows.sh`, part of `scripts/check.sh`) – they found that publishing failed on Windows
-      ("Access denied": a file was flushed through a read-only handle; fixed with `fsutil::sync_file`). Still open: a
-      run on a real Windows (CI job `windows`, tags / by hand) and installing and starting the installer there.
+      ("Access denied": a file was flushed through a read-only handle; fixed with `fsutil::sync_file`). On a real
+      Windows (CI job `windows`, 2026-11-27): all core, PDF and command-line tests pass (after `.gitattributes` –
+      CRLF checkouts had changed the embedded SQL), the installer installs silently per user and the app starts.
+      Still open: a person trying the cross-built installer on a Windows PC.
 - [ ] **E3 Build pipeline** (D6): every tag builds all packages and runs all tests on Linux and Windows.
       *Changed 2026-11-27 (user: shift the work to the developer's machine):* packages are built locally with
       `scripts/package.sh` (Windows cross-built); Windows tests also run locally under Wine. CI runs the quick
