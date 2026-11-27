@@ -34,6 +34,8 @@ pub struct RequestRow {
     pub payer: String,
     pub label: String,
     pub form_label: String,
+    /// First month of the period, `YYYY-MM` (for the running count).
+    pub period: String,
     /// `draft`, `submitted`, `void`.
     pub status: String,
     pub status_label: String,
@@ -89,6 +91,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
                         payer: r.get(2)?,
                         label: requests::period_label(form_type, &period, r.get(5)?, r.get(6)?, r.get(7)?),
                         form_label: form_rules::form_label(form_type).to_owned(),
+                        period: period.clone(),
                         status: status.as_str().to_owned(),
                         status_label: request_status_label(status).to_owned(),
                         submitted_on: submitted.map(|d| d.german()).unwrap_or_default(),
@@ -114,6 +117,8 @@ pub struct RequestItem {
     #[ts(type = "number")]
     pub number: i64,
     pub date: String,
+    /// ISO (for the running count).
+    pub iso: String,
     pub start_time: String,
     pub venue: String,
     pub note: String,
@@ -209,6 +214,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
                     service_id: q.get(0)?,
                     number: q.get(1)?,
                     date: date.german(),
+                    iso: date.iso(),
                     start_time: q.get::<_, Option<String>>(3)?.unwrap_or_default(),
                     note: q.get::<_, Option<String>>(4)?.unwrap_or_default(),
                     venue: q.get(6)?,

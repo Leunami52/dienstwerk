@@ -27,6 +27,8 @@ use crate::session::AppState;
 pub struct PaymentRow {
     pub id: String,
     pub received_on: String,
+    /// ISO, empty when unknown (for the running count).
+    pub received_iso: String,
     pub amount: String,
     pub method: String,
     pub payer: String,
@@ -68,6 +70,7 @@ pub fn list_payments(state: State<'_, AppState>) -> ApiResult<PaymentList> {
                     Ok(PaymentRow {
                         id: r.get(0)?,
                         received_on: received.map(|d| d.german()).unwrap_or_default(),
+                        received_iso: received.map(|d| d.iso()).unwrap_or_default(),
                         amount: amount.to_string(),
                         method: method_label(method).to_owned(),
                         payer: r.get::<_, Option<String>>(4)?.unwrap_or_else(|| "mehrere".to_owned()),

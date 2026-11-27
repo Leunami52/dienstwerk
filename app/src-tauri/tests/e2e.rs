@@ -946,6 +946,14 @@ fn overview_settings_checkouts_restore() {
     w.click("[data-testid=save]");
     w.wait_text("[data-testid=notes]", "gespeichert");
     w.wait_text("[data-testid=quarter-overdue]", "Q3/2026");
+    // running count (decision D4): chronological over what is shown – after the sample service of 2025 (Nr. 1)
+    // this one is the 2nd; the fixed number appears on hover
+    let count = || {
+        w.eval(
+            "const c = document.querySelector('[data-testid=service-2] .count'); return c.textContent + '|' + c.title;",
+        )
+    };
+    assert_eq!(count(), "2|Nr. 2");
 
     // overview
     w.click("[data-testid=nav-overview]");
@@ -960,6 +968,8 @@ fn overview_settings_checkouts_restore() {
     assert!(filters.contains("2026"), "{filters}");
     let services = w.content("main table");
     assert!(services.contains("Erntedank"), "{services}");
+    // only 2026 shown: now it's the 1st
+    assert_eq!(count(), "1|Nr. 2");
 
     // settings: a wrong file name pattern is refused, then saved
     w.click("[data-testid=nav-more]");

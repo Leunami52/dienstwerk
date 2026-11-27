@@ -1,6 +1,8 @@
 <script lang="ts">
   // Edit one service (port of service_edit.html): fields, its requests and payment, delete.
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type LimitDialog as Limit, type ServiceDetail } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
@@ -63,6 +65,7 @@
       reportError(e);
     }
   }
+  const requestCounts = $derived(detail ? runningCounts(detail.requests, (r) => [r.number]) : []);
 </script>
 
 <p><button class="link" onclick={() => navigate("services")}>← Dienste</button></p>
@@ -86,10 +89,10 @@
   {#if detail.requests.length > 0}
     <h3>Anforderungen</h3>
     <table>
-      <thead><tr><th>Nr.</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Betrag</th></tr></thead>
+      <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Betrag</th></tr></thead>
       <tbody>
-        {#each detail.requests as r (r.id)}
-          <tr><td>{r.number}</td><td>{r.label}</td><td>{r.status}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
+        {#each detail.requests as r, i (r.id)}
+          <tr><td class="num"><Count count={requestCounts[i] ?? 0} number={r.number} /></td><td>{r.label}</td><td>{r.status}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
         {/each}
       </tbody>
     </table>

@@ -45,6 +45,9 @@
       Zahler (Pfarre bzw. Pfarrteilgemeinde), einen Standardbetrag und einen üblichen Beginn.</li>
     <li><strong>Dienste erfassen</strong> (<em>Dienste</em>): Datum, Ort – Betrag, Zahler und Beginn kommen vom Ort.
       Kurzschreibweisen: <code>6.9.</code> oder <code>6.9.26</code> für das Datum, <code>930</code> für 9:30.</li>
+    <li><strong>Nummern in den Listen:</strong> Die Spalte <strong>#</strong> zählt genau das, was gerade angezeigt wird,
+      chronologisch ab 1 – nach Filtern also neu. Die feste Nummer jedes Dienstes (wie auf dem Papier) bleibt gespeichert:
+      sie erscheint beim Darüberfahren mit der Maus, auf der Detailseite und auf den Check-out-Ausdrucken.</li>
     <li><strong>Anforderungen erstellen</strong> (<em>Anforderungen → Neue Anforderung</em>): Dienste auswählen,
       Vorschau prüfen, Formulare erzeugen. Die Dateien liegen im Datenordner unter <code>requests/&lt;Jahr&gt;/</code>.
       Nach dem Abgeben die Anforderung als <em>eingereicht</em> markieren.</li>

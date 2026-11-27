@@ -1,6 +1,8 @@
 <script lang="ts">
   // Edit a payment (port of payment_edit.html): fields, its services, add or move services, delete.
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { runningCounts, serviceKey } from "../lib/counts";
   import { api, apiError, type AddFilter, type PaymentDetail, type PaymentForm } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
@@ -53,6 +55,7 @@
       addNote("error", apiError(e).message);
     }
   }
+  const serviceCounts = $derived(d ? runningCounts(d.services, serviceKey) : []);
 </script>
 
 <p><button class="link" onclick={() => navigate("payments")}>← Zahlungen</button></p>
@@ -97,9 +100,9 @@
   {/if}
   <table data-testid="payment-services">
     <tbody>
-      {#each d.services as r (r.id)}
+      {#each d.services as r, i (r.id)}
         <tr>
-          <td class="num">{r.number}</td><td>{r.date_label}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td>
+          <td class="num"><Count count={serviceCounts[i] ?? 0} number={r.number} /></td><td>{r.date_label}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td>
           <td><button class="link" onclick={() => run(async () => [await api.unlinkFromPayment(id, r.id)], false)}
             data-testid={`unlink-${r.number}`}>entfernen</button></td>
         </tr>

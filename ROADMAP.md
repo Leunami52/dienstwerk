@@ -330,9 +330,14 @@ alternative.**
 
 ## 8. Phase D – New features (2.0-beta)
 
-- [ ] **D-1 Running counts instead of ID numbers** (decision D4): every list shows a chronological count starting at 1
+- [x] **D-1 Running counts instead of ID numbers** (decision D4): every list shows a chronological count starting at 1
       for exactly what's displayed (after filters and sorting by date). The fixed number appears on hover and on
       detail pages. Applies to services, requests, payments and check-outs.
+      *As built:* a `#` column in every list of the desktop app (services, trash, requests and their services,
+      payments and their services, check-outs and their services, selections, previews, the daily-limit dialog),
+      counted in date order (start time, then the fixed number) over exactly the rows shown, whatever the sort
+      order; requests by period, payments by date received (unknown first), check-outs by creation. Detail pages,
+      notes, check-out printouts, CSV import and the command line keep the fixed number.
 - [ ] **D-2 Payer contacts**: contact person, e-mail, phone, address, note (schema migration). E-mail addresses are
       clickable everywhere.
 - [ ] **D-3 E-mail with subject presets**: in the settings, a few presets plus your own, built from placeholders
