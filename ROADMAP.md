@@ -371,8 +371,9 @@ alternative.**
 - **Not distributed: the diocese's form templates** (decided 2026-11-27 – they may be under copyright). They are
   not in git (`.gitignore`), and no package may contain them. Users add them in the app (Einstellungen →
   Formularvorlagen; recognised by checksum, stored in `vorlagen/` of the data folder); developers and CI use
-  `scripts/fetch_forms.sh`. Before the repository is ever made public, the files must also be removed from the git
-  history (they were committed before) – to be done together with the user.
+  `scripts/fetch_forms.sh`. Users get the forms from their parish or the diocese. The git history was purged of
+  them on 2026-11-27 (every `.xlsx` ever committed, with git-filter-repo; branch and tags rewritten, Actions
+  caches deleted).
 - [ ] **E1 Linux**: .deb, .rpm, AppImage (portable, no installation), with menu entry and icon. All packages ship
       the licence texts of the embedded fonts (SIL OFL, `crates/dienstwerk-pdf/assets/fonts/`) and of the crates.
 - [ ] **E2 Windows**: installer (.exe via NSIS and/or .msi), start-menu entry, WebView2 included. Check that
