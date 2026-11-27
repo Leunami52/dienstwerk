@@ -2,6 +2,7 @@
   // Help inside the app: first steps, what the banners mean, the rules, the CSV guide (no external documents).
   import { onMount, tick } from "svelte";
   import { api } from "../lib/api";
+  import { openFile } from "../lib/files";
   import { SERVICE_COLUMNS, VENUE_COLUMNS } from "../lib/csvColumns";
 
   interface Props { section: string | null }
@@ -17,6 +18,8 @@
     ["ueber", "Über Dienstwerk und Lizenz"],
   ];
   let licenseText = $state<string | null>(null);
+  let guide = $state<string | null>(null);
+  void api.guidePath().then((p) => (guide = p), () => undefined);
   async function showLicense(e: Event): Promise<void> {
     if ((e.currentTarget as HTMLDetailsElement).open && licenseText === null) licenseText = await api.licenseText();
   }
@@ -33,6 +36,11 @@
 </script>
 
 <h2>Hilfe</h2>
+{#if guide}
+  {@const path = guide}
+  <p><button class="secondary" onclick={() => openFile(path)} data-testid="open-guide">Anleitung (PDF) öffnen</button>
+    <small class="muted">– Installation, mehrere Geräte mit Syncthing, Datensicherung, Wiederherstellen</small></p>
+{/if}
 <nav class="toc" aria-label="Inhalt" data-testid="help-toc">
   {#each SECTIONS as [id, title] (id)}<button class="link" onclick={() => show(id)}>{title}</button>{/each}
 </nav>

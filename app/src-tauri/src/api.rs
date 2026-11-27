@@ -29,6 +29,14 @@ pub fn app_info() -> AppInfo {
     }
 }
 
+/// The German guide (PDF) of an installed Dienstwerk – `None` in a development build.
+#[tauri::command]
+pub fn guide_path(app: tauri::AppHandle) -> Option<String> {
+    use tauri::Manager;
+    let path = app.path().resource_dir().ok()?.join("Dienstwerk-Anleitung.pdf");
+    path.exists().then(|| path.display().to_string())
+}
+
 /// The full text of Dienstwerk's licence (GNU GPL, version 3) for the help page.
 #[tauri::command]
 pub fn license_text() -> &'static str {

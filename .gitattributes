@@ -1,0 +1,11 @@
+# Text files with LF line endings everywhere – also in Windows checkouts: SQL migrations, specs and templates are
+# compiled into the program, and their exact text matters (the schema must equal the one 1.x writes).
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.sqlite binary
+*.gz binary
+*.pdf binary
+*.xlsx binary

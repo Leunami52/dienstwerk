@@ -4,22 +4,31 @@
     "resources": {
       "../../LICENSE": "licenses/LICENSE",
       "../../target/licenses/THIRD-PARTY-LICENSES.txt": "licenses/THIRD-PARTY-LICENSES.txt",
-      "../../crates/dienstwerk-pdf/assets/fonts/LICENSE-Liberation-OFL.txt": "licenses/LICENSE-Liberation-OFL.txt"
+      "../../crates/dienstwerk-pdf/assets/fonts/LICENSE-Liberation-OFL.txt": "licenses/LICENSE-Liberation-OFL.txt",
+      "../../target/guide/Dienstwerk-Anleitung.pdf": "Dienstwerk-Anleitung.pdf"
     },
     "linux": {
       "deb": {
         "section": "office",
-        "files": { "/usr/bin/dienstwerk": "../../target/release/dienstwerk" }
+        "files": {
+          "/usr/bin/dienstwerk": "../../target/release/dienstwerk"
+        }
       },
       "rpm": {
-        "files": { "/usr/bin/dienstwerk": "../../target/release/dienstwerk" }
+        "files": {
+          "/usr/bin/dienstwerk": "../../target/release/dienstwerk"
+        }
       }
     },
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["German"],
+        "languages": [
+          "German"
+        ],
         "displayLanguageSelector": false,
         "startMenuFolder": "Dienstwerk"
       }
