@@ -171,7 +171,7 @@ jobs:
           $env:DIENSTWERK_STATE_DIR = "$env:RUNNER_TEMP\dw\state"
           $p = Start-Process $app.FullName -PassThru
           Start-Sleep -Seconds 25
-          $log = Get-ChildItem "$env:LOCALAPPDATA\at.dienstwerk.app" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+          $log = Get-ChildItem "$env:LOCALAPPDATA\at.dienstwerk.app" -Recurse -Filter dienstwerk.log -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if ($log) { Get-Content $log.FullName | Select-Object -First 20 }
           if ($p.HasExited) { throw "the app ended right away (exit code $($p.ExitCode))" }

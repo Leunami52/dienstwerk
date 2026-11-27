@@ -30,7 +30,8 @@ dienstwerk-core = { path = "../../crates/dienstwerk-core", version = "2.0.0-alph
 dienstwerk-pdf = { path = "../../crates/dienstwerk-pdf", version = "2.0.0-alpha.0" }
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-single-instance = "2.5.5"
-tauri-plugin-dialog = "2.8.4"
+# the desktop's own file dialog via the XDG portal (KDE: the KDE dialog, GNOME: the GNOME one; zenity as fallback)
+tauri-plugin-dialog = { version = "2.8.4", default-features = false, features = ["xdg-portal"] }
 tauri-plugin-log = "2.10.2"
 tauri-plugin-opener = "2.7.3"
 log = "0.4"
@@ -47,3 +48,8 @@ ureq = { version = "3.5.2", features = ["json"] }
 
 [lints]
 workspace = true
+
+# the program name on Linux (window icon via the menu entry, see lib.rs) – the glib version Tauri already uses
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.18.5"
+

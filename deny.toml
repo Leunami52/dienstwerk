@@ -12,6 +12,10 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2026-0194", reason = "unreachable: quick-xml only parses CSL bibliography styles in Typst; none are used" },
     { id = "RUSTSEC-2026-0195", reason = "unreachable: quick-xml only parses CSL bibliography styles in Typst; none are used" },
+    # glib 0.18 (GTK 3 bindings, comes with Tauri): unsound `VariantStrIter`. Dienstwerk calls only `set_prgname`
+    # (window icon on Wayland, app/src-tauri/src/lib.rs) and never iterates GVariants; the same glib is in the
+    # program through Tauri anyway. Exception approved by the project owner on 2026-11-27.
+    { id = "RUSTSEC-2024-0429", reason = "only glib::set_prgname is used; VariantStrIter never" },
 ]
 
 [licenses]

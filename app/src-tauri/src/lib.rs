@@ -117,6 +117,11 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
 
 pub fn run() {
     install_panic_hook();
+    // On Wayland the desktop shows a window's icon from the menu entry named like the window's application id
+    // (by default the binary name, "dienstwerk-app"); the packages install `Dienstwerk.desktop`. So the program
+    // calls itself "Dienstwerk" – also its X11 window class (`StartupWMClass` of the menu entry).
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some("Dienstwerk"));
     let result = tauri::Builder::default()
         // must be the first plugin: a second start only focuses the running window
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_main(app)))
