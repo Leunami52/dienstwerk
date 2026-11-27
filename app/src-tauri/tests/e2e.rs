@@ -51,12 +51,22 @@ fn cli_binary() -> PathBuf {
 /// An isolated user: own configuration, state, data folder and XDG folders (log file).
 struct Home {
     dir: tempfile::TempDir,
+    /// Settings and state only through the XDG folders (as a real installation; no DIENSTWERK_* folders).
+    xdg_only: bool,
 }
 
 impl Home {
     fn new() -> Home {
         Home {
             dir: tempfile::tempdir().unwrap(),
+            xdg_only: false,
+        }
+    }
+
+    fn xdg_only() -> Home {
+        Home {
+            xdg_only: true,
+            ..Home::new()
         }
     }
 
@@ -66,9 +76,15 @@ impl Home {
 
     fn apply(&self, cmd: &mut Command) {
         let p = self.path();
-        cmd.env("DIENSTWERK_CONFIG_DIR", p.join("config"))
-            .env("DIENSTWERK_STATE_DIR", p.join("state"))
-            .env("XDG_DATA_HOME", p.join("xdg-data"))
+        if self.xdg_only {
+            cmd.env_remove("DIENSTWERK_CONFIG_DIR")
+                .env_remove("DIENSTWERK_STATE_DIR")
+                .env_remove("UV_TOOL_DIR");
+        } else {
+            cmd.env("DIENSTWERK_CONFIG_DIR", p.join("config"))
+                .env("DIENSTWERK_STATE_DIR", p.join("state"));
+        }
+        cmd.env("XDG_DATA_HOME", p.join("xdg-data"))
             .env("XDG_CONFIG_HOME", p.join("xdg-config"))
             .env("XDG_CACHE_HOME", p.join("xdg-cache"))
             .env("GDK_BACKEND", "x11")
@@ -1069,12 +1085,17 @@ fn theme_and_help() {
         return;
     }
     let home = home_with_data();
+    fake_1x(&home); // a test installation (own settings folder) must not offer to remove the 1.x in daily use
     let driver = Driver::start(&home, 4590);
     let w = driver.session();
     w.wait_text("[data-testid=entry]", "Neuer Dienst");
     w.click("[data-testid=nav-more]");
     w.click("[data-testid=nav-settings]");
     w.wait_text("[data-testid=theme]", "Darstellung");
+    assert_eq!(
+        w.eval("return String(!!document.querySelector('[data-testid=legacy-hint]'));"),
+        "false"
+    );
 
     // theme of this device: light, stored next to the 1.x configuration, then back to automatic
     let wait_theme = |expected: &str| {
@@ -1304,4 +1325,59 @@ fn form_templates_are_added_by_the_user() {
     w.wait_text("[data-testid=preview-form]", ".xlsx");
     w.click("[data-testid=generate]");
     w.wait_text("[data-testid=created]", "Entwurf");
+}
+
+/// A Dienstwerk 1.x as `dienstwerk launcher install` and `uv tool install` leave it.
+fn fake_1x(home: &Home) -> Vec<PathBuf> {
+    let data = home.path().join("xdg-data");
+    let entry = data.join("applications/dienstwerk.desktop");
+    let icon = data.join("icons/hicolor/scalable/apps/dienstwerk.svg");
+    for (path, text) in [
+        (
+            &entry,
+            "[Desktop Entry]\nName=Dienstwerk\nExec=\"/x/uv/tools/dienstwerk/bin/dienstwerk\" serve\n",
+        ),
+        (&icon, "<svg/>"),
+    ] {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    std::fs::create_dir_all(data.join("uv/tools/dienstwerk/bin")).unwrap();
+    vec![entry, icon]
+}
+
+#[test]
+fn switching_from_1x_offers_to_remove_the_old_launcher() {
+    if !enabled() {
+        return;
+    }
+    // a real installation: settings in ~/.config/dienstwerk (here XDG_CONFIG_HOME), the 1.x launcher still there
+    let home = Home::xdg_only();
+    home.cli(&["init", "Daten", "--new", "--device-name", "Laptop"]);
+    let launcher = fake_1x(&home);
+    let driver = Driver::start(&home, 4630);
+    let w = driver.session();
+    let hint = w.wait_text(
+        "[data-testid=legacy-hint]",
+        "Dienstwerk 1 ist auf diesem Gerät noch eingerichtet",
+    );
+    assert!(
+        hint.contains("uv tool uninstall dienstwerk") && hint.contains("Alten Starter entfernen"),
+        "{hint}"
+    );
+    w.screenshot("f1-legacy-hint");
+    w.click("[data-testid=remove-legacy-launcher]");
+    w.wait_text("[data-testid=notes]", "Der Starter von Dienstwerk 1 ist entfernt");
+    assert!(launcher.iter().all(|p| !p.exists()), "launcher files left");
+    let hint = w.wait_text("[data-testid=legacy-hint]", "uv tool uninstall");
+    assert!(!hint.contains("Alten Starter entfernen"), "{hint}");
+    // "Nicht mehr anzeigen" is remembered in desktop.toml
+    w.click("[data-testid=dismiss-legacy-hint]");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval("return String(!!document.querySelector('[data-testid=legacy-hint]'));") == "true" {
+        assert!(Instant::now() < deadline, "hint still shown");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let prefs = std::fs::read_to_string(home.path().join("xdg-config/dienstwerk/desktop.toml")).unwrap();
+    assert!(prefs.contains("legacy_hint = \"dismissed\""), "{prefs}");
 }

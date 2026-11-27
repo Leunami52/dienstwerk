@@ -1,5 +1,5 @@
 //! Settings of the desktop app on this device only (`desktop.toml` in the configuration folder, next to the
-//! 1.x `config.toml`, which stays untouched): the colour theme.
+//! 1.x `config.toml`, which stays untouched): the colour theme, and whether the hint about 1.x was dismissed.
 
 use std::path::PathBuf;
 
@@ -14,14 +14,48 @@ fn path() -> std::io::Result<PathBuf> {
     Ok(config_dir()?.join("desktop.toml"))
 }
 
-/// `auto` (follows the system), `light` or `dark`; `auto` when unset or unreadable.
-pub fn theme() -> String {
+fn get(key: &str) -> Option<String> {
     path()
         .and_then(|p| read_toml(&p))
         .ok()
-        .and_then(|t| t.get("theme").and_then(|v| v.as_str()).map(str::to_owned))
+        .and_then(|t| t.get(key).and_then(|v| v.as_str()).map(str::to_owned))
+}
+
+/// Store one setting; the others in the file stay.
+fn set(key: &str, value: &str) -> std::io::Result<()> {
+    let file = path()?;
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut entries: Vec<(String, String)> = read_toml(&file)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_owned())))
+        .filter(|(k, _)| k != key)
+        .collect();
+    entries.push((key.to_owned(), value.to_owned()));
+    entries.sort();
+    let entries: Vec<(&str, TomlValue)> = entries
+        .iter()
+        .map(|(k, v)| (k.as_str(), TomlValue::Text(v.clone())))
+        .collect();
+    write_toml(&file, &entries, "Dienstwerk – Einstellungen nur für dieses Gerät")
+}
+
+/// `auto` (follows the system), `light` or `dark`; `auto` when unset or unreadable.
+pub fn theme() -> String {
+    get("theme")
         .filter(|t| THEMES.contains(&t.as_str()))
         .unwrap_or_else(|| "auto".to_owned())
+}
+
+/// The hint about Dienstwerk 1.x was dismissed ("Nicht mehr anzeigen").
+pub fn legacy_hint_dismissed() -> bool {
+    get("legacy_hint").as_deref() == Some("dismissed")
+}
+
+pub fn dismiss_legacy_hint() -> std::io::Result<()> {
+    set("legacy_hint", "dismissed")
 }
 
 /// The window frame follows the chosen theme (`None` = the system's).
@@ -50,15 +84,7 @@ pub fn set_theme(app: tauri::AppHandle, theme: String) -> ApiResult<String> {
         if !THEMES.contains(&theme.as_str()) {
             return Err(ApiError::new("Unbekanntes Design."));
         }
-        let file = path()?;
-        if let Some(dir) = file.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        write_toml(
-            &file,
-            &[("theme", TomlValue::Text(theme.clone()))],
-            "Dienstwerk – Einstellungen nur für dieses Gerät",
-        )?;
+        set("theme", &theme)?;
         apply_to_window(&app, &theme);
         Ok(theme)
     }))

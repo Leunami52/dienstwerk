@@ -73,6 +73,8 @@ pub struct Status {
     pub dataset: Option<DatasetInfo>,
     /// The running quarter and reminders about finished ones (banners).
     pub quarter: Option<crate::misc::QuarterInfo>,
+    /// Leftovers of Dienstwerk 1.x on this device (hint with the way to remove them).
+    pub legacy: Option<crate::legacy::LegacyInfo>,
     /// Notes collected since the last call (e.g. about merges), German.
     pub messages: Vec<String>,
 }
@@ -102,6 +104,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
                 services: 0,
                 dataset,
                 quarter: None,
+                legacy: crate::legacy::info(),
                 messages: Vec::new(),
             });
         }
@@ -123,6 +126,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
         services,
         dataset,
         quarter: Some(crate::misc::quarter_info(&conn)?),
+        legacy: crate::legacy::info(),
         // the "data folder unreachable" notice is already a permanent banner
         messages: std::mem::take(&mut store.messages)
             .into_iter()
