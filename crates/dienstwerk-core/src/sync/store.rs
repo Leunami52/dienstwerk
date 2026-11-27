@@ -257,7 +257,7 @@ impl Store {
         self.state_dir.join("base.sqlite")
     }
 
-    fn data_dir_available(&self) -> bool {
+    pub fn data_dir_available(&self) -> bool {
         self.data_dir.is_dir()
     }
 

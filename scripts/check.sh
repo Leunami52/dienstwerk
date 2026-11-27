@@ -17,4 +17,5 @@ step "cargo deny";   cargo deny --log-level error check
 step "pytest";       uv run pytest -q
 step "interop";      DIENSTWERK_INTEROP=1 cargo test --quiet -p dienstwerk-core --test interop_python --test interop_forms --test interop_checkouts
                      DIENSTWERK_INTEROP=1 cargo test --quiet -p dienstwerk-pdf --test interop_pdf
+step "conformance";  DIENSTWERK_INTEROP=1 cargo test --quiet -p dienstwerk-cli --test conformance
 echo; echo "all checks ok"

@@ -49,3 +49,5 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: DIENSTWERK_INTEROP=1 cargo test -p dienstwerk-core --test interop_python --test interop_forms --test interop_checkouts -- --nocapture
       - run: DIENSTWERK_INTEROP=1 cargo test -p dienstwerk-pdf --test interop_pdf -- --nocapture
+      - name: Conformance gate (Rust and Python command lines)
+        run: DIENSTWERK_INTEROP=1 cargo test -p dienstwerk-cli --test conformance -- --nocapture
