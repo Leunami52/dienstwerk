@@ -152,6 +152,9 @@ uv run pytest
   font licence and `THIRD-PARTY-LICENSES.txt` (Rust libraries via `cargo about`, `about.toml`; the libraries of the
   app window via `app/scripts/web-licenses.mjs`). The packaging settings are in
   `app/src-tauri/tauri.bundle.json` (only used by the script).
+- The German guide for users is in `docs/anleitung/` (Markdown, one file per chapter);
+  `uv run --with markdown python scripts/guide.py OUT.pdf VERSION` makes the PDF (`scripts/package.sh` does that,
+  puts it next to the packages and into them; the app's help offers to open it).
 - Windows tests on this machine: `cargo xwin test --target x86_64-pc-windows-msvc -p dienstwerk-core -p dienstwerk-pdf
   -p dienstwerk-cli` with `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER=wine` (and `WINEDLLOVERRIDES="mscoree,mshtml="`
   so Wine doesn't wait for a hidden dialog). On a real Windows they run in CI for version tags.

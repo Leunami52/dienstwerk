@@ -398,8 +398,14 @@ alternative.**
       checks on every push; the 1.x comparison, the end-to-end tests and a real-Windows job only for version tags or
       when started by hand.
 - [ ] **E4 Signing & updates**: not for now (D7); revisit after 2.0.
-- [ ] **E5 Documentation for lay people** (German): installation, first steps, syncing between devices with
+- [x] **E5 Documentation for lay people** (German): installation, first steps, syncing between devices with
       Syncthing, backups, restoring from check-outs.
+      *As built:* `docs/anleitung/` (eight chapters: what it is, installation for Windows/.deb/.rpm/AppImage incl.
+      the SmartScreen warning of the unsigned installer, first steps incl. the form templates from the parish or
+      diocese, several devices with Syncthing, backups – Syncthing is no backup –, restoring from a copy of the data
+      folder, from check-outs or from the export, new versions and switching from 1.x, help and licence).
+      `scripts/guide.py` renders it as `Dienstwerk-Anleitung.pdf` (Liberation fonts, table of contents with page
+      numbers); every package contains it and the help page opens it.
 
 ---
 

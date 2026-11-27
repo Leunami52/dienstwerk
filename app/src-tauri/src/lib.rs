@@ -49,6 +49,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         api::status,
         api::sync_now,
         api::license_text,
+        api::guide_path,
         wizard::wizard_info,
         wizard::inspect_folder,
         wizard::setup_data_set,

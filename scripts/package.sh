@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the installation packages on this machine (ROADMAP E1–E3): Linux .deb, .rpm and AppImage, and the Windows
-# installer (NSIS, cross-built with cargo-xwin – no Windows machine needed). Each package is checked, then all
-# land with their checksums in target/packages/<version>/.
+# installer (NSIS, cross-built with cargo-xwin – no Windows machine needed), plus the German guide (PDF, from
+# docs/anleitung/ – also inside every package). Each package is checked, then all land with their checksums in
+# target/packages/<version>/.
 #   scripts/package.sh            all packages
 #   scripts/package.sh linux      only the Linux ones
 #   scripts/package.sh windows    only the Windows installer
@@ -25,6 +26,11 @@ cat target/licenses/THIRD-PARTY-RUST.txt target/licenses/THIRD-PARTY-WEB.txt > t
 echo "$(grep -c ' – used by:' target/licenses/THIRD-PARTY-RUST.txt) Rust licences, \
 $(grep -c '^-\{80\}$' target/licenses/THIRD-PARTY-WEB.txt) web libraries"
 
+step "guide (PDF)"
+mkdir -p target/guide
+uv run --quiet --with markdown python scripts/guide.py target/guide/Dienstwerk-Anleitung.pdf "$version"
+echo "target/guide/Dienstwerk-Anleitung.pdf"
+
 tauri_build() { (cd app && npx tauri build --config src-tauri/tauri.bundle.json "$@"); }
 mkdir -p "$out"
 
@@ -44,9 +50,11 @@ if [[ $what == all || $what == linux ]]; then
   tmp=$(mktemp -d)
   dpkg-deb -c "$deb" | awk '{print $6}' > "$tmp/deb"
   must_have "$tmp/deb" .deb 'usr/bin/dienstwerk$' 'usr/bin/dienstwerk-app$' 'licenses/THIRD-PARTY-LICENSES.txt$' \
-    'licenses/LICENSE$' 'licenses/LICENSE-Liberation-OFL.txt$' 'applications/Dienstwerk.desktop$'
+    'licenses/LICENSE$' 'licenses/LICENSE-Liberation-OFL.txt$' 'applications/Dienstwerk.desktop$' \
+    'Dienstwerk-Anleitung.pdf$'
   rpm -qlp "$rpm" 2>/dev/null > "$tmp/rpm"
-  must_have "$tmp/rpm" .rpm '/usr/bin/dienstwerk$' '/usr/bin/dienstwerk-app$' 'licenses/THIRD-PARTY-LICENSES.txt$'
+  must_have "$tmp/rpm" .rpm '/usr/bin/dienstwerk$' '/usr/bin/dienstwerk-app$' 'licenses/THIRD-PARTY-LICENSES.txt$' \
+    'Dienstwerk-Anleitung.pdf$'
   (cd "$tmp" && "$OLDPWD/$appimage" --appimage-extract >/dev/null && find squashfs-root > appimage)
   must_have "$tmp/appimage" AppImage 'usr/bin/dienstwerk-app$' 'licenses/THIRD-PARTY-LICENSES.txt$'
   rm -rf "$tmp"
@@ -61,7 +69,7 @@ if [[ $what == all || $what == windows ]]; then
   if command -v 7z >/dev/null; then
     tmp=$(mktemp -d)
     7z l -slt "$exe" | sed -n 's/^Path = //p' > "$tmp/exe"
-    must_have "$tmp/exe" Windows-Installer 'dienstwerk-app.exe$' 'THIRD-PARTY-LICENSES.txt$'
+    must_have "$tmp/exe" Windows-Installer 'dienstwerk-app.exe$' 'THIRD-PARTY-LICENSES.txt$' 'Dienstwerk-Anleitung.pdf$'
     rm -rf "$tmp"
   else
     echo "(7z missing: contents of the Windows installer not checked)"
@@ -71,5 +79,6 @@ if [[ $what == all || $what == windows ]]; then
 fi
 
 step "packages"
+cp target/guide/Dienstwerk-Anleitung.pdf "$out/"
 (cd "$out" && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS && ls -lh -- * | awk '{print $5, $9}')
 echo "→ $out"
