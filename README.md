@@ -150,6 +150,23 @@ uv run pytest
   keeps growing (a clean build of everything is ~5 GB; `scripts/check.sh` points it out above 20 GB). `cargo clean`
   frees it.
 
+## Form templates (not included)
+
+The request forms of the Diocese of Linz (monthly, quarterly and two-day "Aufzeichnung" for the kleines
+Freiwilligenpauschale) belong to the diocese and are **not distributed** with Dienstwerk – not in this repository,
+not in any package. Each user adds them once:
+
+- **Desktop app:** *Mehr → Einstellungen → Formularvorlagen* → choose the Excel files. Dienstwerk recognises each
+  form by its content (SHA-256, recorded in `src/dienstwerk/forms/templates/<id>/spec.toml`), whatever the file is
+  called, and stores it in `vorlagen/` of the data folder, so every device has it.
+- **Development and tests:** `scripts/fetch_forms.sh FILE_OR_URL…` puts them at
+  `src/dienstwerk/forms/templates/<id>/template.xlsx` (ignored by git), where Dienstwerk 1.x, 2.0 and the tests look
+  for them. Tests that fill forms are skipped without them. CI fetches them from the URLs in the repository variable
+  `FORM_TEMPLATE_URLS`, when it is set.
+
+Only the exact versions described by a `spec.toml` are accepted. If the diocese changes a form, it needs a new
+`spec.toml` (a new directory, the old one stays) and a new Dienstwerk version.
+
 ## Licence
 
 Copyright (C) 2026 Imanuel Leibovitz

@@ -197,7 +197,7 @@ fn read_part(zip: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<String, 
 /// Fill a template; returns the XLSX file.
 pub fn fill(template: &FormTemplate, data: &FormData) -> Result<Vec<u8>, FormError> {
     check_amounts(template, data)?;
-    let mut src = ZipArchive::new(Cursor::new(template.bytes))?;
+    let mut src = ZipArchive::new(Cursor::new(template.bytes.as_slice()))?;
     let mut replaced: BTreeMap<String, String> = BTreeMap::new();
 
     let sheet = read_part(&mut src, &template.sheet)?;

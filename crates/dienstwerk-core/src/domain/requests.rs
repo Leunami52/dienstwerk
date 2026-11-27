@@ -633,13 +633,18 @@ pub struct Created {
 }
 
 /// Official templates, each loaded (and verified) once, on demand.
-#[derive(Debug, Default)]
-struct Templates(BTreeMap<String, FormTemplate>);
+#[derive(Debug)]
+struct Templates(BTreeMap<String, FormTemplate>, Vec<PathBuf>);
 
 impl Templates {
+    fn new(data_dir: &Path) -> Templates {
+        Templates(BTreeMap::new(), forms::template_dirs(data_dir))
+    }
+
     fn get(&mut self, id: &str) -> Result<&FormTemplate> {
         if !self.0.contains_key(id) {
-            self.0.insert(id.to_owned(), forms::load_template(id)?);
+            let template = forms::load_template(id, &self.1)?;
+            self.0.insert(id.to_owned(), template);
         }
         self.0
             .get(id)
@@ -681,7 +686,7 @@ fn generate_all(
         surname: &profile.surname,
         given_name: &profile.given_name,
     };
-    let mut templates = Templates::default();
+    let mut templates = Templates::new(data_dir);
     let mut reserved: BTreeSet<String> = BTreeSet::new();
     let mut created = Vec::new();
     for g in groups {
@@ -781,7 +786,7 @@ pub fn regenerate(
     group.services = request_lines(conn, request_id)?;
     let options = options.unwrap_or_else(|| FormOptions::from_json(form_json.as_deref(), today));
     let template_id = template_id.unwrap_or_else(|| forms::template_for(group.form_type).to_owned());
-    let template = forms::load_template(&template_id)?;
+    let template = forms::load_template(&template_id, &forms::template_dirs(data_dir))?;
     let rel = if let Some(name) = stored_name {
         name
     } else {

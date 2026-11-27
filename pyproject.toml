@@ -33,3 +33,4 @@ packages = ["src/dienstwerk"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["needs_forms: fills the diocese's form templates (skipped where they are missing)"]

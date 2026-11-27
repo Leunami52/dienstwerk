@@ -13,6 +13,8 @@ use dienstwerk_core::types::{Timestamp, new_id};
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
+#[path = "common/local_forms.rs"]
+mod local_forms;
 #[path = "interop/shared.rs"]
 mod shared;
 use dienstwerk_core::migrations::{SCHEMA_VERSION, SCHEMA_VERSION_1X};
@@ -560,6 +562,7 @@ fn compare_generation(db: &Path, today: &str, mode: &str) -> usize {
     let (py_dir, rs_dir) = (tmp.path().join("py"), tmp.path().join("rs"));
     fs::create_dir_all(&py_dir).unwrap();
     fs::create_dir_all(&rs_dir).unwrap();
+    assert!(local_forms::install(&rs_dir));
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/interop/python_generate.py");
     let out = Command::new("uv")
         .args(["run", "--quiet", "--project"])
@@ -602,6 +605,9 @@ fn compare_generation(db: &Path, today: &str, mode: &str) -> usize {
 fn generating_requests_gives_the_same_results_as_python() {
     if std::env::var("DIENSTWERK_INTEROP").as_deref() != Ok("1") {
         eprintln!("skipped (set DIENSTWERK_INTEROP=1 to run against the Python version)");
+        return;
+    }
+    if local_forms::dirs().is_none() {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();

@@ -22,11 +22,13 @@ def checked_boxes(content: bytes) -> tuple[set[str], int]:
     return ctrl, len(re.findall(rb"<x:Checked>1</x:Checked>", z.read("xl/drawings/vmlDrawing1.vml")))
 
 
+@pytest.mark.needs_forms
 def test_day_cells_follow_the_form_layout():
     tpl = load_template()
     assert [tpl.day_cell(d) for d in (1, 10, 11, 12, 21, 26, 30, 31)] == ["D11", "AE11", "D12", "G12", "D13", "S13", "AE13", "D14"]
 
 
+@pytest.mark.needs_forms
 def test_fill_transfer(tmp_path):
     tpl = load_template()
     content = fill(tpl, FormData(**FAKE, day_amounts={6: 2000, 11: 2000, 25: 1050}))
@@ -47,6 +49,7 @@ def test_fill_transfer(tmp_path):
     assert checked_boxes(content) == ({"xl/ctrlProps/ctrlProp3.xml", "xl/ctrlProps/ctrlProp4.xml"}, 2)
 
 
+@pytest.mark.needs_forms
 def test_fill_cash_checks_cash_box_and_omits_iban(tmp_path):
     content = fill(load_template(), FormData(**{**FAKE, "payment_method": "cash"}, day_amounts={1: 2000}))
     assert checked_boxes(content) == ({"xl/ctrlProps/ctrlProp2.xml", "xl/ctrlProps/ctrlProp4.xml"}, 2)
@@ -55,6 +58,7 @@ def test_fill_cash_checks_cash_box_and_omits_iban(tmp_path):
     assert openpyxl.load_workbook(path).active["E26"].value is None
 
 
+@pytest.mark.needs_forms
 def test_only_the_intended_parts_change():
     tpl = load_template()
     content = fill(tpl, FormData(**FAKE, day_amounts={2: 2000}))
@@ -66,11 +70,13 @@ def test_only_the_intended_parts_change():
     assert b"image1.jpeg" in b"".join(n.encode() for n in filled.namelist())  # logo still there
 
 
+@pytest.mark.needs_forms
 def test_day_over_form_limit_is_refused():
     with pytest.raises(FormError, match="höchstens 30"):
         fill(load_template(), FormData(**FAKE, day_amounts={3: 4000}))
 
 
+@pytest.mark.needs_forms
 def test_tampered_template_is_refused(tmp_path, monkeypatch):
     root = tmp_path / "templates" / "linz_kfp_v1"
     src = load_template().path.parent

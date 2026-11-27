@@ -46,6 +46,13 @@
     <li><strong>Persönliche Daten eintragen</strong> (<em>Mehr → Persönliche Daten</em>): Name,
       Sozialversicherungsnummer, Geburtsdatum, Anschrift, IBAN. Sie stehen im Anforderungsformular, werden aber
       <strong>nur auf diesem Gerät</strong> gespeichert und nie synchronisiert.</li>
+    <li><strong>Formularvorlagen hinzufügen</strong> (<em>Mehr → Einstellungen → Formularvorlagen</em>): Die
+      Anforderungsformulare der Diözese Linz (Monats-, Quartals- und 2-Tage-Aufzeichnung zum kleinen
+      Freiwilligenpauschale) gehören der Diözese und werden deshalb nicht mit Dienstwerk mitgeliefert. Die Excel-Dateien
+      der Formulare einmal besorgen (bei der Diözese bzw. der Pfarre) und dort hinzufügen – Dienstwerk erkennt sie am
+      Inhalt, der Dateiname ist egal. Sie landen im Datenordner unter <code>vorlagen/</code>, damit alle Geräte sie
+      haben. Erkannt werden genau die Fassungen, für die Dienstwerk die Felder kennt; ändert die Diözese ein Formular,
+      braucht es dafür eine neue Dienstwerk-Version.</li>
     <li><strong>Orte und Zahler</strong> anlegen – oder die Papieraufzeichnungen importieren
       (<em>Mehr → Import</em>, siehe <button class="link" onclick={() => show("csv")}>CSV-Import</button>). Jeder Ort hat einen
       Zahler (Pfarre bzw. Pfarrteilgemeinde), einen Standardbetrag und einen üblichen Beginn.</li>
@@ -106,6 +113,10 @@
       (noch nicht gespeicherte Eingaben gehen dabei verloren).</dd>
     <dt><span class="swatch test-stripe">Orange gestreifte Kopfzeile, „Testdaten“</span></dt>
     <dd>Ein als Testdaten markierter Datenbestand ist offen – zum Ausprobieren, getrennt von den echten Daten.</dd>
+    <dt><span class="swatch banner-warning">Es fehlen Formularvorlagen</span></dt>
+    <dd>Für das gewählte Formular ist die Excel-Datei der Diözese noch nicht hinzugefügt (siehe
+      <button class="link" onclick={() => show("start")}>Erste Schritte</button>). Bis dahin lassen sich Anforderungen
+      nur als „auf Papier ausgefüllt“ vermerken.</dd>
     <dt><span class="swatch banner-warning">Tageslimit überschritten</span></dt>
     <dd>Ein Zahler käme an einem Tag auf mehr als das Tageslimit. Vorschläge: einen Dienst auf den Vortag verschieben
       (z. B. die Osternacht auf Samstag), ihn bar ohne Formular abrechnen oder den Betrag kürzen.</dd>
@@ -205,7 +216,7 @@
   <ul>
     <li><strong>Datenordner</strong> (synchronisiert): <code>dienstwerk.sqlite</code> (der gemeinsame Datenbestand),
       <code>export/</code> (JSON und CSV, menschenlesbar), <code>history/</code> (automatische Sicherungen),
-      <code>requests/&lt;Jahr&gt;/</code> (erzeugte Formulare), <code>checkouts/&lt;Jahr&gt;/</code> (Check-outs als PDF und JSON).</li>
+      <code>requests/&lt;Jahr&gt;/</code> (erzeugte Formulare), <code>vorlagen/</code> (die Formularvorlagen der Diözese), <code>checkouts/&lt;Jahr&gt;/</code> (Check-outs als PDF und JSON).</li>
     <li><strong>Auf jedem Gerät</strong> (nicht synchronisiert): die Arbeitskopie und die Einstellungen dieses Geräts,
       darunter die persönlichen Daten (<code>profile.toml</code>).</li>
     <li><code>dienstwerk.sqlite</code> im Datenordner nie direkt bearbeiten: Dienstwerk arbeitet auf einer lokalen Kopie und

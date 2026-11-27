@@ -19,6 +19,9 @@ jobs:
         python: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
+      - name: The diocese's forms (not in git – from the URLs in the repository variable FORM_TEMPLATE_URLS, if set)
+        if: vars.FORM_TEMPLATE_URLS != ''
+        run: scripts/fetch_forms.sh ${{ vars.FORM_TEMPLATE_URLS }}
       - name: System libraries for WeasyPrint (check-out PDFs)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - uses: astral-sh/setup-uv@v6
@@ -32,6 +35,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: The diocese's forms (not in git – from the URLs in the repository variable FORM_TEMPLATE_URLS, if set)
+        if: vars.FORM_TEMPLATE_URLS != ''
+        run: scripts/fetch_forms.sh ${{ vars.FORM_TEMPLATE_URLS }}
       - name: Free disk space (Typst and Tauri builds are large)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - name: System libraries for the desktop app (Tauri / WebKitGTK)
@@ -50,6 +56,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: The diocese's forms (not in git – from the URLs in the repository variable FORM_TEMPLATE_URLS, if set)
+        if: vars.FORM_TEMPLATE_URLS != ''
+        run: scripts/fetch_forms.sh ${{ vars.FORM_TEMPLATE_URLS }}
       - name: System libraries for WeasyPrint (check-out PDFs)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - uses: astral-sh/setup-uv@v6
@@ -72,6 +81,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: The diocese's forms (not in git – from the URLs in the repository variable FORM_TEMPLATE_URLS, if set)
+        if: vars.FORM_TEMPLATE_URLS != ''
+        run: scripts/fetch_forms.sh ${{ vars.FORM_TEMPLATE_URLS }}
       - name: Free disk space (Typst and Tauri builds are large)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - name: System libraries for the desktop app and its end-to-end tests

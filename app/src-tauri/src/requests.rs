@@ -350,10 +350,12 @@ pub fn regenerate_request(state: State<'_, AppState>, id: String) -> ApiResult<N
         let p = load_profile()?;
         state.with_store(|store| {
             let data_dir = store.data_dir().to_path_buf();
-            let json: Option<String> =
-                store
-                    .read()?
-                    .query_row("SELECT form_json FROM pay_request WHERE id = ?1", [&id], |r| r.get(0))?;
+            let (json, form_type): (Option<String>, FormType) = store.read()?.query_row(
+                "SELECT form_json, form_type FROM pay_request WHERE id = ?1",
+                [&id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            crate::templates::require(&data_dir, [form_type])?;
             let options = FormOptions::from_json(json.as_deref(), Date::today());
             require_profile(&p, options.payment_method)?;
             let rel = store.transaction(|tx| -> Result<String, ApiError> {
@@ -566,6 +568,8 @@ pub struct PreviewForm {
 pub struct Preview {
     pub forms: Vec<PreviewForm>,
     pub missing: Vec<String>,
+    /// Form templates needed but not added yet (names).
+    pub missing_templates: Vec<String>,
     pub has_problems: bool,
 }
 
@@ -609,6 +613,7 @@ pub fn request_preview(state: State<'_, AppState>, req: NewRequests) -> ApiResul
                 });
             }
             Ok(Preview {
+                missing_templates: crate::templates::missing(&data_dir, groups.iter().map(|g| g.form_type))?,
                 has_problems: forms.iter().any(|f| !f.problems.is_empty()),
                 forms,
                 missing: p
@@ -646,6 +651,7 @@ pub fn generate_requests(state: State<'_, AppState>, req: NewRequests) -> ApiRes
             let created = store.transaction(|tx| -> Result<_, ApiError> {
                 let groups =
                     requests::build_groups(tx, &req.service_ids, req.emergency, mode_of(&req.mode), Date::today())?;
+                crate::templates::require(&data_dir, groups.iter().map(|g| g.form_type))?;
                 Ok(requests::create_requests(tx, &groups, &p, &options, &data_dir)?)
             })?;
             Ok(created

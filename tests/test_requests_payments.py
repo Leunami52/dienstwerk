@@ -47,6 +47,7 @@ def test_zero_fee_and_paid_services_are_rejected(db, data):
         requests.build_groups(db, [data[0]], include_requested=True)
 
 
+@pytest.mark.needs_forms
 def test_create_submit_void_and_file_names(db, data, tmp_path):
     groups = requests.build_groups(db, data[:3], mode="month")
     created = requests.create_requests(db, groups, profile=PROFILE,
@@ -80,6 +81,7 @@ def test_day_limit_blocks_generation(db, data, tmp_path):
     assert not list(tmp_path.rglob("*.xlsx"))
 
 
+@pytest.mark.needs_forms
 def test_failed_generation_removes_written_files(db, data, tmp_path, monkeypatch):
     calls = {"n": 0}
     original = requests.fill
@@ -97,6 +99,7 @@ def test_failed_generation_removes_written_files(db, data, tmp_path, monkeypatch
     assert not list(tmp_path.rglob("*.xlsx"))
 
 
+@pytest.mark.needs_forms
 def test_regenerate_and_manual(db, data, tmp_path):
     count = requests.mark_manual(db, data[:2], "2026-02-01", mode="month")
     assert count == 1 and status(db)[1] == "requested"

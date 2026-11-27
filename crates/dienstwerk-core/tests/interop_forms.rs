@@ -3,6 +3,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test code: failing loudly is the point
 
+#[path = "common/local_forms.rs"]
+mod local_forms;
+
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::path::Path;
@@ -152,6 +155,7 @@ fn rust_and_python_fill_identical_forms() {
         eprintln!("skipped: set DIENSTWERK_INTEROP=1");
         return;
     }
+    let Some(dirs) = local_forms::dirs() else { return };
     let dir = tempfile::tempdir().unwrap();
     let cases = cases();
     let spec = dir.path().join("cases.json");
@@ -165,7 +169,7 @@ fn rust_and_python_fill_identical_forms() {
     let mut rust_files = Vec::new();
     for (i, case) in cases.iter().enumerate() {
         let python = std::fs::read(dir.path().join(format!("{i}.xlsx"))).unwrap();
-        let rust = forms::fill(&forms::load_template(case.template).unwrap(), &case.data).unwrap();
+        let rust = forms::fill(&forms::load_template(case.template, &dirs).unwrap(), &case.data).unwrap();
         let rust_file = dir.path().join(format!("rust{i}.xlsx"));
         std::fs::write(&rust_file, &rust).unwrap();
         rust_files.push(rust_file);

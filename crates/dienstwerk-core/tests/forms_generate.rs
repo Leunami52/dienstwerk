@@ -9,6 +9,9 @@
     clippy::assert_is_empty
 )] // test code
 
+#[path = "common/local_forms.rs"]
+mod local_forms;
+
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 use std::path::Path;
@@ -109,7 +112,8 @@ fn set(names: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn fill_transfer() {
-    let tpl = forms::load_template(forms::DEFAULT_TEMPLATE).unwrap();
+    let Some(dirs) = local_forms::dirs() else { return };
+    let tpl = forms::load_template(forms::DEFAULT_TEMPLATE, &dirs).unwrap();
     let data = FormData {
         day_amounts: [(6, Cents(2000)), (11, Cents(2000)), (25, Cents(1050))].into(),
         ..fake(PaymentMethod::Transfer)
@@ -148,7 +152,8 @@ fn fill_transfer() {
 
 #[test]
 fn fill_cash_checks_cash_box_and_omits_iban() {
-    let tpl = forms::load_template(forms::DEFAULT_TEMPLATE).unwrap();
+    let Some(dirs) = local_forms::dirs() else { return };
+    let tpl = forms::load_template(forms::DEFAULT_TEMPLATE, &dirs).unwrap();
     let data = FormData {
         day_amounts: [(1, Cents(2000))].into(),
         ..fake(PaymentMethod::Cash)
@@ -163,6 +168,7 @@ fn fill_cash_checks_cash_box_and_omits_iban() {
 
 #[test]
 fn only_the_intended_parts_change_and_the_rest_is_copied_raw() {
+    let Some(dirs) = local_forms::dirs() else { return };
     for (id, data, changed) in [
         (
             forms::DEFAULT_TEMPLATE,
@@ -181,9 +187,9 @@ fn only_the_intended_parts_change_and_the_rest_is_copied_raw() {
             ["xl/ctrlProps/ctrlProp2.xml", "xl/ctrlProps/ctrlProp4.xml"],
         ),
     ] {
-        let tpl = forms::load_template(id).unwrap();
+        let tpl = forms::load_template(id, &dirs).unwrap();
         let content = forms::fill(&tpl, &data).unwrap();
-        let (original, filled) = (parts(tpl.bytes), parts(&content));
+        let (original, filled) = (parts(&tpl.bytes), parts(&content));
         let names = |p: &[(String, Vec<u8>, Vec<u8>)]| p.iter().map(|(n, _, _)| n.clone()).collect::<Vec<_>>();
         assert_eq!(names(&original), names(&filled));
         let differ: BTreeSet<String> = original
@@ -220,7 +226,8 @@ fn form_error(result: Result<Vec<u8>, FormError>) -> String {
 
 #[test]
 fn amounts_and_rows_beyond_the_form_are_refused() {
-    let month = forms::load_template(forms::DEFAULT_TEMPLATE).unwrap();
+    let Some(dirs) = local_forms::dirs() else { return };
+    let month = forms::load_template(forms::DEFAULT_TEMPLATE, &dirs).unwrap();
     let over = FormData {
         day_amounts: [(3, Cents(4000))].into(),
         ..fake(PaymentMethod::Transfer)
@@ -229,13 +236,13 @@ fn amounts_and_rows_beyond_the_form_are_refused() {
         form_error(forms::fill(&month, &over)),
         "Am 3. ergäben sich 40 € – das Formular erlaubt höchstens 30 € pro Tag."
     );
-    let quarter = forms::load_template(forms::QUARTER_TEMPLATE).unwrap();
+    let quarter = forms::load_template(forms::QUARTER_TEMPLATE, &dirs).unwrap();
     let nine = FormData {
         entries: (1..=9).map(|i| (format!("0{i}.01.2026"), Cents(2000))).collect(),
         ..fake(PaymentMethod::Transfer)
     };
     assert!(form_error(forms::fill(&quarter, &nine)).contains("nur 8 Zeilen"));
-    let twoday = forms::load_template(forms::TWODAY_TEMPLATE).unwrap();
+    let twoday = forms::load_template(forms::TWODAY_TEMPLATE, &dirs).unwrap();
     let three = FormData {
         entries: vec![("12.06.2026".into(), Cents(1000)); 3],
         ..fake(PaymentMethod::Transfer)
@@ -258,7 +265,8 @@ fn amounts_and_rows_beyond_the_form_are_refused() {
 
 #[test]
 fn quarter_and_two_day_cached_totals() {
-    let tpl = forms::load_template(forms::TWODAY_TEMPLATE).unwrap();
+    let Some(dirs) = local_forms::dirs() else { return };
+    let tpl = forms::load_template(forms::TWODAY_TEMPLATE, &dirs).unwrap();
     let data = FormData {
         entries: vec![("12.06.2026".into(), Cents(2000))],
         ..fake(PaymentMethod::Cash)
@@ -322,7 +330,9 @@ fn xlsx_files(dir: &Path) -> Vec<String> {
     fn walk(dir: &Path, out: &mut Vec<String>) {
         for e in std::fs::read_dir(dir).unwrap().map(Result::unwrap) {
             if e.path().is_dir() {
-                walk(&e.path(), out);
+                if e.file_name() != forms::TEMPLATE_FOLDER {
+                    walk(&e.path(), out);
+                }
             } else if e.path().extension().is_some_and(|x| x == "xlsx") {
                 out.push(e.file_name().to_string_lossy().into_owned());
             }
@@ -336,6 +346,9 @@ fn xlsx_files(dir: &Path) -> Vec<String> {
 #[test]
 fn create_void_and_unique_file_names() {
     let (conn, dir) = (db(), tempfile::tempdir().unwrap());
+    if !local_forms::install(dir.path()) {
+        return;
+    }
     let a = catalog::ensure_venue(&conn, "Eidenberg").unwrap();
     let b = catalog::ensure_venue(&conn, "Musterort").unwrap();
     let ids = vec![
@@ -401,6 +414,9 @@ fn create_void_and_unique_file_names() {
 #[test]
 fn day_limit_blocks_generation_and_failures_remove_written_files() {
     let (conn, dir) = (db(), tempfile::tempdir().unwrap());
+    if !local_forms::install(dir.path()) {
+        return;
+    }
     let a = catalog::ensure_venue(&conn, "Eidenberg").unwrap();
     let b = catalog::ensure_venue(&conn, "Musterort").unwrap();
     let ids = vec![
@@ -433,6 +449,9 @@ fn day_limit_blocks_generation_and_failures_remove_written_files() {
 #[test]
 fn regenerate_a_paper_request() {
     let (conn, dir) = (db(), tempfile::tempdir().unwrap());
+    if !local_forms::install(dir.path()) {
+        return;
+    }
     let a = catalog::ensure_venue(&conn, "Eidenberg").unwrap();
     // paper request → regenerate creates a file with the stored amounts
     let ids = vec![
@@ -455,6 +474,9 @@ fn regenerate_a_paper_request() {
 #[test]
 fn quarterly_parts_and_a_lost_part_is_recreated_byte_for_byte() {
     let (conn, dir) = (db(), tempfile::tempdir().unwrap());
+    if !local_forms::install(dir.path()) {
+        return;
+    }
     let a = catalog::ensure_venue(&conn, "Eidenberg").unwrap();
     let dates: Vec<String> = (1..=3)
         .flat_map(|m| [4, 11, 18].map(|day| format!("2026-0{m}-{day:02}")))
@@ -516,6 +538,9 @@ fn quarterly_parts_and_a_lost_part_is_recreated_byte_for_byte() {
 #[test]
 fn two_day_forms_share_a_day_and_carry_the_dates_in_the_name() {
     let (conn, dir) = (db(), tempfile::tempdir().unwrap());
+    if !local_forms::install(dir.path()) {
+        return;
+    }
     let a = catalog::ensure_venue(&conn, "Eidenberg").unwrap();
     let ids = vec![
         svc(&conn, &a, "2026-06-12", None, Some(1500)),
