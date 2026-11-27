@@ -48,6 +48,7 @@ import type { ProfileForm } from "./generated/ProfileForm";
 import type { ProfileSaved } from "./generated/ProfileSaved";
 import type { Status } from "./generated/Status";
 import type { WizardInfo } from "./generated/WizardInfo";
+import type { LegacyInfo } from "./generated/LegacyInfo";
 import type { TemplateInfo } from "./generated/TemplateInfo";
 import type { TemplateList } from "./generated/TemplateList";
 import type { MailDraft } from "./generated/MailDraft";
@@ -88,6 +89,7 @@ export type {
 };
 export type { MailDraft, MailSettings, SubjectPreset };
 export type { TemplateInfo, TemplateList };
+export type { LegacyInfo };
 export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
 
@@ -194,4 +196,6 @@ export const api = {
   mailDraft: (requestIds: string[]) => invoke<MailDraft>("mail_draft", { requestIds }),
   templateStatus: () => invoke<TemplateList>("template_status"),
   importTemplates: (paths: string[]) => invoke<Note[]>("import_templates", { paths }),
+  removeLegacyLauncher: () => invoke<Note>("remove_legacy_launcher"),
+  dismissLegacyHint: () => invoke<void>("dismiss_legacy_hint"),
 };

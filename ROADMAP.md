@@ -417,10 +417,19 @@ alternative.**
 
 ## 10. Phase F – Release 2.0
 
-- [ ] **F1 Migration from 1.x**: on first start the 2.0 app takes over the 1.x configuration and working copy (the data
+- [x] **F1 Migration from 1.x**: on first start the 2.0 app takes over the 1.x configuration and working copy (the data
       folder needs no change), replaces the 1.x launcher, and explains how to remove the old `uv tool` install.
       Mixed operation during the transition: 2.0 and 1.2 on different devices work as long as the schema version is
       the same; 2.0 features that change the schema switch older devices to read-only (existing mechanism).
+      *As built:* 2.0 uses the 1.x folders as they are (config, device identity, working copy, profile) – checked on
+      a copy of the real setup (device, data set and all services taken over, schema 5 → 6, originals unchanged).
+      `legacy::find` recognises the 1.x menu entry (`dienstwerk.desktop` starting `… serve`, plus icon and the old
+      "Dienstbuch" names) and a `uv tool` install; the app shows a hint "Dienstwerk 1 ist auf diesem Gerät noch
+      eingerichtet" with "Alten Starter entfernen", the `uv tool uninstall dienstwerk` command and "Nicht mehr
+      anzeigen" (remembered in `desktop.toml`). Never on a test installation (own `DIENSTWERK_CONFIG_DIR`), never
+      deleting anything without a click. Guide chapter "Umstieg von Dienstwerk 1" step by step.
+      Note for F2: the owner's 1.x is an editable `uv tool` install of this working copy (`src/`) – archive the
+      Python code only after the switch.
 - [ ] **F2 Release**: fixtures for the 2.0 schema, compatibility tests green against all earlier fixtures, tag `v2.0.0`,
       Python code archived.
 

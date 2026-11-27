@@ -7,6 +7,7 @@ mod api;
 mod checkouts;
 mod datasets;
 mod error;
+mod legacy;
 mod mail;
 mod misc;
 mod payments;
@@ -110,6 +111,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         mail::mail_draft,
         templates::template_status,
         templates::import_templates,
+        legacy::remove_legacy_launcher,
+        legacy::dismiss_legacy_hint,
         prefs::get_theme,
         prefs::set_theme,
     ]

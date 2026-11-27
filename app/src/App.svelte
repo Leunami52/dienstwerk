@@ -27,6 +27,7 @@
   import Help from "./pages/Help.svelte";
   import Notes from "./components/Notes.svelte";
   import QuarterBanners from "./components/QuarterBanners.svelte";
+  import LegacyHint from "./components/LegacyHint.svelte";
   import { addNote } from "./lib/notes.svelte";
 
   let info = $state<AppInfo | null>(null);
@@ -172,6 +173,7 @@
         <button class="link" onclick={() => navigate("sync")}>Ansehen</button>
       </div>
     {/if}
+    {#if status.legacy}<LegacyHint legacy={status.legacy} onchanged={refresh} />{/if}
     {#if status.quarter}<QuarterBanners quarter={status.quarter} />{/if}
     {#if changedElsewhere}
       <div class="banner banner-info" role="status" data-testid="changed-elsewhere">
