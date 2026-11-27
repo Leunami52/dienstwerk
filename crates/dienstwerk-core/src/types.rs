@@ -133,6 +133,15 @@ impl Date {
         self.0.strftime("%Y-%m-%d").to_string()
     }
 
+    /// Today in the computer's local time zone (like Python's `date.today()`).
+    pub fn today() -> Date {
+        Date(
+            jiff::Timestamp::now()
+                .to_zoned_datetime(jiff::tz::TimeZone::system())
+                .date(),
+        )
+    }
+
     /// German display form `26.11.2026`.
     pub fn german(&self) -> String {
         self.0.strftime("%d.%m.%Y").to_string()

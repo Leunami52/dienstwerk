@@ -4,6 +4,7 @@
 //! protocol, same export and check-out formats. Shared assets are embedded from the places the Python version
 //! uses them, so both always agree.
 
+pub mod config;
 pub mod db;
 pub mod domain;
 pub mod forms;

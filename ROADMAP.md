@@ -175,7 +175,7 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
 | PDF: read attachments | `hayro-syntax` | *as built:* instead of `lopdf` (which pulls in `chrono`, see above); comes with `hayro` anyway |
 | PDF: scanned PDFs | `hayro` | *decided in B5:* a PDF renderer in pure Rust (Typst uses it) renders the pages like PDFium does for Python – no native library to ship on Linux and Windows; reads scanner PDFs (JPEG, JBIG2, CCITT) and re-printed PDFs |
 | PDF: create check-outs | `typst` (as a library) | real layout engine with tables and page numbers. *As built:* separate crate `dienstwerk-pdf`; fonts (Liberation Sans/Mono, SIL OFL) embedded, so the PDF looks the same everywhere |
-| Platform folders | `directories` | XDG on Linux, AppData on Windows |
+| Platform folders | `directories` | XDG on Linux, AppData on Windows. *As built:* plus `gethostname` for the default device name (as Python's `socket.gethostname`) |
 | File locking | `std::fs::File::lock` | *as built:* the standard library has file locks since Rust 1.89 (`flock` on Unix – the same lock Python's `fcntl.flock` takes, so both versions exclude each other; `LockFileEx` on Windows), so `fs4` isn't needed |
 | Temp files | `tempfile` | |
 | Errors / logging | `thiserror`, `anyhow` (only in binaries), `tracing`, `tracing-appender` | log file for the desktop app (no terminal) |
@@ -218,8 +218,18 @@ migrations, form templates) from there and use the frozen fixtures in `tests/fix
       each version reads the other's PDF and 110-dpi scans of it. `cargo deny` reports two advisories in `quick-xml` 0.38,
       which Typst's bibliography support (hayagriva) pulls in; unreachable for us (no bibliography), so they are a
       documented exception in `deny.toml` (approved 2026-11-27) – remove it once Typst updates.
-- [ ] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on
+- [x] **B6 CLI parity** and **conformance gate**: the Rust CLI and the Python version produce the same results on
       the same data (export JSON identical, `doctor` output equivalent). Only then does phase C start.
+      *As built:* `dienstwerk-cli` (binary `dienstwerk`, `clap`) with `init`, `status`, `sync`, `import`, `export`,
+      `restore`, `list`, `doctor`, `checkout`, `ack`; `serve` and `launcher` are not ported (replaced by the
+      desktop app, phase C, and the packages, phase E). `core::config`: device settings and identity in the same
+      files, environment overrides and (on Linux) folders as 1.x. Conformance gate (`tests/conformance.rs`, CI
+      job "interop"): every command run by both versions on the same device and data – exit code, output and
+      error output identical (including errors before setup, wrong folders, CSV errors and duplicates, all
+      `list` filters, `doctor` with limit, overlap and payment warnings, check-outs made by one version seen by
+      the other); changing commands in twin environments give the same exports (random ids and times
+      normalised). The only accepted difference: the wording of operating-system error details (e.g. a missing
+      file) inside an otherwise identical message. Also passed on a copy of real data. **Phase B complete.**
 
 ---
 

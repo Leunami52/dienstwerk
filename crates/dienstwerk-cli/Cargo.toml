@@ -1,0 +1,27 @@
+[package]
+name = "dienstwerk-cli"
+description = "Dienstwerk command line (same commands and messages as the 1.x command line)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dienstwerk"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+dienstwerk-core = { path = "../dienstwerk-core", version = "2.0.0-alpha.0" }
+dienstwerk-pdf = { path = "../dienstwerk-pdf", version = "2.0.0-alpha.0" }
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+rusqlite = "0.43.0"
+serde_json = "1.0.154"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+pretty_assertions = "1.4.1"
+regex = "1.13.2"
+tempfile = "3.27.0"
