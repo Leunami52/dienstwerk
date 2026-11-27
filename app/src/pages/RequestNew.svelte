@@ -217,6 +217,13 @@
   {#if preview.missing.length > 0}
     <div class="banner banner-warning">Für das Formular fehlen noch persönliche Daten: {preview.missing.join(", ")}.</div>
   {/if}
+  {#if preview.missing_templates.length > 0}
+    <div class="banner banner-warning" data-testid="missing-templates">
+      Es fehlen Formularvorlagen: {preview.missing_templates.join("; ")}. Die Formulare der Diözese werden nicht
+      mitgeliefert – bitte einmal hinzufügen.
+      <button class="link" onclick={() => navigate("settings")}>Zu den Formularvorlagen</button>
+    </div>
+  {/if}
   {#each preview.forms as f (f.file_name)}
     {@const formCounts = runningCounts(f.rows, serviceKey)}
     <article data-testid="preview-form">
@@ -245,7 +252,8 @@
   {/each}
   <div class="actions">
     <button class="secondary outline" onclick={() => (step = "select")}>Zurück zur Auswahl</button>
-    <button disabled={busy || preview.has_problems || preview.missing.length > 0} aria-busy={busy} onclick={generate}
+    <button disabled={busy || preview.has_problems || preview.missing.length > 0 || preview.missing_templates.length > 0}
+      aria-busy={busy} onclick={generate}
       data-testid="generate">Formulare erzeugen</button>
   </div>
   {#if preview.has_problems}<p class="muted">Zuerst das Tageslimit klären.</p>{/if}

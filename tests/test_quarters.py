@@ -68,6 +68,7 @@ def test_two_services_on_one_day_share_a_row(db, venues):
     assert group.entries == [("08.02.2026", 2500)]
 
 
+@pytest.mark.needs_forms
 def test_quarterly_files_names_and_cells(db, venues, tmp_path):
     a, _ = venues
     dates = [f"2026-0{m}-{d:02d}" for m in (1, 2, 3) for d in (4, 11, 18)]  # 9 days → 2 parts
@@ -91,6 +92,7 @@ def test_quarterly_files_names_and_cells(db, venues, tmp_path):
     assert openpyxl.load_workbook(tmp_path / created[1].file_name).active["B11"].value == "18.03.2026"
 
 
+@pytest.mark.needs_forms
 def test_quarterly_filler_refuses_more_than_eight_rows():
     tpl = load_template("linz_kfp_q_v1")
     data = FormData(name="x", svnr="", birth_date="", address="", activity="",
@@ -99,6 +101,7 @@ def test_quarterly_filler_refuses_more_than_eight_rows():
         fill(tpl, data)
 
 
+@pytest.mark.needs_forms
 def test_quarterly_form_keeps_checkboxes_and_logo():
     tpl = load_template("linz_kfp_q_v1")
     content = fill(tpl, FormData(name="x", svnr="", birth_date="", address="", activity="", entries=[("04.01.2026", 2000)],
@@ -124,6 +127,7 @@ def test_quarter_status_due_then_overdue(db, venues):
     assert later.overdue and not later.due
 
 
+@pytest.mark.needs_forms
 def test_submitted_quarter_is_no_longer_reminded(db, venues, tmp_path):
     a, _ = venues
     ids = _services(db, a, ["2026-02-08"])
@@ -217,6 +221,7 @@ def test_web_fields_use_german_format(web):
     assert 'value="20.04.2025"' in edit and 'value="09:30"' in edit
 
 
+@pytest.mark.needs_forms
 def test_web_auto_quarterly_preview_and_reminder(web, monkeypatch):
     monkeypatch.setenv("DIENSTWERK_CONFIG_DIR", str(web.env.tmp / "config"))
     save_profile(PROFILE)

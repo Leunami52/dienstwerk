@@ -62,6 +62,7 @@ def test_two_services_of_one_day_are_two_rows(db, venues):
     assert g.entries == [("12.06.2026", 1500), ("12.06.2026", 1000)]
 
 
+@pytest.mark.needs_forms
 def test_numbering_continues_and_restarts_each_year(db, venues, tmp_path):
     a, _ = venues
     first = requests.create_requests(db, _groups(db, _svc(db, a, "2026-06-07", "2026-06-12")), profile=PROFILE,
@@ -75,6 +76,7 @@ def test_numbering_continues_and_restarts_each_year(db, venues, tmp_path):
 
 # ---------------------------------------------------------------- file
 
+@pytest.mark.needs_forms
 def test_file_names_and_cells(db, venues, tmp_path):
     a, _ = venues
     ids = _svc(db, a, "2026-06-12", "2026-06-12", start_time="10:00", fee_cents=1500) + _svc(db, a, "2026-06-14")
@@ -92,6 +94,7 @@ def test_file_names_and_cells(db, venues, tmp_path):
     assert openpyxl.load_workbook(tmp_path / created[1].file_name).active["B11"].value == "14.06.2026"
 
 
+@pytest.mark.needs_forms
 def test_two_dates_in_file_name(db, venues, tmp_path):
     a, _ = venues
     [c] = requests.create_requests(db, _groups(db, _svc(db, a, "2026-06-07", "2026-06-12")), profile=PROFILE,
@@ -99,6 +102,7 @@ def test_two_dates_in_file_name(db, venues, tmp_path):
     assert c.file_name == "requests/2026/Muster_Eidenberg_07.06.2026+12.06.2026_2T01.xlsx"
 
 
+@pytest.mark.needs_forms
 def test_filler_keeps_everything_else_and_sets_checkboxes():
     tpl = load_template("linz_kfp_2t_v1")
     content = fill(tpl, FormData(name="x", svnr="", birth_date="", address="", activity="",
@@ -116,6 +120,7 @@ def test_filler_keeps_everything_else_and_sets_checkboxes():
 
 # ---------------------------------------------------------------- rules with real requests
 
+@pytest.mark.needs_forms
 def test_two_day_form_locks_month_and_quarter(db, venues, tmp_path):
     a, b = venues
     requests.create_requests(db, _groups(db, _svc(db, a, "2026-05-10")), profile=PROFILE, options=OPTIONS, data_dir=tmp_path)
@@ -173,6 +178,7 @@ def test_migration_rebuilds_requests_losslessly(tmp_path):
 
 # ---------------------------------------------------------------- web
 
+@pytest.mark.needs_forms
 def test_web_two_day_form(web, monkeypatch):
     save_profile(PROFILE)
     last_year = dt.date.today().year - 1

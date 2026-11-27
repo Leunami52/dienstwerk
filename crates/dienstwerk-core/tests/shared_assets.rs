@@ -58,10 +58,20 @@ fn frozen_sample_data_exists_for_every_released_schema() {
 }
 
 #[test]
-fn form_templates_are_present() {
+fn form_descriptions_are_present_and_the_forms_themselves_not_in_git() {
+    // the forms belong to the diocese: only their descriptions are part of Dienstwerk
     let templates = repo().join("src/dienstwerk/forms/templates");
     for id in ["linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"] {
-        assert!(templates.join(id).join("template.xlsx").is_file(), "{id}");
         assert!(templates.join(id).join("spec.toml").is_file(), "{id}");
     }
+    let tracked = std::process::Command::new("git")
+        .args(["ls-files", "--", "*.xlsx", "*.xls"])
+        .current_dir(repo())
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&tracked.stdout),
+        "",
+        "form files must not be committed"
+    );
 }

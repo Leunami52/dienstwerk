@@ -15,6 +15,20 @@ from dienstwerk.domain import catalog, services
 from dienstwerk.sync.store import CANONICAL_NAME, Store
 
 
+# The diocese's form templates are not in git (not ours to distribute): tests that fill forms skip without them.
+_FORMS = Path(__file__).parent.parent / "src" / "dienstwerk" / "forms" / "templates"
+_HAVE_FORMS = all((_FORMS / t / "template.xlsx").is_file() for t in ("linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"))
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if _HAVE_FORMS:
+        return
+    skip = pytest.mark.skip(reason="the diocese's form templates are not in this working copy (not distributed)")
+    for item in items:
+        if "needs_forms" in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture(autouse=True)
 def _isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may read or write the real per-device folders (settings, personal data, launcher)."""

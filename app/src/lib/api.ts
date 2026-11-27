@@ -48,6 +48,8 @@ import type { ProfileForm } from "./generated/ProfileForm";
 import type { ProfileSaved } from "./generated/ProfileSaved";
 import type { Status } from "./generated/Status";
 import type { WizardInfo } from "./generated/WizardInfo";
+import type { TemplateInfo } from "./generated/TemplateInfo";
+import type { TemplateList } from "./generated/TemplateList";
 import type { MailDraft } from "./generated/MailDraft";
 import type { MailSettings } from "./generated/MailSettings";
 import type { SubjectPreset } from "./generated/SubjectPreset";
@@ -85,6 +87,7 @@ export type {
   QuarterInfo, QuarterReminder, Overview, SumsDto, MonthDto, YearDto, NamedSums, LimitIssue, Mismatch, OverlapDto, SettingsView, SettingsForm, FileNameSetting, SyncInfo, MergeLog, CheckoutList, CheckoutRow, CheckoutCreated, CheckoutDetail, CheckoutItem, RestoreInput, RestoreCheck,
 };
 export type { MailDraft, MailSettings, SubjectPreset };
+export type { TemplateInfo, TemplateList };
 export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
 
@@ -188,4 +191,6 @@ export const api = {
   saveCsvTemplate: (kind: string, path: string) => invoke<Note>("save_csv_template", { kind, path }),
   licenseText: () => invoke<string>("license_text"),
   mailDraft: (requestIds: string[]) => invoke<MailDraft>("mail_draft", { requestIds }),
+  templateStatus: () => invoke<TemplateList>("template_status"),
+  importTemplates: (paths: string[]) => invoke<Note[]>("import_templates", { paths }),
 };

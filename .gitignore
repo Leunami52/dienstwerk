@@ -5,9 +5,10 @@ __pycache__/
 dist/
 /target/
 
-# Personal data – never commit
+# Never commit: personal data (filled forms, profile.toml) – and the diocese's request forms, which are not ours
+# to distribute: every user adds them once (Einstellungen → Formularvorlagen); developers keep them at
+# src/dienstwerk/forms/templates/<id>/template.xlsx.
 *.xlsx
-!src/dienstwerk/forms/templates/**/*.xlsx
 profile.toml
 
 # Desktop app (phase C): frontend dependencies and build output

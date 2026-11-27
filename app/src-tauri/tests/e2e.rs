@@ -820,6 +820,35 @@ fn places_and_payers() {
 }
 
 /// Personal data for the form (made up).
+/// The diocese's form files of the developer's working copy (not in git – they are not ours to distribute).
+fn local_form_files() -> Option<Vec<PathBuf>> {
+    let files: Vec<PathBuf> = ["linz_kfp_v1", "linz_kfp_q_v1", "linz_kfp_2t_v1"]
+        .iter()
+        .map(|id| {
+            repo()
+                .join("src/dienstwerk/forms/templates")
+                .join(id)
+                .join("template.xlsx")
+        })
+        .collect();
+    let complete = files.iter().all(|f| f.is_file());
+    if !complete {
+        eprintln!("skipped: the diocese's form templates are not in this working copy (they are not distributed)");
+    }
+    complete.then_some(files)
+}
+
+/// Put the forms into `vorlagen/` of the data folder, as the import in the settings does; `false` if missing.
+fn install_forms(home: &Home) -> bool {
+    let Some(files) = local_form_files() else { return false };
+    let target = home.path().join("Daten/vorlagen");
+    std::fs::create_dir_all(&target).unwrap();
+    for (i, f) in files.iter().enumerate() {
+        std::fs::copy(f, target.join(format!("form{i}.xlsx"))).unwrap();
+    }
+    true
+}
+
 fn write_profile(home: &Home) {
     let config = home.path().join("config");
     std::fs::create_dir_all(&config).unwrap();
@@ -837,6 +866,9 @@ fn requests_and_payments() {
         return;
     }
     let home = home_with_data();
+    if !install_forms(&home) {
+        return;
+    }
     write_profile(&home);
     let driver = Driver::start(&home, 4570);
     let w = driver.session();
@@ -1154,6 +1186,9 @@ fn mail_to_payer() {
         return;
     }
     let home = home_with_data();
+    if !install_forms(&home) {
+        return;
+    }
     write_profile(&home);
     let driver = Driver::start(&home, 4610);
     let w = driver.session();
@@ -1214,4 +1249,59 @@ fn mail_to_payer() {
         std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(value(&w, "[data-testid=mail-subject]"), "Eidenberg Q3/2026");
+}
+
+#[test]
+fn form_templates_are_added_by_the_user() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    write_profile(&home);
+    let driver = Driver::start(&home, 4620);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.type_and_leave("[data-testid=field-date]", "6.9.2026");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=notes]", "gespeichert");
+
+    // without the diocese's forms: the preview says so and nothing can be generated
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    w.wait_text("[data-testid=select-group]", "Q3/2026");
+    w.click("[data-testid=preview]");
+    w.wait_text("[data-testid=missing-templates]", "Quartals");
+    let disabled = w.eval("return String(document.querySelector('[data-testid=generate]').disabled);");
+    assert_eq!(disabled, "true");
+    w.click("[data-testid=missing-templates] button");
+    let list = w.wait_text("[data-testid=template-list]", "fehlt");
+    assert!(!list.contains("vorhanden"), "{list}");
+    // a file that is no form is refused
+    let other = home.path().join("anderes.xlsx");
+    std::fs::write(&other, b"kein Formular").unwrap();
+    w.fill("[data-testid=template-path]", other.to_str().unwrap());
+    w.click("[data-testid=template-add]");
+    w.wait_text("[data-testid=notes]", "keine unterstützte Fassung");
+
+    // the real forms, under any name: recognised and put into the data folder
+    let Some(files) = local_form_files() else { return };
+    for (i, f) in files.iter().enumerate() {
+        let download = home.path().join(format!("Download ({i}).xlsx"));
+        std::fs::copy(f, &download).unwrap();
+        w.fill("[data-testid=template-path]", download.to_str().unwrap());
+        w.click("[data-testid=template-add]");
+        w.wait_text("[data-testid=notes]", "Formularvorlage hinzugefügt");
+    }
+    let list = w.wait_text("[data-testid=template-list]", "vorhanden");
+    assert!(!list.contains("fehlt"), "{list}");
+    assert!(home.path().join("Daten/vorlagen/linz_kfp_q_v1.xlsx").is_file());
+    w.screenshot("templates");
+
+    // now the form can be generated
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    w.click("[data-testid=preview]");
+    w.wait_text("[data-testid=preview-form]", ".xlsx");
+    w.click("[data-testid=generate]");
+    w.wait_text("[data-testid=created]", "Entwurf");
 }

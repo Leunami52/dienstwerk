@@ -82,6 +82,7 @@ def test_missing_profile_blocks_generation(web):
     assert resp.headers["Location"].endswith("/profil")
 
 
+@pytest.mark.needs_forms
 def test_full_request_and_payment_flow(web):
     with_profile()
     page = web.client.get("/anforderungen/neu").get_data(as_text=True)

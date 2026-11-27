@@ -6,6 +6,7 @@
   import { addNote, clearNotes } from "../lib/notes.svelte";
   import { navigate } from "../lib/router.svelte";
   import Field from "../components/Field.svelte";
+  import FormTemplates from "../components/FormTemplates.svelte";
   import { fill } from "../lib/placeholders";
   import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 
@@ -82,6 +83,7 @@
     {/each}
   </fieldset>
 </article>
+<FormTemplates />
 {#if view}
   {@const v = view}
   <form onsubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="settings-form">

@@ -15,6 +15,7 @@ mod prefs;
 mod requests;
 mod services;
 mod session;
+mod templates;
 mod wizard;
 
 use std::sync::Mutex;
@@ -106,6 +107,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         checkouts::restore_apply,
         checkouts::save_csv_template,
         mail::mail_draft,
+        templates::template_status,
+        templates::import_templates,
         prefs::get_theme,
         prefs::set_theme,
     ]
