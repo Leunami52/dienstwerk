@@ -4,7 +4,7 @@
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate } from "../lib/router.svelte";
+  import { navigate, takeServicesPreset } from "../lib/router.svelte";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
 
@@ -23,7 +23,7 @@
   let pendingThen = $state<"next" | "list">("list");
   let busy = $state(false);
   let list = $state<ServiceList | null>(null);
-  let filter = $state<ServiceFilter>(emptyFilter());
+  let filter = $state<ServiceFilter>({ ...emptyFilter(), ...takeServicesPreset() });
   let highlight = $state<string | null>(null);
   let formKey = $state(0); // remounts the fields (resets "changed by hand") after saving
 

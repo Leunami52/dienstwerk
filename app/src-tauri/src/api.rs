@@ -57,6 +57,8 @@ pub struct Status {
     pub services: u32,
     /// The open data set (name, test mark …).
     pub dataset: Option<DatasetInfo>,
+    /// The running quarter and reminders about finished ones (banners).
+    pub quarter: Option<crate::misc::QuarterInfo>,
     /// Notes collected since the last call (e.g. about merges), German.
     pub messages: Vec<String>,
 }
@@ -85,6 +87,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
                 merge_notices: 0,
                 services: 0,
                 dataset,
+                quarter: None,
                 messages: Vec::new(),
             });
         }
@@ -105,6 +108,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
         merge_notices,
         services,
         dataset,
+        quarter: Some(crate::misc::quarter_info(&conn)?),
         // the "data folder unreachable" notice is already a permanent banner
         messages: std::mem::take(&mut store.messages)
             .into_iter()

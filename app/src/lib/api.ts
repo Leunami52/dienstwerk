@@ -48,6 +48,28 @@ import type { ProfileForm } from "./generated/ProfileForm";
 import type { ProfileSaved } from "./generated/ProfileSaved";
 import type { Status } from "./generated/Status";
 import type { WizardInfo } from "./generated/WizardInfo";
+import type { QuarterInfo } from "./generated/QuarterInfo";
+import type { QuarterReminder } from "./generated/QuarterReminder";
+import type { Overview } from "./generated/Overview";
+import type { SumsDto } from "./generated/SumsDto";
+import type { MonthDto } from "./generated/MonthDto";
+import type { YearDto } from "./generated/YearDto";
+import type { NamedSums } from "./generated/NamedSums";
+import type { LimitIssue } from "./generated/LimitIssue";
+import type { Mismatch } from "./generated/Mismatch";
+import type { OverlapDto } from "./generated/OverlapDto";
+import type { SettingsView } from "./generated/SettingsView";
+import type { SettingsForm } from "./generated/SettingsForm";
+import type { FileNameSetting } from "./generated/FileNameSetting";
+import type { SyncInfo } from "./generated/SyncInfo";
+import type { MergeLog } from "./generated/MergeLog";
+import type { CheckoutList } from "./generated/CheckoutList";
+import type { CheckoutRow } from "./generated/CheckoutRow";
+import type { CheckoutCreated } from "./generated/CheckoutCreated";
+import type { CheckoutDetail } from "./generated/CheckoutDetail";
+import type { CheckoutItem } from "./generated/CheckoutItem";
+import type { RestoreInput } from "./generated/RestoreInput";
+import type { RestoreCheck } from "./generated/RestoreCheck";
 
 export type {
   Choice, EntryContext, LimitDialog, LimitService, Note, PaidToday, SaveResult, ServiceDetail, ServiceFilter,
@@ -55,6 +77,9 @@ export type {
 };
 export type {
   RequestRow, RequestList, RequestItem, RequestDetail, SelectionQuery, SelectionGroup, BlockedService, FormOptionsDto, Selection, NewRequests, PreviewForm, Preview, CreatedForm, PaymentRow, PaymentList, CandidateGroup, NewPaymentContext, PaymentForm, PaymentDetail, AddFilter,
+};
+export type {
+  QuarterInfo, QuarterReminder, Overview, SumsDto, MonthDto, YearDto, NamedSums, LimitIssue, Mismatch, OverlapDto, SettingsView, SettingsForm, FileNameSetting, SyncInfo, MergeLog, CheckoutList, CheckoutRow, CheckoutCreated, CheckoutDetail, CheckoutItem, RestoreInput, RestoreCheck,
 };
 export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
@@ -145,4 +170,16 @@ export const api = {
   unlinkFromPayment: (id: string, serviceId: string) => invoke<Note>("unlink_from_payment", { id, serviceId }),
   importCsv: (args: { services: string; venues: string | null; autoVenues: boolean; run: boolean }) =>
     invoke<ImportReport>("import_csv_files", args),
+  overview: (year: string) => invoke<Overview>("overview", { year }),
+  getSettings: () => invoke<SettingsView>("get_settings"),
+  saveSettings: (form: SettingsForm) => invoke<Note>("save_settings", { form }),
+  syncInfo: () => invoke<SyncInfo>("sync_info"),
+  acknowledgeMerges: () => invoke<Note>("acknowledge_merges"),
+  autoSync: () => invoke<boolean>("auto_sync"),
+  listCheckouts: () => invoke<CheckoutList>("list_checkouts"),
+  createCheckout: (kind: string, sourceIds: string[]) => invoke<CheckoutCreated>("create_checkout", { kind, sourceIds }),
+  checkoutDetail: (id: string) => invoke<CheckoutDetail>("checkout_detail", { id }),
+  restoreCheck: (input: RestoreInput) => invoke<RestoreCheck>("restore_check", { input }),
+  restoreApply: (input: RestoreInput, overwrite: boolean) => invoke<Note>("restore_apply", { input, overwrite }),
+  saveCsvTemplate: (kind: string, path: string) => invoke<Note>("save_csv_template", { kind, path }),
 };

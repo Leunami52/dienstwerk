@@ -269,6 +269,11 @@ impl Store {
     // ------------------------------------------------------------ local state
 
     /// True while local changes have not been published to the data folder.
+    /// Number of history snapshots in the data folder.
+    pub fn snapshot_count(&self) -> usize {
+        self.snapshot_entries().len()
+    }
+
     pub fn dirty(&self) -> bool {
         self.state.dirty
     }

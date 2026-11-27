@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api, type AppInfo, type Status } from "./lib/api";
   import { dismissErrors, errors, reportError } from "./lib/errors.svelte";
-  import { navigate, route } from "./lib/router.svelte";
+  import { navigate, route, type Page } from "./lib/router.svelte";
   import Wizard from "./components/Wizard.svelte";
   import Datasets from "./pages/Datasets.svelte";
   import ServiceEdit from "./pages/ServiceEdit.svelte";
@@ -17,7 +17,15 @@
   import Payments from "./pages/Payments.svelte";
   import PaymentNew from "./pages/PaymentNew.svelte";
   import PaymentEdit from "./pages/PaymentEdit.svelte";
+  import Overview from "./pages/Overview.svelte";
+  import Settings from "./pages/Settings.svelte";
+  import Profile from "./pages/Profile.svelte";
+  import Sync from "./pages/Sync.svelte";
+  import Checkouts from "./pages/Checkouts.svelte";
+  import CheckoutDetail from "./pages/CheckoutDetail.svelte";
+  import Import from "./pages/Import.svelte";
   import Notes from "./components/Notes.svelte";
+  import QuarterBanners from "./components/QuarterBanners.svelte";
   import { addNote } from "./lib/notes.svelte";
 
   let info = $state<AppInfo | null>(null);
@@ -26,6 +34,34 @@
   let wizard = $state(false);
 
   const testData = $derived(status?.dataset?.test ?? false);
+  // "Mehr" menu
+  let moreOpen = $state(false);
+  const MORE: [Page, string][] = [
+    ["checkouts", "Check-outs"], ["import", "Import & Wiederherstellen"], ["settings", "Einstellungen"],
+    ["profile", "Persönliche Daten"], ["sync", "Synchronisation"],
+  ];
+  function go(page: Page): void {
+    moreOpen = false;
+    navigate(page);
+  }
+
+  // Coming back to the window: take over changes from other devices (at most every 15 s).
+  let changedElsewhere = $state(false);
+  let lastAuto = 0;
+  async function autoSync(): Promise<void> {
+    if (status?.state !== "ready" || Date.now() - lastAuto < 15000) return;
+    lastAuto = Date.now();
+    try {
+      if (await api.autoSync()) changedElsewhere = true;
+      takeStatus(await api.status());
+    } catch {
+      // read-only or offline: the status banners say so
+    }
+  }
+  function reload(): void {
+    changedElsewhere = false;
+    route.version += 1;
+  }
 
   function takeStatus(next: Status): void {
     status = next;
@@ -52,6 +88,10 @@
   onMount(() => {
     api.appInfo().then((i) => (info = i), reportError);
     void refresh();
+    lastAuto = Date.now();
+    const onFocus = () => void autoSync();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   });
 </script>
 
@@ -65,6 +105,8 @@
     {#if !wizard && status && status.state !== "not_configured"}
       <ul>
         {#if status.state === "ready"}
+          <li><button class="link" aria-current={route.page === "overview" ? "page" : undefined}
+            onclick={() => navigate("overview")} data-testid="nav-overview">Übersicht</button></li>
           <li><button class="link" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
             onclick={() => navigate("services")} data-testid="nav-services">Dienste</button></li>
           <li><button class="link" aria-current={route.page.startsWith("request") ? "page" : undefined}
@@ -73,6 +115,16 @@
             onclick={() => navigate("payments")} data-testid="nav-payments">Zahlungen</button></li>
           <li><button class="link" aria-current={["catalog", "venue", "payer"].includes(route.page) ? "page" : undefined}
             onclick={() => navigate("catalog")} data-testid="nav-catalog">Orte &amp; Zahler</button></li>
+          <li>
+            <details class="dropdown" bind:open={moreOpen}>
+              <summary data-testid="nav-more" aria-current={MORE.some(([p]) => p === route.page) || route.page === "checkout" ? "page" : undefined}>Mehr</summary>
+              <ul dir="rtl">
+                {#each MORE as [page, label] (page)}
+                  <li><button class="link" dir="ltr" onclick={() => go(page)} data-testid={`nav-${page}`}>{label}</button></li>
+                {/each}
+              </ul>
+            </details>
+          </li>
         {/if}
         <li>
           <button class="link" aria-current={route.page === "datasets" ? "page" : undefined}
@@ -114,6 +166,14 @@
     {#if status.merge_notices > 0}
       <div class="banner banner-info" role="status">
         Beim Zusammenführen von Änderungen anderer Geräte gab es {status.merge_notices} Hinweis(e).
+        <button class="link" onclick={() => navigate("sync")}>Ansehen</button>
+      </div>
+    {/if}
+    {#if status.quarter}<QuarterBanners quarter={status.quarter} />{/if}
+    {#if changedElsewhere}
+      <div class="banner banner-info" role="status" data-testid="changed-elsewhere">
+        Auf einem anderen Gerät wurde etwas geändert.<button class="link" onclick={reload}>Neu laden</button>
+        <small class="muted">(nicht gespeicherte Eingaben gehen verloren)</small>
       </div>
     {/if}
     <Notes />
@@ -140,6 +200,20 @@
         <PaymentEdit id={route.id} onchanged={refresh} />
       {:else if route.page === "payment-new"}
         <PaymentNew requestId={route.id} onchanged={refresh} />
+      {:else if route.page === "overview"}
+        <Overview onchanged={refresh} />
+      {:else if route.page === "settings"}
+        <Settings />
+      {:else if route.page === "profile"}
+        <Profile />
+      {:else if route.page === "sync"}
+        <Sync {status} onstatus={takeStatus} />
+      {:else if route.page === "checkouts"}
+        <Checkouts onchanged={refresh} />
+      {:else if route.page === "checkout" && route.id}
+        <CheckoutDetail id={route.id} />
+      {:else if route.page === "import"}
+        <Import onchanged={refresh} />
       {:else}
         <Services onchanged={refresh} />
       {/if}

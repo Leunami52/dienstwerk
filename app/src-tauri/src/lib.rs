@@ -4,8 +4,10 @@
 //! to the front; everything is logged to a file; failures show a message instead of the window disappearing.
 
 mod api;
+mod checkouts;
 mod datasets;
 mod error;
+mod misc;
 mod payments;
 mod places;
 mod requests;
@@ -117,6 +119,18 @@ pub fn run() {
             payments::add_to_payment,
             payments::match_payment_amount,
             payments::unlink_from_payment,
+            misc::overview,
+            misc::get_settings,
+            misc::save_settings,
+            misc::sync_info,
+            misc::acknowledge_merges,
+            misc::auto_sync,
+            checkouts::list_checkouts,
+            checkouts::create_checkout,
+            checkouts::checkout_detail,
+            checkouts::restore_check,
+            checkouts::restore_apply,
+            checkouts::save_csv_template,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
