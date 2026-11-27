@@ -71,13 +71,25 @@ pub struct PayerRow {
     pub active: bool,
     pub venue_count: i64,
     pub uses: i64,
+    pub contact: Contact,
+}
+
+/// Contact details of a payer (schema 6): whom to write to about requests.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Contact {
+    pub person: Option<String>,
+    /// One or more addresses, separated by commas.
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub address: Option<String>,
 }
 
 pub fn payers(conn: &Connection) -> Result<Vec<PayerRow>> {
     let mut stmt = conn.prepare(
         "SELECT p.id, p.short_name, p.name, p.parent_id, pp.short_name, p.default_fee_cents, p.note, p.active, \
            (SELECT COUNT(*) FROM venue v WHERE v.default_payer_id = p.id AND v.deleted_at IS NULL), \
-           (SELECT COUNT(*) FROM service s WHERE s.payer_id = p.id AND s.deleted_at IS NULL) \
+           (SELECT COUNT(*) FROM service s WHERE s.payer_id = p.id AND s.deleted_at IS NULL), \
+           p.contact_person, p.email, p.phone, p.address \
          FROM payer p LEFT JOIN payer pp ON pp.id = p.parent_id WHERE p.deleted_at IS NULL \
          ORDER BY p.active DESC, p.short_name",
     )?;
@@ -94,6 +106,12 @@ pub fn payers(conn: &Connection) -> Result<Vec<PayerRow>> {
                 active: r.get(7)?,
                 venue_count: r.get(8)?,
                 uses: r.get(9)?,
+                contact: Contact {
+                    person: r.get(10)?,
+                    email: r.get(11)?,
+                    phone: r.get(12)?,
+                    address: r.get(13)?,
+                },
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -339,6 +357,32 @@ pub struct PayerForm {
     pub default_fee: String,
     pub note: String,
     pub active: bool,
+    pub contact_person: String,
+    /// One or more addresses, separated by commas.
+    pub email: String,
+    pub phone: String,
+    pub address: String,
+}
+
+/// E-mail addresses as typed (separated by commas or semicolons), tidied to `a@b.at, c@d.at`; `None` if one of
+/// them is not plausible.
+pub fn email_list(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text
+        .split([',', ';'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .collect();
+    let plausible = |a: &str| {
+        a.split_once('@').is_some_and(|(local, domain)| {
+            !local.is_empty()
+                && domain.contains('.')
+                && !domain.starts_with('.')
+                && !domain.ends_with('.')
+                && !a.contains(char::is_whitespace)
+                && a.matches('@').count() == 1
+        })
+    };
+    parts.iter().all(|a| plausible(a)).then(|| parts.join(", "))
 }
 
 /// Check and save a payer (`payer_id` = `None`: new); returns its short name. Runs in the caller's transaction.
@@ -378,6 +422,13 @@ pub fn save_payer(
         }
     }
     let fee = optional_amount(&form.default_fee, "default_fee", &mut errors);
+    let email = email_list(&form.email);
+    if email.is_none() {
+        errors.insert(
+            "email",
+            "Bitte gültige E-Mail-Adressen eingeben (z. B. pfarre@beispiel.at; mehrere mit Komma).".to_owned(),
+        );
+    }
     if !errors.is_empty() {
         return Ok(Err(errors));
     }
@@ -389,6 +440,11 @@ pub fn save_payer(
         ("default_fee_cents", fee),
         ("note", text(&form.note)),
         ("active", payer_id.is_none() || form.active),
+        ("contact_person", text(&form.contact_person)),
+        ("email", email.filter(|e| !e.is_empty())),
+        ("phone", text(&form.phone)),
+        // (an address keeps its line breaks; only surrounding blanks go)
+        ("address", text(&form.address)),
     ];
     match payer_id {
         None => {

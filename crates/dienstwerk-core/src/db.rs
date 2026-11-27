@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn migrates_an_empty_database_to_the_current_schema() {
         let conn = memory();
-        assert_eq!(migrate(&conn).unwrap(), vec![1, 2, 3, 4, 5]);
+        assert_eq!(migrate(&conn).unwrap(), (1..=SCHEMA_VERSION).collect::<Vec<u32>>());
         assert_eq!(schema_version(&conn).unwrap(), SCHEMA_VERSION);
         assert_eq!(migrate(&conn).unwrap(), Vec::<u32>::new());
         let fk: bool = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0)).unwrap();
@@ -226,8 +226,20 @@ mod tests {
         conn.pragma_update(None, "user_version", SCHEMA_VERSION + 1).unwrap();
         assert!(matches!(
             migrate(&conn),
-            Err(DbError::SchemaTooNew { found: 6, supported: 5 })
+            Err(DbError::SchemaTooNew { found, supported }) if found == SCHEMA_VERSION + 1 && supported == SCHEMA_VERSION
         ));
+    }
+
+    #[test]
+    fn schema_6_adds_the_payer_contacts_to_a_1x_database() {
+        let conn = memory();
+        migrate_to(&conn, crate::migrations::SCHEMA_VERSION_1X).unwrap();
+        assert!(!columns(&conn, "payer").unwrap().contains(&"email".to_owned()));
+        assert_eq!(migrate(&conn).unwrap(), vec![6]);
+        let cols = columns(&conn, "payer").unwrap();
+        for c in ["contact_person", "email", "phone", "address", "note"] {
+            assert!(cols.contains(&c.to_owned()), "{c}: {cols:?}");
+        }
     }
 
     #[test]

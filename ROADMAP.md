@@ -338,8 +338,17 @@ alternative.**
       counted in date order (start time, then the fixed number) over exactly the rows shown, whatever the sort
       order; requests by period, payments by date received (unknown first), check-outs by creation. Detail pages,
       notes, check-out printouts, CSV import and the command line keep the fixed number.
-- [ ] **D-2 Payer contacts**: contact person, e-mail, phone, address, note (schema migration). E-mail addresses are
+- [x] **D-2 Payer contacts**: contact person, e-mail, phone, address, note (schema migration). E-mail addresses are
       clickable everywhere.
+      *As built:* schema 6 (`crates/dienstwerk-core/migrations/0006_payer_contacts.sql` – 2.0's own migrations
+      start here; 1.x stays at schema 5): `contact_person`, `email` (one or more, checked and tidied to
+      "a@b.at, c@d.at"), `phone`, `address` on the payer; the existing `note` is the contact note. Payer form with
+      a contact section, contact column in the payer list, e-mail addresses open the mail program. A 1.x data
+      set is upgraded on first opening (snapshot first); 1.x then opens it read-only and changes nothing – proven
+      by the new interop test `a_1x_data_set_is_upgraded_by_2_0_and_then_read_only_for_1x`. The sync-format
+      test with 1.x keeps running at schema 5 (`Store::schema`), and the conformance gate compares Python and
+      Rust on twin copies, accepting only the schema differences. **At the 2.0 release:** freeze a
+      `tests/fixtures/schema_v6.sqlite` like the earlier ones.
 - [ ] **D-3 E-mail with subject presets**: in the settings, a few presets plus your own, built from placeholders
       (`{surname}`, `{payer_short}`, `{payer_name}`, `{period}` such as "Q3/2026", "Juli 2026" or "12.06.2026",
       `{year}`, `{form}`). E.g. `{surname} - Freiwilligenpauschale - {payer_short} - {period}` →

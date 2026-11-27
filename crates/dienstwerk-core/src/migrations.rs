@@ -1,4 +1,5 @@
-//! Schema migrations: the numbered SQL files of the Python version, embedded at compile time.
+//! Schema migrations, embedded at compile time: 1–5 are the numbered SQL files of the Python version (1.x stays at
+//! schema 5), from 6 on they live in `crates/dienstwerk-core/migrations/` (2.0 only).
 //!
 //! Released migration files are never edited; a new schema version is a new file. Adding a file on the Python
 //! side without listing it here makes the test `every_python_migration_is_embedded` fail.
@@ -19,6 +20,13 @@ macro_rules! migration {
             sql: include_str!(concat!("../../../src/dienstwerk/db/migrations/", $name)),
         }
     };
+    (2.0, $number:literal, $name:literal) => {
+        Migration {
+            number: $number,
+            name: $name,
+            sql: include_str!(concat!("../migrations/", $name)),
+        }
+    };
 }
 
 /// All migrations, in order.
@@ -28,10 +36,14 @@ pub const MIGRATIONS: &[Migration] = &[
     migration!(3, "0003_cash_settlement.sql"),
     migration!(4, "0004_quarterly_forms.sql"),
     migration!(5, "0005_twoday_forms.sql"),
+    migration!(2.0, 6, "0006_payer_contacts.sql"),
 ];
 
 /// Schema version a fully migrated database has.
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 6;
+
+/// The schema of the Python version 1.x (the last migration it knows); it opens newer data sets read-only.
+pub const SCHEMA_VERSION_1X: u32 = 5;
 
 /// First line of a migration that rebuilds a table and must run with foreign keys switched off.
 pub const FOREIGN_KEYS_OFF_MARKER: &str = "-- migrate: foreign_keys=off";

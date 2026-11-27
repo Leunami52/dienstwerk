@@ -1,6 +1,7 @@
 <script lang="ts">
   // Venues and payers (port of catalog.html).
   import { onMount } from "svelte";
+  import EmailLinks from "../components/EmailLinks.svelte";
   import { api, type Catalog } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { navigate } from "../lib/router.svelte";
@@ -35,12 +36,14 @@
   <h2>Zahler</h2>
   <p class="muted">Wer bezahlt (z. B. eine Pfarrteilgemeinde). Der Kurzname erscheint in Dateinamen und auf Formularen.</p>
   <table data-testid="payers">
-    <thead><tr><th>Kurzname</th><th>Name</th><th>Pfarre</th><th class="num">Betrag</th><th class="num">Orte</th><th class="num">Dienste</th><th></th></tr></thead>
+    <thead><tr><th>Kurzname</th><th>Name</th><th>Kontakt</th><th>Pfarre</th><th class="num">Betrag</th><th class="num">Orte</th><th class="num">Dienste</th><th></th></tr></thead>
     <tbody>
       {#each data.payers as p (p.id)}
         <tr class:muted={!p.active} data-testid={`payer-${p.short_name}`}>
           <td><strong>{p.short_name}</strong>{#if !p.active} <span class="badge">inaktiv</span>{/if}</td>
-          <td>{p.name}</td><td>{p.parent_short}</td><td class="num">{p.fee}</td><td class="num">{p.venue_count}</td>
+          <td>{p.name}</td>
+          <td class="contact-cell">{#if p.contact_person}{p.contact_person}<br />{/if}{#if p.email}<EmailLinks addresses={p.email} /><br />{/if}{#if p.phone}<small>{p.phone}</small>{/if}</td>
+          <td>{p.parent_short}</td><td class="num">{p.fee}</td><td class="num">{p.venue_count}</td>
           <td class="num">{p.uses}</td>
           <td><button class="link" onclick={() => navigate("payer", p.id)} data-testid="edit-payer">Bearbeiten</button></td>
         </tr>
@@ -49,3 +52,7 @@
   </table>
   <button class="secondary" onclick={() => navigate("payer", "new")} data-testid="new-payer">Neuer Zahler …</button>
 {/if}
+
+<style>
+  .contact-cell { font-size: .9rem; }
+</style>

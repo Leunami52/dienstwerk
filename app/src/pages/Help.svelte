@@ -66,6 +66,9 @@
     überträgt Änderungen beim Speichern, beim Schließen und mit <em>Jetzt synchronisieren</em>. Wurde auf zwei Geräten
     gleichzeitig etwas geändert, führt Dienstwerk die Änderungen zusammen. Die persönlichen Daten und die Darstellung
     (hell/dunkel) werden auf jedem Gerät eigens eingestellt.</p>
+  <p><strong>Umstieg von Dienstwerk 1:</strong> Alle Geräte gemeinsam auf Dienstwerk 2 umstellen. Sobald ein Gerät den
+    Datenbestand mit Version 2 gespeichert hat, kann Dienstwerk 1 ihn nur noch lesen (Nur-Lese-Modus) – verloren geht
+    dabei nichts.</p>
   <p>Mehrere Datenbestände (z. B. Testdaten zum Ausprobieren) verwaltet <em>Datenbestände ▾</em>.</p>
 </article>
 
