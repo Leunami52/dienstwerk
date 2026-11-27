@@ -2,6 +2,7 @@
   // New requests (port of requests_new.html and requests_preview.html): select services → preview → generate
   // the forms (or record a request filled out by hand).
   import { onMount } from "svelte";
+  import MailDialog from "../components/MailDialog.svelte";
   import Count from "../components/Count.svelte";
   import { runningCounts, serviceKey } from "../lib/counts";
   import {
@@ -24,6 +25,8 @@
   // svelte-ignore state_referenced_locally
   let query = $state<SelectionQuery>({ emergency: false, payer_id: "", year: "", quarter: quarter ?? "", mode: "auto" });
   let sel = $state<Selection | null>(null);
+  // request ids of the mail being written (one payer)
+  let mailing = $state<string[] | null>(null);
   let checked = $state<Set<string>>(new Set());
   let options = $state<FormOptionsDto>({ activity: "", sign_date: "", payment_method: "transfer" });
   let optionErrors = $state<Record<string, string>>({});
@@ -256,5 +259,14 @@
         <button class="link" onclick={() => navigate("request", c.request_id, true)}>Details</button></li>
     {/each}
   </ul>
-  <button onclick={() => navigate("requests", null, true)}>Zu den Anforderungen</button>
+  {@const payers = [...new Map(created.map((c) => [c.payer_id, c.payer_short])).entries()]}
+  <div class="actions">
+    {#each payers as [payerId, payerShort] (payerId)}
+      <button class="secondary" data-testid="mail-created"
+        onclick={() => (mailing = created.filter((c) => c.payer_id === payerId).map((c) => c.request_id))}>
+        E-Mail an {payerShort} …</button>
+    {/each}
+    <button onclick={() => navigate("requests", null, true)}>Zu den Anforderungen</button>
+  </div>
+  {#if mailing}<MailDialog requestIds={mailing} onclose={() => (mailing = null)} />{/if}
 {/if}

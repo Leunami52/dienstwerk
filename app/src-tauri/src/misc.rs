@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use dienstwerk_core::db::get_meta;
-use dienstwerk_core::domain::{filenames, form_rules, quarters, rules, settings, stats};
+use dienstwerk_core::domain::{filenames, form_rules, mail, quarters, rules, settings, stats};
 use dienstwerk_core::input::parse_amount_cents;
 use dienstwerk_core::types::{Cents, Date, FormType};
 use rusqlite::Connection;
@@ -351,6 +351,31 @@ pub struct SettingsView {
     pub limit_scope: String,
     pub file_names: Vec<FileNameSetting>,
     pub defaults: BTreeMap<String, String>,
+    pub mail: MailSettings,
+}
+
+/// A subject preset with an example.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct SubjectPreset {
+    pub pattern: String,
+    pub example: String,
+}
+
+/// E-mail to a payer (D-3): subject presets, the default one, the text.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct MailSettings {
+    pub subjects: Vec<SubjectPreset>,
+    pub subject: String,
+    pub body: String,
+    pub body_example: String,
+    /// (placeholder, meaning).
+    pub placeholders: Vec<(String, String)>,
+    /// (placeholder, sample value) – for live examples while typing.
+    pub sample: Vec<(String, String)>,
+    pub default_subjects: Vec<String>,
+    pub default_body: String,
 }
 
 /// The settings form.
@@ -365,6 +390,9 @@ pub struct SettingsForm {
     pub filename_month: String,
     pub filename_quarter: String,
     pub filename_twoday: String,
+    pub mail_subjects: Vec<String>,
+    pub mail_subject: String,
+    pub mail_body: String,
 }
 
 const FILE_FORMS: [(FormType, &str); 3] = [
@@ -432,7 +460,93 @@ fn settings_view(conn: &Connection, patterns: Option<&BTreeMap<FormType, String>
         limit_scope: settings::get_str(conn, "limit_scope")?,
         file_names,
         defaults,
+        mail: mail_settings(conn, &p.surname, &p.given_name)?,
     })
+}
+
+fn mail_settings(conn: &Connection, surname: &str, given_name: &str) -> ApiResult<MailSettings> {
+    let payer: Option<(String, String)> = conn
+        .query_row(
+            "SELECT short_name, name FROM payer WHERE deleted_at IS NULL ORDER BY short_name LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok();
+    let (short, name) = payer.unwrap_or_default();
+    let sample = mail::MailContext::sample(surname, given_name, &short, &name);
+    let (list, chosen) = mail::subjects(conn)?;
+    let body = mail::body(conn)?;
+    Ok(MailSettings {
+        subjects: list
+            .into_iter()
+            .map(|pattern| SubjectPreset {
+                example: mail::render(&pattern, &sample),
+                pattern,
+            })
+            .collect(),
+        subject: chosen,
+        body_example: mail::render(&body, &sample),
+        body,
+        placeholders: mail::PLACEHOLDERS
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+        sample: mail::PLACEHOLDERS
+            .iter()
+            .map(|(k, _)| ((*k).to_owned(), mail::render(&format!("{{{k}}}"), &sample)))
+            .collect(),
+        default_subjects: mail::DEFAULT_SUBJECTS.iter().map(|s| (*s).to_owned()).collect(),
+        default_body: mail::DEFAULT_BODY.to_owned(),
+    })
+}
+
+/// The mail settings to store, with errors of the patterns (`mail_subjects.<n>`, `mail_body`).
+fn mail_changes(form: &SettingsForm, errors: &mut BTreeMap<String, String>) -> Vec<(&'static str, serde_json::Value)> {
+    let subjects: Vec<String> = form
+        .mail_subjects
+        .iter()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for (i, pattern) in subjects.iter().enumerate() {
+        if let Some(error) = mail::check(pattern) {
+            errors.insert(format!("mail_subjects.{i}"), error);
+        }
+    }
+    if subjects.is_empty() {
+        errors.insert(
+            "mail_subjects".to_owned(),
+            "Mindestens eine Betreffzeile behalten.".to_owned(),
+        );
+    }
+    let body = form.mail_body.trim_end();
+    if let Some(error) = mail::check(body) {
+        errors.insert("mail_body".to_owned(), error);
+    }
+    // the built-in presets are stored as "none" (so later versions can improve them)
+    let stored = if subjects == mail::DEFAULT_SUBJECTS {
+        Vec::new()
+    } else {
+        subjects.clone()
+    };
+    let chosen = if subjects.contains(&form.mail_subject.trim().to_owned()) {
+        form.mail_subject.trim().to_owned()
+    } else {
+        subjects.first().cloned().unwrap_or_default()
+    };
+    let chosen = if subjects.first() == Some(&chosen) {
+        String::new()
+    } else {
+        chosen
+    };
+    vec![
+        ("mail.subjects", json!(stored)),
+        ("mail.subject", json!(chosen)),
+        (
+            "mail.body",
+            json!(if body.is_empty() { mail::DEFAULT_BODY } else { body }),
+        ),
+    ]
 }
 
 #[tauri::command]
@@ -480,6 +594,7 @@ pub fn save_settings(state: State<'_, AppState>, form: SettingsForm) -> ApiResul
             }
             changes.push((key, json!(pattern)));
         }
+        changes.extend(mail_changes(&form, &mut errors));
         if !errors.is_empty() {
             return Err(ApiError::fields(errors));
         }

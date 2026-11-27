@@ -630,6 +630,8 @@ pub struct CreatedForm {
     pub number: i64,
     pub file_name: String,
     pub path: String,
+    pub payer_id: String,
+    pub payer_short: String,
 }
 
 #[tauri::command]
@@ -656,6 +658,8 @@ pub fn generate_requests(state: State<'_, AppState>, req: NewRequests) -> ApiRes
                         .unwrap_or_default(),
                     request_id: c.request_id,
                     number: c.number,
+                    payer_id: c.group.payer_id,
+                    payer_short: c.group.payer_short,
                 })
                 .collect())
         })

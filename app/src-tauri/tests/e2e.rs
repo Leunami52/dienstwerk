@@ -1123,3 +1123,95 @@ fn payer_contacts() {
     assert_eq!(address, "Kirchenplatz 1\n4000 Musterort");
     w.screenshot("d2-payer-edit");
 }
+
+/// Two services of Q3/2026 and the quarterly form for them; ends on the "Erzeugt" step.
+fn generate_q3_request(w: &Session<'_>) {
+    w.click("[data-testid=nav-services]");
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [("6.9.2026", "Erntedank"), ("13.9.2026", "Jubiläum")] {
+        w.type_and_leave("[data-testid=field-date]", date);
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+    }
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    w.wait_text("[data-testid=select-group]", "Q3/2026");
+    w.click("[data-testid=preview]");
+    w.wait_text("[data-testid=preview-form]", ".xlsx");
+    w.click("[data-testid=generate]");
+    w.wait_text("[data-testid=created]", "Entwurf");
+}
+
+fn value(w: &Session<'_>, selector: &str) -> String {
+    w.find(selector);
+    w.eval(&format!("return document.querySelector('{selector}').value;"))
+}
+
+#[test]
+fn mail_to_payer() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    write_profile(&home);
+    let driver = Driver::start(&home, 4610);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.click("[data-testid=nav-catalog]");
+    w.click("[data-testid=payer-Eidenberg] [data-testid=edit-payer]");
+    w.fill("[data-testid=field-email]", "pfarre@beispiel.at");
+    w.click("[data-testid=save-payer]");
+    w.wait_text("[data-testid=notes]", "gespeichert");
+    generate_q3_request(&w);
+
+    // right after generating: one mail per payer, with the default subject and text
+    w.wait_text("[data-testid=mail-created]", "E-Mail an Eidenberg");
+    w.click("[data-testid=mail-created]");
+    w.wait_text("[data-testid=mail-dialog]", "E-Mail an Eidenberg");
+    assert_eq!(value(&w, "[data-testid=mail-to]"), "pfarre@beispiel.at");
+    assert_eq!(
+        value(&w, "[data-testid=mail-subject]"),
+        "Muster - Freiwilligenpauschale - Eidenberg - Q3/2026"
+    );
+    let body = value(&w, "[data-testid=mail-body]");
+    assert!(
+        body.contains("anbei das Quartalsformular für Q3/2026 (Pfarrteilgemeinde Eidenberg)")
+            && body.ends_with("Maria Muster"),
+        "{body}"
+    );
+    w.find("[data-testid=mail-folder]");
+    w.screenshot("d3-mail");
+    w.click("[data-testid=mail-presets] button:nth-of-type(2)");
+    assert_eq!(
+        value(&w, "[data-testid=mail-subject]"),
+        "Freiwilligenpauschale Q3/2026 – Maria Muster"
+    );
+    w.click("[data-testid=mail-dialog] .close-x");
+
+    // an own preset (a wrong one is refused), made the default
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-settings]");
+    w.fill("[data-testid=new-subject]", "{payer_short} {nope}");
+    w.click("[data-testid=add-subject]");
+    w.click("[data-testid=save-settings]");
+    w.wait_text("[data-testid=mail-settings]", "Unbekannter Platzhalter {nope}");
+    w.click(r#"[data-pattern="{payer_short} {nope}"] .link"#);
+    w.fill("[data-testid=new-subject]", "{payer_short} {period}");
+    w.click("[data-testid=add-subject]");
+    w.click(r#"[data-pattern="{payer_short} {period}"] input[type=radio]"#);
+    w.click("[data-testid=save-settings]");
+    w.wait_text("[data-testid=notes]", "Einstellungen gespeichert.");
+    w.screenshot("d3-settings");
+
+    // on the request itself
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=requests] tbody tr:first-child .count");
+    w.click("[data-testid=mail-payer]");
+    w.wait_text("[data-testid=mail-dialog]", "E-Mail an Eidenberg");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while value(&w, "[data-testid=mail-subject]").is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(value(&w, "[data-testid=mail-subject]"), "Eidenberg Q3/2026");
+}

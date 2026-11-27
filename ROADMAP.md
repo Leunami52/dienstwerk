@@ -349,12 +349,18 @@ alternative.**
       test with 1.x keeps running at schema 5 (`Store::schema`), and the conformance gate compares Python and
       Rust on twin copies, accepting only the schema differences. **At the 2.0 release:** freeze a
       `tests/fixtures/schema_v6.sqlite` like the earlier ones.
-- [ ] **D-3 E-mail with subject presets**: in the settings, a few presets plus your own, built from placeholders
+- [x] **D-3 E-mail with subject presets**: in the settings, a few presets plus your own, built from placeholders
       (`{surname}`, `{payer_short}`, `{payer_name}`, `{period}` such as "Q3/2026", "Juli 2026" or "12.06.2026",
       `{year}`, `{form}`). E.g. `{surname} - Freiwilligenpauschale - {payer_short} - {period}` →
       "Muster - Freiwilligenpauschale - Eidenberg - Q3/2026". On a request (or a selection of freshly generated
       forms), "E-Mail an Zahler" opens a small dialog with recipient, subject and body, all editable, then opens the
       mail program (`mailto:`).
+      *As built:* `domain::mail` (placeholders, presets, text; periods worded "Q3/2026", "Juli 2026" or the dates of
+      a two-day form; several requests of one payer make one mail). Settings: subject presets (three built in,
+      own ones added and removed, one chosen as the default, live examples, unknown placeholders refused) and the
+      text. "E-Mail an Zahler" on a request and, after generating, one per payer; the dialog shows recipient,
+      subject (with the other presets one click away) and text, offers the folder of the forms and hands over
+      to the mail program. Without a stored address it points to the payer form.
 - ~~D-4 Attachments~~ – dropped (decision D8). The e-mail dialog may offer "Ordner mit den Formularen öffnen" as a
   convenience, so files can be dragged into the e-mail by hand.
 

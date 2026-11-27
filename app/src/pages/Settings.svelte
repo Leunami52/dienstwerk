@@ -6,6 +6,7 @@
   import { addNote, clearNotes } from "../lib/notes.svelte";
   import { navigate } from "../lib/router.svelte";
   import Field from "../components/Field.svelte";
+  import { fill } from "../lib/placeholders";
   import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
 
   let theme = $state<Theme>(currentTheme());
@@ -22,7 +23,9 @@
   let form = $state<SettingsForm>({
     default_fee: "", limit_day: "", limit_year: "", activity: "", limit_scope: "payer",
     filename_month: "", filename_quarter: "", filename_twoday: "",
+    mail_subjects: [], mail_subject: "", mail_body: "",
   });
+  let newSubject = $state("");
   let errors = $state<Record<string, string>>({});
 
   async function load(): Promise<void> {
@@ -33,6 +36,7 @@
       form = {
         default_fee: v.default_fee, limit_day: v.limit_day, limit_year: v.limit_year, activity: v.activity, limit_scope: v.limit_scope,
         filename_month: pattern("month"), filename_quarter: pattern("quarter"), filename_twoday: pattern("twoday"),
+        mail_subjects: v.mail.subjects.map((p) => p.pattern), mail_subject: v.mail.subject, mail_body: v.mail.body,
       };
     } catch (e) {
       reportError(e);
@@ -52,6 +56,15 @@
       errors = err.fields;
       if (!Object.keys(err.fields).length) reportError(e);
     }
+  }
+  function addSubject(): void {
+    const pattern = newSubject.trim();
+    if (pattern && !form.mail_subjects.includes(pattern)) form.mail_subjects = [...form.mail_subjects, pattern];
+    newSubject = "";
+  }
+  function removeSubject(pattern: string): void {
+    form.mail_subjects = form.mail_subjects.filter((p) => p !== pattern);
+    if (form.mail_subject === pattern) form.mail_subject = form.mail_subjects[0] ?? "";
   }
   const key = (t: string) => `filename_${t}` as "filename_month" | "filename_quarter" | "filename_twoday";
 </script>
@@ -111,10 +124,56 @@
         </label>
       {/each}
     </article>
+    <article data-testid="mail-settings">
+      <header><strong>E-Mail an Zahler</strong></header>
+      <p class="muted"><small>Bei einer Anforderung öffnet <em>E-Mail an Zahler</em> eine Nachricht mit Empfänger, Betreff
+        und Text – alles noch änderbar, bevor das E-Mail-Programm übernimmt.</small></p>
+      <fieldset>
+        <legend>Betreff-Vorlagen <small class="muted">(die gewählte ist der Vorschlag)</small></legend>
+        {#each form.mail_subjects as pattern, i (pattern)}
+          <div class="subject-row" data-testid="subject-preset" data-pattern={pattern}>
+            <label>
+              <input type="radio" name="mail_subject" value={pattern} bind:group={form.mail_subject} />
+              <code>{pattern}</code>
+              <small class="muted">→ {fill(pattern, v.mail.sample)}</small>
+            </label>
+            {#if form.mail_subjects.length > 1}
+              <button type="button" class="link" onclick={() => removeSubject(pattern)}>entfernen</button>
+            {/if}
+            {#if errors[`mail_subjects.${i}`]}<small class="error">{errors[`mail_subjects.${i}`]}</small>{/if}
+          </div>
+        {/each}
+        {#if errors["mail_subjects"]}<small class="error">{errors["mail_subjects"]}</small>{/if}
+        <div role="group">
+          <input bind:value={newSubject} placeholder="eigene Vorlage, z. B. {'{'}payer_short{'}'} – {'{'}period{'}'}"
+            aria-label="Eigene Betreff-Vorlage" data-testid="new-subject"
+            onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSubject(); } }} />
+          <button type="button" class="secondary" onclick={addSubject} disabled={!newSubject.trim()} data-testid="add-subject">Hinzufügen</button>
+        </div>
+        {#if newSubject.trim()}<small class="muted">Beispiel: {fill(newSubject, v.mail.sample)}</small>{/if}
+        <small><button type="button" class="link" onclick={() => { form.mail_subjects = [...v.mail.default_subjects]; form.mail_subject = v.mail.default_subjects[0] ?? ""; }}>
+          Mitgelieferte Vorlagen wiederherstellen</button></small>
+      </fieldset>
+      <label>Text
+        <textarea bind:value={form.mail_body} rows="6" data-testid="field-mail_body"
+          aria-invalid={errors["mail_body"] ? "true" : undefined}></textarea>
+        {#if errors["mail_body"]}<small class="error">{errors["mail_body"]}</small>{/if}
+        <small><button type="button" class="link" onclick={() => (form.mail_body = v.mail.default_body)}>Mitgelieferten Text wiederherstellen</button></small>
+      </label>
+      <details>
+        <summary>Beispiel des Texts</summary>
+        <pre class="mail-example">{fill(form.mail_body, v.mail.sample)}</pre>
+      </details>
+      <small class="muted">Platzhalter: {#each v.mail.placeholders as [name, what], i (name)}{i ? ", " : ""}<code>{`{${name}}`}</code> {what}{/each}.</small>
+    </article>
     <button type="submit" data-testid="save-settings">Speichern</button>
   </form>
 {/if}
 
 <style>
+  .subject-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; }
+  .subject-row label { flex: 1; margin-bottom: .4rem; }
+  .subject-row code { margin-right: .4rem; }
+  .mail-example { white-space: pre-wrap; padding: .8rem; }
   .theme-choice { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 0; }
 </style>

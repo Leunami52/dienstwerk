@@ -3,4 +3,4 @@
 /**
  * The settings form.
  */
-export type SettingsForm = { default_fee: string, limit_day: string, limit_year: string, activity: string, limit_scope: string, filename_month: string, filename_quarter: string, filename_twoday: string, };
+export type SettingsForm = { default_fee: string, limit_day: string, limit_year: string, activity: string, limit_scope: string, filename_month: string, filename_quarter: string, filename_twoday: string, mail_subjects: Array<string>, mail_subject: string, mail_body: string, };
