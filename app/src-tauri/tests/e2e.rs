@@ -309,6 +309,27 @@ impl Session<'_> {
         self.post("/execute/sync", &json!({"script": script, "args": args}));
     }
 
+    /// Choose the option with this text in a select – once the page has it (forms load their choices
+    /// asynchronously; choosing too early silently changed nothing, see CI run 45937525367).
+    fn choose(&self, selector: &str, option: &str) {
+        let script = "const s = document.querySelector(arguments[0]); \
+                      const o = s && [...s.options].find(o => o.text === arguments[1]); \
+                      if (!o) return ''; \
+                      s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'ok';";
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            let done = self.post("/execute/sync", &json!({"script": script, "args": [selector, option]}));
+            if done.as_ref().and_then(Value::as_str) == Some("ok") {
+                return;
+            }
+            if Instant::now() >= deadline {
+                self.screenshot("failure");
+                panic!("option {option:?} of {selector} not found");
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+
     /// Set a field the way typing does and leave it (fires `input` and `change`).
     fn type_and_leave(&self, selector: &str, text: &str) {
         self.fill(selector, text);
@@ -781,17 +802,11 @@ fn places_and_payers() {
     // payers: a cycle is refused
     w.click("[data-testid=payer-Eidenberg] [data-testid=edit-payer]");
     w.wait_text("h2", "Zahler „Eidenberg“");
-    let script = "const s = document.querySelector('[data-testid=field-parent_id]'); \
-                  const o = [...s.options].find(o => o.text === 'Nordtal'); s.value = o.value; \
-                  s.dispatchEvent(new Event('change', { bubbles: true })); return true;";
-    w.script(script, &[]);
+    w.choose("[data-testid=field-parent_id]", "Nordtal");
     w.click("[data-testid=save-payer]");
     w.wait_text("[data-testid=notes]", "Zahler „Eidenberg“ gespeichert.");
     w.click("[data-testid=payer-Nordtal] [data-testid=edit-payer]");
-    let script = "const s = document.querySelector('[data-testid=field-parent_id]'); \
-                  const o = [...s.options].find(o => o.text === 'Eidenberg'); s.value = o.value; \
-                  s.dispatchEvent(new Event('change', { bubbles: true })); return true;";
-    w.script(script, &[]);
+    w.choose("[data-testid=field-parent_id]", "Eidenberg");
     w.click("[data-testid=save-payer]");
     w.wait_text("[data-testid=error-parent_id]", "Kreis");
     w.click("[data-testid=nav-catalog]");
