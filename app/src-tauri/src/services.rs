@@ -703,6 +703,8 @@ pub struct TrashRow {
     #[ts(type = "number")]
     pub number: i64,
     pub date: String,
+    /// ISO (for the running count).
+    pub iso: String,
     pub start_time: String,
     pub venue: String,
     pub fee: String,
@@ -722,6 +724,7 @@ pub fn list_trash(state: State<'_, AppState>) -> ApiResult<Vec<TrashRow>> {
                     id: t.id,
                     number: t.number,
                     date: t.date.german(),
+                    iso: t.date.iso(),
                     start_time: t.start_time.map(|x| x.text()).unwrap_or_default(),
                     venue: t.venue_name,
                     fee: t.fee.to_string(),

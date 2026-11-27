@@ -3,4 +3,8 @@
 /**
  * A service on a request.
  */
-export type RequestItem = { service_id: string, number: number, date: string, start_time: string, venue: string, note: string, amount: string, deleted: boolean, paid_on: string, paid: boolean, };
+export type RequestItem = { service_id: string, number: number, date: string, 
+/**
+ * ISO (for the running count).
+ */
+iso: string, start_time: string, venue: string, note: string, amount: string, deleted: boolean, paid_on: string, paid: boolean, };

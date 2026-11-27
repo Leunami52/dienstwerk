@@ -1,6 +1,8 @@
 <script lang="ts">
   // One request (port of request_detail.html).
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type Note, type RequestDetail } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { openFile, showInFolder } from "../lib/files";
@@ -38,6 +40,7 @@
       if (err.code === "profile_incomplete") addNote("info", "Die persönlichen Daten unter „Einstellungen“ ergänzen.");
     }
   }
+  const itemCounts = $derived(d ? runningCounts(d.items, (i) => [i.iso, i.start_time, i.number]) : []);
 </script>
 
 <p><button class="link" onclick={() => navigate("requests")}>← Anforderungen</button></p>
@@ -84,11 +87,11 @@
 
   <h3>Dienste</h3>
   <table data-testid="request-items">
-    <thead><tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th><th>bezahlt</th></tr></thead>
+    <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Datum</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th><th>bezahlt</th></tr></thead>
     <tbody>
-      {#each d.items as i (i.service_id)}
+      {#each d.items as i, k (i.service_id)}
         <tr class:muted={i.deleted}>
-          <td class="num"><button class="link" onclick={() => navigate("service", i.service_id)}>{i.number}</button></td>
+          <td class="num"><Count count={itemCounts[k] ?? 0} number={i.number} onclick={() => navigate("service", i.service_id)} /></td>
           <td>{i.date}</td><td>{i.start_time}</td><td>{i.venue}</td>
           <td>{i.note}{#if i.deleted} <small>(gelöscht)</small>{/if}</td>
           <td class="num">{i.amount}</td><td>{i.paid ? i.paid_on || "ja" : ""}</td>

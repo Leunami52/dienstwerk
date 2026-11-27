@@ -1,6 +1,8 @@
 <script lang="ts">
   // Services: quick entry at the top, filters, list with sums (port of services.html).
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { COUNT_HINT, runningCounts, serviceKey } from "../lib/counts";
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
@@ -27,6 +29,7 @@
   let highlight = $state<string | null>(null);
   let formKey = $state(0); // remounts the fields (resets "changed by hand") after saving
 
+  const counts = $derived(list ? runningCounts(list.rows, serviceKey) : []);
   const filterActive = $derived(Object.entries(filter).some(([k, v]) => k !== "sort" && v !== ""));
 
   async function loadEntry(venueId: string | null = null, date: string | null = null): Promise<void> {
@@ -155,8 +158,8 @@
       <input type="search" bind:value={filter.search} placeholder="Suche in Notiz/Ort" aria-label="Suche"
         data-testid="filter-search" />
       <select bind:value={filter.sort} aria-label="Sortierung" onchange={loadList}>
-        <option value="neu">Neueste Nr. zuerst</option>
-        <option value="alt">Älteste Nr. zuerst</option>
+        <option value="neu">Zuletzt erfasst zuerst</option>
+        <option value="alt">Zuerst erfasst zuerst</option>
         <option value="datum">Datum absteigend</option>
         <option value="datum_auf">Datum aufsteigend</option>
       </select>
@@ -167,13 +170,13 @@
     <div class="overflow-auto">
       <table class="striped services" data-testid="services">
         <thead>
-          <tr><th class="num">Nr.</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th>
+          <tr><th class="num" title={COUNT_HINT}>#</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th>
             <th>angefordert</th><th>bezahlt</th><th>Notiz</th><th></th></tr>
         </thead>
         <tbody>
-          {#each list.rows as r (r.id)}
+          {#each list.rows as r, i (r.id)}
             <tr class:highlight={r.id === highlight} data-testid={`service-${r.number}`}>
-              <td class="num"><button class="link" onclick={() => navigate("service", r.id)}>{r.number}</button></td>
+              <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("service", r.id)} /></td>
               <td class="nowrap">{r.date_label}</td>
               <td>{r.start_time}</td>
               <td>{r.venue}{#if r.payer !== r.venue} <small class="muted">({r.payer})</small>{/if}</td>

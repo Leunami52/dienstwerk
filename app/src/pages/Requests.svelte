@@ -1,6 +1,8 @@
 <script lang="ts">
   // Requests (port of requests.html).
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, type RequestList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { navigate } from "../lib/router.svelte";
@@ -12,6 +14,7 @@
   }
   onMount(() => { load().catch(reportError); });
   const tabs = [["", "Alle"], ["draft", "Entwürfe"], ["submitted", "Eingereicht"], ["void", "Verworfen"]] as const;
+  const counts = $derived(list ? runningCounts(list.rows, (r) => [r.period, r.number]) : []);
 </script>
 
 <h2>Anforderungen</h2>
@@ -27,12 +30,12 @@
     {/each}
   </nav>
   <table class="striped" data-testid="requests">
-    <thead><tr><th class="num">Nr.</th><th>Zahler</th><th>Zeitraum</th><th>Formular</th><th>Status</th><th>eingereicht</th>
+    <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Zahler</th><th>Zeitraum</th><th>Formular</th><th>Status</th><th>eingereicht</th>
       <th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th></tr></thead>
     <tbody>
-      {#each list.rows as r (r.id)}
+      {#each list.rows as r, i (r.id)}
         <tr data-testid={`request-${r.number}`}>
-          <td class="num"><button class="link" onclick={() => navigate("request", r.id)}>{r.number}</button></td>
+          <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("request", r.id)} /></td>
           <td>{r.payer}</td><td>{r.label}</td>
           <td>{r.form_label}{#if r.manual} <small class="muted">(auf Papier)</small>{/if}</td>
           <td><span class={`badge req-${r.status}`}>{r.status_label}</span></td>

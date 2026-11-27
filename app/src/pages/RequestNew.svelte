@@ -2,6 +2,8 @@
   // New requests (port of requests_new.html and requests_preview.html): select services → preview → generate
   // the forms (or record a request filled out by hand).
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { runningCounts, serviceKey } from "../lib/counts";
   import {
     api, apiError, type CreatedForm, type FormOptionsDto, type NewRequests, type Preview, type Selection, type SelectionQuery,
   } from "../lib/api";
@@ -108,6 +110,7 @@
       addNote("error", apiError(e).message);
     }
   }
+  const blockedCounts = $derived(sel ? runningCounts(sel.blocked.map((b) => b.row), serviceKey) : []);
 </script>
 
 <p><button class="link" onclick={() => navigate("requests")}>← Anforderungen</button></p>
@@ -142,6 +145,7 @@
 
   {#each sel.groups as g (g.payer + g.label + g.form_type)}
     {@const ids = g.rows.map((r) => r.id)}
+    {@const groupCounts = runningCounts(g.rows, serviceKey)}
     <article class="select-group" data-testid="select-group">
       <header>
         <label><input type="checkbox" checked={ids.every((i) => checked.has(i))}
@@ -152,10 +156,10 @@
       {#each g.warnings as w (w)}<p class="banner banner-warning">Notfall – {w}</p>{/each}
       <table>
         <tbody>
-          {#each g.rows as r (r.id)}
+          {#each g.rows as r, i (r.id)}
             <tr>
               <td><input type="checkbox" checked={checked.has(r.id)} onchange={() => toggle(r.id)} aria-label={`Nr. ${r.number}`} /></td>
-              <td class="num">{r.number}</td><td class="nowrap">{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td>
+              <td class="num"><Count count={groupCounts[i] ?? 0} number={r.number} /></td><td class="nowrap">{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td>
               <td>{r.note}</td><td class="num">{r.fee}</td>
               <td>{#if r.status !== "open"}<span class={`badge st-${r.status}`}>{r.status_label}</span>{/if}</td>
             </tr>
@@ -171,8 +175,8 @@
     <article class="select-group blocked-group" data-testid="blocked">
       <header><strong>Noch nicht anforderbar</strong> <span class="muted">{sel.blocked.length} Dienst{sel.blocked.length === 1 ? "" : "e"}</span></header>
       <table><tbody>
-        {#each sel.blocked as b (b.row.id)}
-          <tr><td class="num">{b.row.number}</td><td class="nowrap">{b.row.date_label}</td>
+        {#each sel.blocked as b, i (b.row.id)}
+          <tr><td class="num"><Count count={blockedCounts[i] ?? 0} number={b.row.number} /></td><td class="nowrap">{b.row.date_label}</td>
             <td>{b.row.venue}{#if b.row.note} <span class="muted">– {b.row.note}</span>{/if}</td>
             <td class="num">{b.row.fee}</td><td class="muted">{b.reason}</td></tr>
         {/each}
@@ -211,6 +215,7 @@
     <div class="banner banner-warning">Für das Formular fehlen noch persönliche Daten: {preview.missing.join(", ")}.</div>
   {/if}
   {#each preview.forms as f (f.file_name)}
+    {@const formCounts = runningCounts(f.rows, serviceKey)}
     <article data-testid="preview-form">
       <header><strong>{f.payer}</strong> – {f.label} · {f.form_label} <span class="muted">· {f.total}</span><br />
         <small><code>{f.file_name}</code></small></header>
@@ -223,14 +228,14 @@
               <button onclick={() => fix(p.date, p.payer_id, `shift:${o.key}`)} data-testid="fix-shift">„{o.label}“ auf {p.previous_label} verschieben</button>
             {/each}
             {#each p.services as s (s.key)}
-              <button class="secondary" onclick={() => fix(p.date, p.payer_id, `reduce:${s.key}`)}>Nr. {s.number}: Betrag kürzen</button>
+              <button class="secondary" onclick={() => fix(p.date, p.payer_id, `reduce:${s.key}`)}>„{s.label}“: Betrag kürzen</button>
             {/each}
           </div>
         </div>
       {/each}
       <table><tbody>
-        {#each f.rows as r (r.id)}
-          <tr><td class="num">{r.number}</td><td>{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td></tr>
+        {#each f.rows as r, i (r.id)}
+          <tr><td class="num"><Count count={formCounts[i] ?? 0} number={r.number} /></td><td>{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td></tr>
         {/each}
       </tbody></table>
     </article>

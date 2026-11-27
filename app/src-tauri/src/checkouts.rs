@@ -191,6 +191,8 @@ pub struct CheckoutItem {
     #[ts(type = "number")]
     pub number: i64,
     pub date: String,
+    /// ISO (for the running count).
+    pub iso: String,
     pub time: String,
     pub venue: String,
     pub payer: String,
@@ -234,6 +236,7 @@ pub fn checkout_detail(state: State<'_, AppState>, id: String) -> ApiResult<Chec
                         service_id: r.get(0)?,
                         number: snapshot["nr"].as_i64().unwrap_or_default(),
                         date: Date::parse_iso(&text("date")).map(|d| d.german()).unwrap_or_default(),
+                        iso: text("date"),
                         time: text("time"),
                         venue: snapshot["venue"]["name"].as_str().unwrap_or_default().to_owned(),
                         payer: snapshot["payer"]["short"].as_str().unwrap_or_default().to_owned(),

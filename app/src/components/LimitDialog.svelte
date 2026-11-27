@@ -2,6 +2,8 @@
   // The daily-limit decision before saving (port of day_limit.html): move a service to the previous day,
   // settle this one in cash, or keep it on this day for less money.
   import type { LimitDialog } from "../lib/api";
+  import Count from "./Count.svelte";
+  import { COUNT_HINT, runningCounts } from "../lib/counts";
   interface Props {
     advice: LimitDialog;
     editing: boolean;
@@ -10,6 +12,8 @@
   }
   let { advice, editing, ondecide, onback }: Props = $props();
   const first = $derived(advice.options[0]);
+  // all on one day: by start time, then the fixed number (a new service last)
+  const counts = $derived(runningCounts(advice.services, (s) => [s.start_time, s.number ?? Number.MAX_SAFE_INTEGER]));
 </script>
 
 <article class="limit-dialog" data-testid="limit-dialog">
@@ -17,11 +21,11 @@
   <p>Am <strong>{advice.date_label}</strong> kämen <strong>{advice.total}</strong> zusammen – pro Tag sind höchstens
     <strong>{advice.limit}</strong> erlaubt (kleines Freiwilligenpauschale).</p>
   <table>
-    <thead><tr><th>Nr.</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th></tr></thead>
+    <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th></tr></thead>
     <tbody>
-      {#each advice.services as s (s.key)}
+      {#each advice.services as s, i (s.key)}
         <tr class:highlight={s.pending}>
-          <td>{s.number ?? (editing ? "" : "neu")}</td><td>{s.start_time}</td><td>{s.venue}</td>
+          <td class="num"><Count count={counts[i] ?? 0} number={s.number} /></td><td>{s.start_time}</td><td>{s.venue}</td>
           <td>{s.note}{#if s.pending} <small class="muted">({editing ? "wird geändert" : "wird gespeichert"})</small>{/if}</td>
           <td class="num">{s.fee}</td>
         </tr>

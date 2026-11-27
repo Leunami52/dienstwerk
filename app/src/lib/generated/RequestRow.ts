@@ -5,6 +5,10 @@
  */
 export type RequestRow = { id: string, number: number, payer: string, label: string, form_label: string, 
 /**
+ * First month of the period, `YYYY-MM` (for the running count).
+ */
+period: string, 
+/**
  * `draft`, `submitted`, `void`.
  */
 status: string, status_label: string, submitted_on: string, count: number, total: string, paid_count: number, has_file: boolean, manual: boolean, };

@@ -1,6 +1,8 @@
 <script lang="ts">
   // Check-outs: printouts for the archive with all data as QR codes (port of checkouts.html).
   import { onMount } from "svelte";
+  import Count from "../components/Count.svelte";
+  import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type CheckoutList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { openFile, showInFolder } from "../lib/files";
@@ -40,6 +42,7 @@
       busy = false;
     }
   }
+  const counts = $derived(list ? runningCounts(list.rows, (r) => [r.created_at, r.number]) : []);
 </script>
 
 <h2>Check-outs</h2>
@@ -74,12 +77,12 @@
   {#if list.rows.length}
     <div class="overflow-auto">
       <table class="striped" data-testid="checkouts">
-        <thead><tr><th></th><th class="num">Nr.</th><th>erstellt</th><th>Art</th><th class="num">Dienste</th><th>davon</th><th>Datei</th></tr></thead>
+        <thead><tr><th></th><th class="num" title={COUNT_HINT}>#</th><th>erstellt</th><th>Art</th><th class="num">Dienste</th><th>davon</th><th>Datei</th></tr></thead>
         <tbody>
-          {#each list.rows as r (r.id)}
+          {#each list.rows as r, i (r.id)}
             <tr>
               <td><input type="checkbox" bind:group={selected} value={r.id} aria-label={`Check-out Nr. ${r.number} für Rekonstruktion`} /></td>
-              <td class="num"><button class="link" onclick={() => navigate("checkout", r.id)} data-testid="open-checkout">{r.number}</button></td>
+              <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("checkout", r.id)} testid="open-checkout" /></td>
               <td class="nowrap">{localTime(r.created_at)}</td>
               <td>{r.kind_label}{#if r.sources.length} <small class="muted">aus Nr. {r.sources.join(", ")}</small>{/if}</td>
               <td class="num">{r.count}</td>
