@@ -14,6 +14,7 @@ pub mod io;
 pub mod migrations;
 pub mod model;
 pub mod profile;
+pub mod setup;
 pub mod sync;
 pub mod types;
 

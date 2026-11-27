@@ -115,6 +115,66 @@ impl Profile {
     }
 }
 
+/// The profile form as typed by the user (all fields text).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProfileInput {
+    pub surname: String,
+    pub given_name: String,
+    pub svnr: String,
+    pub birth_date: String,
+    pub address: String,
+    pub iban: String,
+    pub bic: String,
+    pub payment_method: String,
+    pub signature_name: String,
+}
+
+/// Check and normalise typed personal data (port of `save_profile_view` in the 1.x web interface): the birth
+/// date as TT.MM.JJJJ, the IBAN checked and grouped, the BIC upper case. Returns the profile, or field → German
+/// error message.
+pub fn from_input(input: &ProfileInput) -> Result<Profile, std::collections::BTreeMap<&'static str, String>> {
+    let mut errors = std::collections::BTreeMap::new();
+    let t = |s: &str| s.trim().to_owned();
+    let mut birth_date = t(&input.birth_date);
+    if !birth_date.is_empty() {
+        match crate::input::parse_date(&birth_date) {
+            Ok(d) => birth_date = d.german(),
+            Err(e) => {
+                errors.insert("birth_date", e.to_string());
+            }
+        }
+    }
+    let mut iban = t(&input.iban);
+    if !iban.is_empty() {
+        if iban_valid(&iban) {
+            iban = normalize_iban(&iban);
+        } else {
+            errors.insert(
+                "iban",
+                "Diese IBAN ist ungültig (Prüfsumme stimmt nicht) – Tippfehler?".to_owned(),
+            );
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    Ok(Profile {
+        surname: t(&input.surname),
+        given_name: t(&input.given_name),
+        svnr: t(&input.svnr),
+        birth_date,
+        address: t(&input.address),
+        iban,
+        bic: t(&input.bic).replace(' ', "").to_uppercase(),
+        payment_method: if input.payment_method.trim() == "cash" {
+            PaymentMethod::Cash
+        } else {
+            PaymentMethod::Transfer
+        },
+        signature_name: t(&input.signature_name),
+    })
+}
+
 /// Read a profile file (a missing file is an empty profile; unknown keys are ignored).
 pub fn load(path: &Path) -> io::Result<Profile> {
     let text = match std::fs::read_to_string(path) {
@@ -217,6 +277,39 @@ pub fn svnr_warnings(svnr: &str, birth_date: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_input_is_checked_and_normalised() {
+        let input = ProfileInput {
+            surname: " Muster ".into(),
+            birth_date: "1.1.1980".into(),
+            iban: "at611904300234573201".into(),
+            bic: "bkau atww".into(),
+            payment_method: "cash".into(),
+            ..ProfileInput::default()
+        };
+        let p = from_input(&input).unwrap();
+        assert_eq!(
+            (
+                p.surname.as_str(),
+                p.birth_date.as_str(),
+                p.iban.as_str(),
+                p.bic.as_str()
+            ),
+            ("Muster", "01.01.1980", "AT61 1904 3002 3457 3201", "BKAUATWW")
+        );
+        assert_eq!(p.payment_method, PaymentMethod::Cash);
+        let bad = ProfileInput {
+            birth_date: "31.2.1980".into(),
+            iban: "AT61 1904 3002 3457 3202".into(),
+            ..input
+        };
+        let errors = from_input(&bad).unwrap_err();
+        assert!(
+            errors["iban"].contains("ungültig") && errors.contains_key("birth_date"),
+            "{errors:?}"
+        );
+    }
 
     #[test]
     fn iban_checksum() {

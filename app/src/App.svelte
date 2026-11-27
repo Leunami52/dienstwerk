@@ -2,18 +2,27 @@
   import { onMount } from "svelte";
   import { api, type AppInfo, type Status } from "./lib/api";
   import { dismissErrors, errors, reportError } from "./lib/errors.svelte";
+  import Wizard from "./components/Wizard.svelte";
 
   let info = $state<AppInfo | null>(null);
   let status = $state<Status | null>(null);
   let notes = $state<string[]>([]);
+  // shown on the first start, and kept until its last step even after the data set exists
+  let wizard = $state(false);
 
   async function refresh(): Promise<void> {
     try {
       status = await api.status();
       notes = [...notes, ...status.messages];
+      if (status.state === "not_configured") wizard = true;
     } catch (e) {
       reportError(e);
     }
+  }
+
+  function takeStatus(next: Status): void {
+    status = next;
+    notes = [...notes, ...next.messages];
   }
 
   async function syncNow(): Promise<void> {
@@ -44,7 +53,9 @@
     </div>
   {/each}
 
-  {#if status?.state === "ready"}
+  {#if wizard}
+    <Wizard onstatus={takeStatus} onfinish={(s) => { takeStatus(s); wizard = false; }} />
+  {:else if status?.state === "ready"}
     {#if status.read_only}
       <div class="banner banner-error" role="alert">
         Nur-Lese-Modus: Ein anderes Gerät verwendet eine neuere Programmversion. Bitte Dienstwerk aktualisieren.
@@ -73,11 +84,6 @@
       <h2>Willkommen</h2>
       <p>Datenbestand geöffnet: {status.services} Dienste.</p>
       <p class="muted">Die übrigen Seiten folgen in den nächsten Schritten.</p>
-    </article>
-  {:else if status?.state === "not_configured"}
-    <article class="center-note" data-testid="not-configured">
-      <h2>Willkommen bei Dienstwerk</h2>
-      <p>Auf diesem Gerät ist noch kein Datenbestand eingerichtet.</p>
     </article>
   {:else if status?.state === "failed"}
     <div class="banner banner-error" role="alert" data-testid="open-failed">

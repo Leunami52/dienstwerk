@@ -229,20 +229,16 @@ impl Session<'_> {
         ok.then(|| value["value"].clone())
     }
 
-    /// Wait for an element (CSS selector) and return its text.
-    fn text(&self, selector: &str) -> String {
+    /// Wait for an element (CSS selector) and return its WebDriver id.
+    fn find(&self, selector: &str) -> String {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
             if let Some(found) = self.post("/element", &json!({"using": "css selector", "value": selector})) {
-                let element = found
+                return found
                     .as_object()
                     .and_then(|o| o.values().next())
                     .and_then(Value::as_str)
-                    .unwrap();
-                return self
-                    .get(&format!("/element/{element}/text"))
-                    .as_str()
-                    .unwrap_or_default()
+                    .unwrap()
                     .to_owned();
             }
             if Instant::now() >= deadline {
@@ -257,7 +253,46 @@ impl Session<'_> {
         }
     }
 
+    /// Wait for an element and return its text.
+    fn text(&self, selector: &str) -> String {
+        let element = self.find(selector);
+        self.get(&format!("/element/{element}/text"))
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Wait until an element's text contains `expected`; returns the text.
+    fn wait_text(&self, selector: &str, expected: &str) -> String {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            let text = self.text(selector);
+            if text.contains(expected) {
+                return text;
+            }
+            if Instant::now() >= deadline {
+                self.screenshot("failure");
+                panic!("{selector}: expected {expected:?}, found {text:?}");
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+
+    fn click(&self, selector: &str) {
+        let element = self.find(selector);
+        self.post(&format!("/element/{element}/click"), &json!({}));
+    }
+
+    /// Replace the text of an input.
+    fn fill(&self, selector: &str, text: &str) {
+        let element = self.find(selector);
+        self.post(&format!("/element/{element}/clear"), &json!({}));
+        self.post(&format!("/element/{element}/value"), &json!({"text": text}));
+    }
+
     fn screenshot(&self, name: &str) {
+        // without GPU the virtual display paints a little later than the page changes
+        std::thread::sleep(Duration::from_millis(400));
         let data = self.get("/screenshot");
         let png = base64::engine::general_purpose::STANDARD
             .decode(data.as_str().unwrap())
@@ -287,11 +322,11 @@ fn first_start_without_data_set() {
     let window = driver.session();
     assert!(
         window
-            .text("[data-testid=not-configured]")
-            .contains("noch kein Datenbestand")
+            .text("[data-testid=wizard]")
+            .contains("noch kein Datenbestand eingerichtet")
     );
     assert!(window.text("footer").starts_with("Dienstwerk 2.0"));
-    window.screenshot("c1-not-configured");
+    window.screenshot("c2-wizard-start");
     // an unexpected failure is shown in the window, not swallowed
     let script = "window.__TAURI_INTERNALS__.invoke('gibt_es_nicht'); return true;";
     window.post("/execute/sync", &json!({"script": script, "args": []}));
@@ -415,4 +450,107 @@ fn a_second_start_only_focuses_the_running_window() {
         .parse()
         .unwrap();
     assert!(seconds <= 3, "the second start took {seconds} s: {line}");
+}
+
+#[test]
+fn wizard_creates_a_data_set_with_profile_and_import() {
+    if !enabled() {
+        return;
+    }
+    let home = Home::new();
+    let driver = Driver::start(&home, 4520);
+    let window = driver.session();
+    window.click("[data-testid=choose-new]");
+    let data = home.path().join("Dokumente/Dienstwerk");
+    window.fill("[data-testid=field-path]", data.to_str().unwrap());
+    window.wait_text("[data-testid=folder-hint]", "wird neu angelegt");
+    window.fill("[data-testid=field-device_name]", "Laptop");
+    window.screenshot("c2-folder");
+    window.click("[data-testid=setup]");
+
+    // personal data: a wrong IBAN is marked, then saved
+    window.fill("[data-testid=field-surname]", "Muster");
+    window.fill("[data-testid=field-given_name]", "Maria");
+    window.fill("[data-testid=field-birth_date]", "1.1.1980");
+    window.fill("[data-testid=field-iban]", "AT61 1904 3002 3457 3202");
+    window.click("[data-testid=save-profile]");
+    window.wait_text("#iban-help", "ungültig");
+    window.screenshot("c2-profile-error");
+    window.fill("[data-testid=field-iban]", "AT61 1904 3002 3457 3201");
+    window.click("[data-testid=save-profile]");
+
+    // CSV import: check first, then import
+    let templates = repo().join("csv-templates");
+    window.fill(
+        "[data-testid=field-services]",
+        templates.join("services.csv").to_str().unwrap(),
+    );
+    window.fill(
+        "[data-testid=field-venues]",
+        templates.join("venues.csv").to_str().unwrap(),
+    );
+    window.click("[data-testid=check-import]");
+    window.wait_text("[data-testid=import-report]", "keine Fehler");
+    window.click("[data-testid=run-import]");
+    window.wait_text("[data-testid=import-done]", "Importiert: 1 Dienste");
+    window.screenshot("c2-import");
+    window.click("[data-testid=finish]");
+    assert_eq!(
+        window.text("[data-testid=welcome] p"),
+        "Datenbestand geöffnet: 1 Dienste."
+    );
+    assert!(window.text("footer").contains("Gerät: Laptop"));
+    window.close_window();
+
+    let status = home.cli_within(&["status"], Duration::from_secs(10));
+    assert!(
+        status.contains("Gerät:            Laptop") && status.contains("Dienste:          1"),
+        "{status}"
+    );
+    assert!(status.contains(&data.display().to_string()), "{status}");
+    let profile = std::fs::read_to_string(home.path().join("config/profile.toml")).unwrap();
+    assert!(
+        profile.contains("surname = \"Muster\"") && profile.contains("birth_date = \"01.01.1980\""),
+        "{profile}"
+    );
+    assert!(profile.contains("iban = \"AT61 1904 3002 3457 3201\""), "{profile}");
+}
+
+#[test]
+fn wizard_opens_an_existing_data_set() {
+    if !enabled() {
+        return;
+    }
+    // another device created the data set; the folder arrived here (e.g. through Syncthing)
+    let other = Home::new();
+    other.cli(&["init", "Geteilt", "--new", "--device-name", "Büro"]);
+    let templates = repo().join("csv-templates");
+    other.cli(&[
+        "import",
+        templates.join("services.csv").to_str().unwrap(),
+        "--venues",
+        templates.join("venues.csv").to_str().unwrap(),
+    ]);
+    let shared = other.path().join("Geteilt");
+
+    let home = Home::new();
+    let driver = Driver::start(&home, 4530);
+    let window = driver.session();
+    window.click("[data-testid=choose-open]");
+    window.fill("[data-testid=field-path]", home.path().join("leer").to_str().unwrap());
+    window.wait_text("[data-testid=folder-hint]", "kein Datenbestand gefunden");
+    window.fill("[data-testid=field-path]", shared.to_str().unwrap());
+    window.wait_text("[data-testid=folder-hint]", "Datenbestand gefunden.");
+    window.fill("[data-testid=field-device_name]", "Laptop");
+    window.click("[data-testid=setup]");
+    window.click("[data-testid=skip-profile]");
+    window.click("[data-testid=skip-import]");
+    assert_eq!(
+        window.text("[data-testid=welcome] p"),
+        "Datenbestand geöffnet: 1 Dienste."
+    );
+    window.screenshot("c2-opened");
+    window.close_window();
+    let status = home.cli_within(&["status"], Duration::from_secs(10));
+    assert!(status.contains("Gerät:            Laptop"), "{status}");
 }
