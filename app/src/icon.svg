@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#2a78d6"/>
+  <!-- open book -->
+  <path d="M10 18 Q21 14 31 19 L31 50 Q21 45 10 49 Z" fill="#ffffff"/>
+  <path d="M54 18 Q43 14 33 19 L33 50 Q43 45 54 49 Z" fill="#e8f0fb"/>
+  <path d="M14 24 Q21 22 27 25 M14 30 Q21 28 27 31 M14 36 Q21 34 27 37" stroke="#9db8dd" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <!-- music note -->
+  <path d="M46 23 L46 38" stroke="#1d4f8f" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M46 23 Q50 25 51 29" stroke="#1d4f8f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="42.5" cy="38.5" rx="4.2" ry="3.2" transform="rotate(-20 42.5 38.5)" fill="#1d4f8f"/>
+</svg>

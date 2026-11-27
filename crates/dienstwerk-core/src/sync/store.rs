@@ -82,8 +82,9 @@ impl StoreError {
 
 pub type Result<T, E = StoreError> = std::result::Result<T, E>;
 
-/// Writes the human-readable exports into `export/` after each publish (plugged in by the caller).
-pub type Exporter = Box<dyn Fn(&Connection, &Path) -> std::result::Result<(), String>>;
+/// Writes the human-readable exports into `export/` after each publish (plugged in by the caller). Thread-safe,
+/// so a store can live in the desktop app's state.
+pub type Exporter = Box<dyn Fn(&Connection, &Path) -> std::result::Result<(), String> + Send + Sync>;
 
 /// `state.json` – shared with the Python version; unknown fields are kept.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

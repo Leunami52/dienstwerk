@@ -1,0 +1,97 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, type AppInfo, type Status } from "./lib/api";
+  import { dismissErrors, errors, reportError } from "./lib/errors.svelte";
+
+  let info = $state<AppInfo | null>(null);
+  let status = $state<Status | null>(null);
+  let notes = $state<string[]>([]);
+
+  async function refresh(): Promise<void> {
+    try {
+      status = await api.status();
+      notes = [...notes, ...status.messages];
+    } catch (e) {
+      reportError(e);
+    }
+  }
+
+  async function syncNow(): Promise<void> {
+    try {
+      status = await api.syncNow();
+      notes = [...notes, ...status.messages];
+    } catch (e) {
+      reportError(e);
+    }
+  }
+
+  onMount(() => {
+    api.appInfo().then((i) => (info = i), reportError);
+    void refresh();
+  });
+</script>
+
+<header class="container">
+  <nav>
+    <ul><li><strong class="brand">Dienstwerk</strong></li></ul>
+  </nav>
+</header>
+
+<main class="container">
+  {#each errors.list as text (text)}
+    <div class="banner banner-error" role="alert">
+      {text}<button class="link" onclick={dismissErrors}>Schließen</button>
+    </div>
+  {/each}
+
+  {#if status?.state === "ready"}
+    {#if status.read_only}
+      <div class="banner banner-error" role="alert">
+        Nur-Lese-Modus: Ein anderes Gerät verwendet eine neuere Programmversion. Bitte Dienstwerk aktualisieren.
+      </div>
+    {/if}
+    {#if !status.data_dir_available}
+      <div class="banner banner-warning" role="status">
+        Der Datenordner {status.data_dir} ist nicht erreichbar. Änderungen werden lokal gespeichert und später übertragen.
+      </div>
+    {:else if status.dirty}
+      <div class="banner banner-warning" role="status">
+        Es gibt noch nicht übertragene Änderungen.<button class="link" onclick={syncNow}>Jetzt synchronisieren</button>
+      </div>
+    {/if}
+    {#if status.merge_notices > 0}
+      <div class="banner banner-info" role="status">
+        Beim Zusammenführen von Änderungen anderer Geräte gab es {status.merge_notices} Hinweis(e).
+      </div>
+    {/if}
+    {#each notes as note, i (i)}
+      <div class="flash flash-info" role="status">
+        {note}<button class="link" onclick={() => (notes = notes.filter((_, j) => j !== i))}>Schließen</button>
+      </div>
+    {/each}
+    <article class="center-note" data-testid="welcome">
+      <h2>Willkommen</h2>
+      <p>Datenbestand geöffnet: {status.services} Dienste.</p>
+      <p class="muted">Die übrigen Seiten folgen in den nächsten Schritten.</p>
+    </article>
+  {:else if status?.state === "not_configured"}
+    <article class="center-note" data-testid="not-configured">
+      <h2>Willkommen bei Dienstwerk</h2>
+      <p>Auf diesem Gerät ist noch kein Datenbestand eingerichtet.</p>
+    </article>
+  {:else if status?.state === "failed"}
+    <div class="banner banner-error" role="alert" data-testid="open-failed">
+      Der Datenbestand konnte nicht geöffnet werden: {status.error}
+    </div>
+  {:else}
+    <p aria-busy="true">Wird geöffnet …</p>
+  {/if}
+</main>
+
+<footer class="container">
+  <small>
+    Dienstwerk {info?.version ?? ""} (Schema {info?.schema_version ?? ""})
+    {#if status?.device}· Gerät: {status.device}{/if}
+    {#if status?.data_dir}· Datenordner: {status.data_dir}{/if}
+  </small>
+</footer>

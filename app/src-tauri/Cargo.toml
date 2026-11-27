@@ -1,0 +1,45 @@
+[package]
+name = "dienstwerk-app"
+description = "Dienstwerk desktop app (Tauri 2): the window around dienstwerk-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "dienstwerk_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "dienstwerk-app"
+path = "src/main.rs"
+
+[features]
+# Embed the built frontend (app/dist) instead of loading the dev server – set by `tauri build`, and by the
+# end-to-end tests (`cargo build -p dienstwerk-app --features custom-protocol`).
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.6", features = [] }
+
+[dependencies]
+dienstwerk-core = { path = "../../crates/dienstwerk-core", version = "2.0.0-alpha.0" }
+dienstwerk-pdf = { path = "../../crates/dienstwerk-pdf", version = "2.0.0-alpha.0" }
+tauri = { version = "2.12.7", features = [] }
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-log = "2.10.2"
+tauri-plugin-opener = "2.7.3"
+log = "0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ts-rs = "12.0.1"
+
+[dev-dependencies]
+base64 = "0.23.1"
+serde_json = "1.0.154"
+tempfile = "3.27.0"
+ureq = { version = "3.5.2", features = ["json"] }
+
+[lints]
+workspace = true
