@@ -1,5 +1,7 @@
 //! Errors sent to the window: always a German message for the user, never a crash.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -8,12 +10,32 @@ use ts_rs::TS;
 #[ts(export)]
 pub struct ApiError {
     pub message: String,
+    /// For errors the window reacts to specifically (e.g. `local_mismatch`).
+    pub code: Option<String>,
+    /// Field → message, for errors in a form.
+    pub fields: BTreeMap<String, String>,
 }
 
 impl ApiError {
     pub fn new(message: impl Into<String>) -> ApiError {
         ApiError {
             message: message.into(),
+            code: None,
+            fields: BTreeMap::new(),
+        }
+    }
+
+    pub fn with_code(message: impl Into<String>, code: &str) -> ApiError {
+        ApiError {
+            code: Some(code.to_owned()),
+            ..ApiError::new(message)
+        }
+    }
+
+    pub fn fields(fields: BTreeMap<String, String>) -> ApiError {
+        ApiError {
+            fields,
+            ..ApiError::new("Bitte die markierten Felder prüfen.")
         }
     }
 }

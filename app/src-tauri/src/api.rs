@@ -57,7 +57,7 @@ pub struct Status {
     pub messages: Vec<String>,
 }
 
-fn status_of(state: &AppState) -> ApiResult<Status> {
+pub fn status_of(state: &AppState) -> ApiResult<Status> {
     let mut session = state.lock();
     let store = match &mut session.store {
         Ok(store) => store,

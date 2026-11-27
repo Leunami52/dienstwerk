@@ -3,4 +3,12 @@
 /**
  * A failed command, shown to the user.
  */
-export type ApiError = { message: string, };
+export type ApiError = { message: string, 
+/**
+ * For errors the window reacts to specifically (e.g. `local_mismatch`).
+ */
+code: string | null, 
+/**
+ * Field → message, for errors in a form.
+ */
+fields: { [key in string]: string }, };

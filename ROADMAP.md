@@ -272,9 +272,16 @@ alternative.**
       End-to-end tests drive the real window (tauri-driver + WebKitWebDriver) on a virtual display with its own
       D-Bus session, with screenshots: first start, opening a data set, the "data folder unreachable" banner,
       publishing on close and releasing the lock, the error banner, single instance.
-- [ ] **C2 First-run wizard** (no command line): "Neuen Datenbestand anlegen" (folder picker, suggested
+- [x] **C2 First-run wizard** (no command line): "Neuen Datenbestand anlegen" (folder picker, suggested
       `Dokumente/Dienstwerk`) or "Bestehenden öffnen" (e.g. a Syncthing folder delivered from another device),
       device name, optional personal data, optional CSV import.
+      *As built:* `core::setup` (shared with `dienstwerk init`, whose output stays identical – conformance gate)
+      decides new / join / already set up / local copy of another folder (offered to back up and replace);
+      `core::profile::from_input` checks and normalises personal data (birth date, IBAN, BIC) as the 1.x form
+      did. The wizard shows live hints about the chosen folder (will be created, empty, contains a data set, no
+      data set found), takes typed paths as well as the folder picker, marks wrong fields, checks the CSV files
+      before importing (all or nothing, backup first). End-to-end tests: a new data set with personal data
+      (including a wrong IBAN) and CSV import; opening a data set created by another device.
 - [ ] **C3 Several data sets**: list of known data sets with "zuletzt verwendet"; the most recent one opens
       automatically; switch, add, remove from the list (data stays on disk); a clearly marked test data set
       (coloured window bar). Local state is kept **per data set** (today there's only one working copy; it moves to

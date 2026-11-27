@@ -18,6 +18,7 @@ use dienstwerk_core::io::csv_import::{ImportReport, import_csv};
 use dienstwerk_core::io::{exports, json_export};
 use dienstwerk_core::migrations::SCHEMA_VERSION;
 use dienstwerk_core::model::ServiceView;
+use dienstwerk_core::setup::{self, InitError, InitOutcome, InitRequest};
 use dienstwerk_core::sync::store::{Store, StoreError};
 use dienstwerk_core::types::{Cents, CheckoutKind, Date, ServiceStatus, Settlement};
 
@@ -224,63 +225,48 @@ fn table(headers: &[&str], rows: &[Vec<String>], right: &[usize]) -> String {
 fn cmd_init(data_dir: &Path, new: bool, device_name: Option<&str>, force: bool) -> Outcome {
     let shown = data_dir.display().to_string();
     let data_dir = resolve(data_dir);
-    let sdir = config::state_dir()?;
-    let device = config::load_or_create_device(&sdir, device_name)?;
-    let mut store = Store::new(&data_dir, sdir, device)?;
-    let result = (|| -> Outcome {
-        if store.has_working() && !force {
-            let same = store.canonical_path().exists() && {
-                let conn = db::connect(&store.canonical_path())?;
-                get_meta(&conn, "dataset_id")? == store.dataset_id()?
+    let request = InitRequest {
+        data_dir: &data_dir,
+        new,
+        device_name,
+        replace_local: force,
+    };
+    match setup::init(&request) {
+        Ok((mut store, outcome)) => {
+            match outcome {
+                InitOutcome::AlreadySetUp => println!("Bereits eingerichtet – Datenordner: {}", data_dir.display()),
+                InitOutcome::Joined => println!(
+                    "Gerät „{}“ ist dem Datenbestand in {} beigetreten.",
+                    store.device().name,
+                    data_dir.display()
+                ),
+                InitOutcome::Created => println!("Neuer Datenbestand angelegt in {}.", data_dir.display()),
+            }
+            print_messages(&mut store);
+            Ok(0)
+        }
+        Err((error, messages)) => {
+            let code = match &error {
+                InitError::LocalMismatch => {
+                    err(&format!("{error}\nMit --force wird er gesichert und ersetzt."));
+                    Ok(1)
+                }
+                InitError::DatasetExists(_) => {
+                    err(&error.to_string());
+                    Ok(1)
+                }
+                InitError::NoDataset(_) => {
+                    err(&format!("{error}\nNeuen anlegen mit: dienstwerk init {shown} --new"));
+                    Ok(1)
+                }
+                _ => Err(Failure(error.to_string())),
             };
-            if !same {
-                err(
-                    "Auf diesem Gerät existiert bereits ein lokaler Datenbestand, der nicht zu diesem Ordner passt.\n\
-                     Mit --force wird er gesichert und ersetzt.",
-                );
-                return Ok(1);
+            for message in messages {
+                err(&format!("Hinweis: {message}"));
             }
-            config::save_config(&Config {
-                data_dir: Some(data_dir.clone()),
-                ..Config::default()
-            })?;
-            store.open()?;
-            println!("Bereits eingerichtet – Datenordner: {}", data_dir.display());
-            return Ok(0);
+            code
         }
-        if store.canonical_path().exists() {
-            if new {
-                err(&format!(
-                    "Im Ordner {} existiert bereits ein Datenbestand – --new ist nicht möglich.",
-                    data_dir.display()
-                ));
-                return Ok(1);
-            }
-            store.join()?;
-            println!(
-                "Gerät „{}“ ist dem Datenbestand in {} beigetreten.",
-                store.device().name,
-                data_dir.display()
-            );
-        } else {
-            if !new {
-                err(&format!(
-                    "Im Ordner {} wurde kein Datenbestand gefunden.\nNeuen anlegen mit: dienstwerk init {shown} --new",
-                    data_dir.display()
-                ));
-                return Ok(1);
-            }
-            store.create_new()?;
-            println!("Neuer Datenbestand angelegt in {}.", data_dir.display());
-        }
-        config::save_config(&Config {
-            data_dir: Some(data_dir.clone()),
-            ..Config::default()
-        })?;
-        Ok(0)
-    })();
-    print_messages(&mut store);
-    result
+    }
 }
 
 fn cmd_status(store: &mut Store) -> Outcome {

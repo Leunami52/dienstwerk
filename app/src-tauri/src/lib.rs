@@ -6,6 +6,7 @@
 mod api;
 mod error;
 mod session;
+mod wizard;
 
 use std::sync::Mutex;
 
@@ -62,7 +63,17 @@ pub fn run() {
                 window.state::<AppState>().close();
             }
         })
-        .invoke_handler(tauri::generate_handler![api::app_info, api::status, api::sync_now])
+        .invoke_handler(tauri::generate_handler![
+            api::app_info,
+            api::status,
+            api::sync_now,
+            wizard::wizard_info,
+            wizard::inspect_folder,
+            wizard::setup_data_set,
+            wizard::get_profile,
+            wizard::save_profile,
+            wizard::import_csv_files,
+        ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
         log::error!("Dienstwerk konnte nicht starten: {e}");
