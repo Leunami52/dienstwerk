@@ -16,9 +16,10 @@ on:
         options: [all, windows]
         default: all
 
-# A newer push to the same branch supersedes the running checks (saves runner minutes).
+# A newer push to the same branch supersedes the running checks (saves runner minutes); runs started by hand or
+# for tags are not cancelled by a push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
