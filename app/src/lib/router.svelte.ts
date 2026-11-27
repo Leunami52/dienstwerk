@@ -1,7 +1,7 @@
 // Which page the window shows (no URLs needed in a desktop app – just the current page and its parameter).
 import { clearNotes } from "./notes.svelte";
 
-export type Page = "services" | "service" | "trash" | "datasets";
+export type Page = "services" | "service" | "trash" | "datasets" | "catalog" | "venue" | "payer";
 
 /** `version` changes on every navigation, so going to the open page again reloads it. */
 export const route = $state<{ page: Page; id: string | null; version: number }>({ page: "services", id: null, version: 0 });

@@ -8,4 +8,4 @@ import type { VenueOption } from "./VenueOption";
 /**
  * A service for the edit page.
  */
-export type ServiceDetail = { id: string, number: bigint, form: ServiceFormDto, status: string, status_label: string, deleted: boolean, date_label: string, venues: Array<VenueOption>, payers: Array<Choice>, requests: Array<RequestRef>, payment: PaymentRef | null, };
+export type ServiceDetail = { id: string, number: number, form: ServiceFormDto, status: string, status_label: string, deleted: boolean, date_label: string, venues: Array<VenueOption>, payers: Array<Choice>, requests: Array<RequestRef>, payment: PaymentRef | null, };

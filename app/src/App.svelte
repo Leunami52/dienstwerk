@@ -8,6 +8,9 @@
   import ServiceEdit from "./pages/ServiceEdit.svelte";
   import Services from "./pages/Services.svelte";
   import Trash from "./pages/Trash.svelte";
+  import Catalog from "./pages/Catalog.svelte";
+  import PayerEdit from "./pages/PayerEdit.svelte";
+  import VenueEdit from "./pages/VenueEdit.svelte";
   import Notes from "./components/Notes.svelte";
   import { addNote } from "./lib/notes.svelte";
 
@@ -58,6 +61,8 @@
         {#if status.state === "ready"}
           <li><button class="link" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
             onclick={() => navigate("services")} data-testid="nav-services">Dienste</button></li>
+          <li><button class="link" aria-current={["catalog", "venue", "payer"].includes(route.page) ? "page" : undefined}
+            onclick={() => navigate("catalog")} data-testid="nav-catalog">Orte &amp; Zahler</button></li>
         {/if}
         <li>
           <button class="link" aria-current={route.page === "datasets" ? "page" : undefined}
@@ -107,6 +112,12 @@
         <ServiceEdit id={route.id} onchanged={refresh} />
       {:else if route.page === "trash"}
         <Trash onchanged={refresh} />
+      {:else if route.page === "catalog"}
+        <Catalog />
+      {:else if route.page === "venue" && route.id}
+        <VenueEdit id={route.id} onchanged={refresh} />
+      {:else if route.page === "payer" && route.id}
+        <PayerEdit id={route.id} />
       {:else}
         <Services onchanged={refresh} />
       {/if}

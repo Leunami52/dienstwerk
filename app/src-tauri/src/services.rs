@@ -104,6 +104,7 @@ pub struct EntryContext {
     pub venues: Vec<VenueOption>,
     pub payers: Vec<Choice>,
     pub defaults: ServiceFormDto,
+    #[ts(type = "number")]
     pub next_number: i64,
 }
 
@@ -231,6 +232,7 @@ impl ServiceFilter {
 #[ts(export)]
 pub struct ServiceRow {
     pub id: String,
+    #[ts(type = "number")]
     pub number: i64,
     /// ISO.
     pub date: String,
@@ -246,6 +248,7 @@ pub struct ServiceRow {
     pub status: String,
     pub status_label: String,
     pub request_id: Option<String>,
+    #[ts(type = "number | null")]
     pub request_number: Option<i64>,
     /// The current request is still a draft.
     pub request_draft: bool,
@@ -365,6 +368,7 @@ pub fn check_service(
 #[ts(export)]
 pub struct LimitService {
     pub key: String,
+    #[ts(type = "number | null")]
     pub number: Option<i64>,
     pub start_time: String,
     pub venue: String,
@@ -434,6 +438,7 @@ pub struct SaveResult {
 #[ts(export)]
 pub struct SavedService {
     pub id: String,
+    #[ts(type = "number")]
     pub number: i64,
     /// ISO date (after a possible move).
     pub date: String,
@@ -521,6 +526,7 @@ pub fn save_service(
 #[ts(export)]
 pub struct RequestRef {
     pub id: String,
+    #[ts(type = "number")]
     pub number: i64,
     pub label: String,
     pub status: String,
@@ -543,6 +549,7 @@ pub struct PaymentRef {
 #[ts(export)]
 pub struct ServiceDetail {
     pub id: String,
+    #[ts(type = "number")]
     pub number: i64,
     pub form: ServiceFormDto,
     pub status: String,
@@ -693,6 +700,7 @@ pub fn restore_service(state: State<'_, AppState>, id: String) -> ApiResult<Note
 #[ts(export)]
 pub struct TrashRow {
     pub id: String,
+    #[ts(type = "number")]
     pub number: i64,
     pub date: String,
     pub start_time: String,

@@ -3,4 +3,4 @@
 /**
  * A service of the daily-limit dialog.
  */
-export type LimitService = { key: string, number: bigint | null, start_time: string, venue: string, note: string, fee: string, pending: boolean, label: string, };
+export type LimitService = { key: string, number: number | null, start_time: string, venue: string, note: string, fee: string, pending: boolean, label: string, };

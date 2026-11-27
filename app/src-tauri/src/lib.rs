@@ -6,6 +6,7 @@
 mod api;
 mod datasets;
 mod error;
+mod places;
 mod services;
 mod session;
 mod wizard;
@@ -90,6 +91,11 @@ pub fn run() {
             services::list_trash,
             services::mark_paid_today,
             services::delete_payment,
+            places::get_catalog,
+            places::save_venue,
+            places::delete_venue,
+            places::save_payer,
+            places::delete_payer,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

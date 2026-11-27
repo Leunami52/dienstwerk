@@ -7,6 +7,7 @@ pub mod entry;
 pub mod filenames;
 pub mod form_rules;
 pub mod payments;
+pub mod places;
 pub mod quarters;
 pub mod repo;
 pub mod requests;

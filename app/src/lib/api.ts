@@ -3,6 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ApiError } from "./generated/ApiError";
 import type { AppInfo } from "./generated/AppInfo";
 import type { DatasetInfo } from "./generated/DatasetInfo";
+import type { Catalog } from "./generated/Catalog";
+import type { PayerFormDto } from "./generated/PayerFormDto";
+import type { PayerItem } from "./generated/PayerItem";
+import type { VenueFormDto } from "./generated/VenueFormDto";
+import type { VenueItem } from "./generated/VenueItem";
 import type { Choice } from "./generated/Choice";
 import type { EntryContext } from "./generated/EntryContext";
 import type { LimitDialog } from "./generated/LimitDialog";
@@ -28,6 +33,7 @@ export type {
   Choice, EntryContext, LimitDialog, LimitService, Note, PaidToday, SaveResult, ServiceDetail, ServiceFilter,
   ServiceFormDto, ServiceList, ServiceRow, TrashRow, VenueOption,
 };
+export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
 
 /** The error of a failed command (German message, optional code and field errors). */
@@ -87,6 +93,11 @@ export const api = {
   listTrash: () => invoke<TrashRow[]>("list_trash"),
   markPaidToday: (id: string) => invoke<PaidToday>("mark_paid_today", { id }),
   deletePayment: (paymentId: string) => invoke<Note>("delete_payment", { paymentId }),
+  getCatalog: () => invoke<Catalog>("get_catalog"),
+  saveVenue: (form: VenueFormDto, id: string | null) => invoke<Note[]>("save_venue", { form, id }),
+  deleteVenue: (id: string) => invoke<Note>("delete_venue", { id }),
+  savePayer: (form: PayerFormDto, id: string | null) => invoke<Note>("save_payer", { form, id }),
+  deletePayer: (id: string) => invoke<Note>("delete_payer", { id }),
   importCsv: (args: { services: string; venues: string | null; autoVenues: boolean; run: boolean }) =>
     invoke<ImportReport>("import_csv_files", args),
 };

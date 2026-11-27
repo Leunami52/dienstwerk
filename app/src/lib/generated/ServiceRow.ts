@@ -3,7 +3,7 @@
 /**
  * A service in the list.
  */
-export type ServiceRow = { id: string, number: bigint, 
+export type ServiceRow = { id: string, number: number, 
 /**
  * ISO.
  */
@@ -15,7 +15,7 @@ date_label: string, start_time: string, venue: string, payer: string, fee: strin
 /**
  * `open`, `draft`, `requested`, `paid`, `settled`.
  */
-status: string, status_label: string, request_id: string | null, request_number: bigint | null, 
+status: string, status_label: string, request_id: string | null, request_number: number | null, 
 /**
  * The current request is still a draft.
  */

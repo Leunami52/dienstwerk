@@ -729,3 +729,62 @@ fn services_entry_limit_edit_paid_delete() {
         "{list}"
     );
 }
+
+#[test]
+fn places_and_payers() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4560);
+    let w = driver.session();
+    w.click("[data-testid=nav-catalog]");
+    w.wait_text("[data-testid=venues]", "Eidenberg");
+
+    // a new venue with a new payer
+    w.click("[data-testid=new-venue]");
+    w.fill("[data-testid=field-name]", "St. Anna");
+    w.fill("[data-testid=field-new_payer_short]", "Nordtal");
+    w.fill("[data-testid=field-new_payer_name]", "Pfarrteilgemeinde Nordtal");
+    w.fill("[data-testid=field-default_fee]", "25");
+    w.fill("[data-testid=field-default_time]", "930");
+    w.click("[data-testid=save-venue]");
+    w.wait_text("[data-testid=notes]", "Ort „St. Anna“ angelegt.");
+    let row = w.text("[data-testid=\"venue-St. Anna\"]");
+    assert!(
+        row.contains("Nordtal") && row.contains("25,00") && row.contains("09:30"),
+        "{row}"
+    );
+    w.screenshot("c4-catalog");
+
+    // a duplicate name is marked at the field
+    w.click("[data-testid=new-venue]");
+    w.fill("[data-testid=field-name]", "Eidenberg");
+    w.click("[data-testid=save-venue]");
+    w.wait_text("#name-help", "bereits einen Ort");
+    w.click("[data-testid=nav-catalog]");
+
+    // payers: a cycle is refused
+    w.click("[data-testid=payer-Eidenberg] [data-testid=edit-payer]");
+    w.wait_text("h2", "Zahler „Eidenberg“");
+    let script = "const s = document.querySelector('[data-testid=field-parent_id]'); \
+                  const o = [...s.options].find(o => o.text === 'Nordtal'); s.value = o.value; \
+                  s.dispatchEvent(new Event('change', { bubbles: true })); return true;";
+    w.script(script, &[]);
+    w.click("[data-testid=save-payer]");
+    w.wait_text("[data-testid=notes]", "Zahler „Eidenberg“ gespeichert.");
+    w.click("[data-testid=payer-Nordtal] [data-testid=edit-payer]");
+    let script = "const s = document.querySelector('[data-testid=field-parent_id]'); \
+                  const o = [...s.options].find(o => o.text === 'Eidenberg'); s.value = o.value; \
+                  s.dispatchEvent(new Event('change', { bubbles: true })); return true;";
+    w.script(script, &[]);
+    w.click("[data-testid=save-payer]");
+    w.wait_text("[data-testid=error-parent_id]", "Kreis");
+    w.click("[data-testid=nav-catalog]");
+
+    // a venue with services can't be deleted
+    w.click("[data-testid=venue-Eidenberg] [data-testid=edit-venue]");
+    w.click("[data-testid=delete-venue]");
+    w.wait_text("[data-testid=notes]", "kann nicht gelöscht werden");
+    w.close_window();
+}

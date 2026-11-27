@@ -6,4 +6,4 @@ import type { VenueOption } from "./VenueOption";
 /**
  * What the entry form needs: venues with defaults, payers, pre-filled values.
  */
-export type EntryContext = { venues: Array<VenueOption>, payers: Array<Choice>, defaults: ServiceFormDto, next_number: bigint, };
+export type EntryContext = { venues: Array<VenueOption>, payers: Array<Choice>, defaults: ServiceFormDto, next_number: number, };
