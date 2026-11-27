@@ -36,7 +36,7 @@ Decided 2026-11-26 unless marked open.
 | D7 | **Windows code signing** (otherwise SmartScreen warns "unbekannter Herausgeber"; a certificate costs money) and **automatic updates** (need a download location + signing key) | ✅ **No signing for now**, manual updates; revisit later | E |
 | D8 | **E-mail attachments:** best effort via `xdg-email` (Linux) and MAPI (Windows), with "Ordner öffnen" as fallback | ✅ **No attachments** – dropped entirely; `mailto:` with recipient, subject and body only | D |
 | D9 | **Personal data** (name, social security number, IBAN): per device as now, or per data set? | ✅ Per device, with an optional per-data-set override | C |
-| D10 | **License** for passing the program on (e.g. MIT, GPL-3.0) | ⏳ **Open** – to be discussed towards the end (before phase E) | E |
+| D10 | **License** for passing the program on (e.g. MIT, GPL-3.0) | ✅ **GPL-3.0-or-later** (decided 2026-11-27): `LICENSE`, all manifests, notices in the help page; all dependency licences are GPL-compatible (checked by cargo-deny). The diocese's form templates are not part of it and are not distributed (see E) | E |
 | D11 | **Product name** (the generic "Dienstbuch" is used by many fire-brigade logs) | ✅ **Dienstwerk** – free on PyPI, crates.io and GitHub; renamed everywhere incl. the data folder, old names still read (DESIGN.md §9.1). Official trade-mark registers (TMview, DPMA, see.ip) still to be checked by hand | – |
 
 ---

@@ -236,6 +236,7 @@
     Dienstwerk {info?.version ?? ""} (Schema {info?.schema_version ?? ""})
     {#if status?.device}· Gerät: {status.device}{/if}
     {#if status?.data_dir}· Datenordner: {status.data_dir}{/if}
-    {#if !wizard}· <button class="link" onclick={() => navigate("help")} data-testid="footer-help">Hilfe</button>{/if}
+    {#if !wizard}· <button class="link" onclick={() => navigate("help")} data-testid="footer-help">Hilfe</button>
+      · <button class="link" onclick={() => navigate("help", "ueber")} data-testid="footer-license">Lizenz: GPLv3</button>{/if}
   </small>
 </footer>
