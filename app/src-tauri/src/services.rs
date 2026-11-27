@@ -786,7 +786,7 @@ pub fn delete_payment(state: State<'_, AppState>, payment_id: String) -> ApiResu
                 store.transaction(|tx| -> Result<usize, ApiError> { Ok(payments::delete(tx, &payment_id)?) })?;
             Ok(Note::new(
                 "info",
-                format!("Zahlung gelöscht – {count} Dienst(e) wieder offen."),
+                format!("Zahlung gelöscht – {count} Dienst(e) gelten wieder als unbezahlt."),
             ))
         })
     }))

@@ -290,6 +290,14 @@ impl Session<'_> {
         self.post(&format!("/element/{element}/value"), &json!({"text": text}));
     }
 
+    /// The full text content of an element (WebDriver's text leaves out cut-off cells, e.g. with ellipsis).
+    fn content(&self, selector: &str) -> String {
+        self.find(selector);
+        let script = "return document.querySelector(arguments[0]).textContent;";
+        let value = self.post("/execute/sync", &json!({"script": script, "args": [selector]}));
+        value.and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
+    }
+
     /// Run JavaScript in the window (e.g. to choose an option of a select).
     fn script(&self, script: &str, args: &[Value]) {
         self.post("/execute/sync", &json!({"script": script, "args": args}));
@@ -787,4 +795,101 @@ fn places_and_payers() {
     w.click("[data-testid=delete-venue]");
     w.wait_text("[data-testid=notes]", "kann nicht gelöscht werden");
     w.close_window();
+}
+
+/// Personal data for the form (made up).
+fn write_profile(home: &Home) {
+    let config = home.path().join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("profile.toml"),
+        "surname = \"Muster\"\ngiven_name = \"Maria\"\nsvnr = \"1237010180\"\nbirth_date = \"01.01.1980\"\n\
+         address = \"Hauptstraße 1, 4000 Musterort\"\niban = \"AT61 1904 3002 3457 3201\"\npayment_method = \"transfer\"\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn requests_and_payments() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    write_profile(&home);
+    let driver = Driver::start(&home, 4570);
+    let w = driver.session();
+
+    // two services of Q3/2026 (over, so the quarterly form is suggested)
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [("6.9.2026", "Erntedank"), ("13.9.2026", "Jubiläum")] {
+        w.type_and_leave("[data-testid=field-date]", date);
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+    }
+
+    // select → preview → generate
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    let group = w.wait_text("[data-testid=select-group]", "Q3/2026");
+    assert!(group.contains("Quartalsformular"), "{group}");
+    // (WebDriver's text leaves out the cut-off table cells of the group)
+    let page = w.content("[data-testid=select-group]");
+    assert!(page.contains("Erntedank") && page.contains("Jubiläum"), "{page}");
+    w.fill("[data-testid=field-activity]", "Organist:in");
+    w.screenshot("c4-request-select");
+    w.click("[data-testid=preview]");
+    let form = w.wait_text("[data-testid=preview-form]", ".xlsx");
+    assert!(form.contains("Muster_Eidenberg_2026_Q3.xlsx"), "{form}");
+    w.click("[data-testid=generate]");
+    w.wait_text("[data-testid=created]", "Anforderung Nr. 2, Entwurf");
+    assert!(
+        home.path()
+            .join("Daten/requests/2026/Muster_Eidenberg_2026_Q3.xlsx")
+            .exists()
+    );
+
+    // the request: submit, take back, submit again
+    w.click("[data-testid=created] li button:nth-of-type(3)");
+    w.wait_text("[data-testid=request-title]", "Anforderung Nr. 2");
+    w.type_and_leave("[data-testid=field-submit_date]", "1.10.2026");
+    w.click("[data-testid=submit-request]");
+    w.wait_text("[data-testid=notes]", "als eingereicht markiert (01.10.2026)");
+    w.screenshot("c4-request");
+    w.click("[data-testid=unsubmit-request]");
+    w.wait_text("[data-testid=request-title]", "Entwurf");
+    w.click("[data-testid=submit-request]");
+    w.wait_text("[data-testid=request-title]", "eingereicht");
+
+    // the payment for it
+    w.click("[data-testid=nav-payments]");
+    w.click("[data-testid=new-payment]");
+    let groups = w.wait_text("main", "Anforderung Nr. 2");
+    assert!(groups.contains("Q3/2026"), "{groups}");
+    w.click("[data-testid=pick-2]");
+    w.click("[data-testid=pick-3]");
+    w.click("[data-testid=save-payment]");
+    w.wait_text("[data-testid=notes]", "Zahlung über 40,00 € für 2 Dienst(e) erfasst.");
+
+    // edit: another amount, then back to the sum; take a service out; delete
+    w.click("[data-testid=open-payment]");
+    w.wait_text("[data-testid=payment-title]", "über 40,00 €");
+    w.fill("[data-testid=field-amount]", "30");
+    w.click("[data-testid=save-payment]");
+    w.wait_text("[data-testid=mismatch]", "die Dienste ergeben 40,00 €");
+    w.screenshot("c4-payment");
+    w.click("[data-testid=match-amount]");
+    w.wait_text("[data-testid=notes]", "Betrag auf 40,00 € gesetzt");
+    w.click("[data-testid=unlink-3]");
+    w.wait_text("[data-testid=notes]", "aus der Zahlung entfernt");
+    w.click("[data-testid=delete-payment]");
+    w.click("[data-testid=confirm-delete-payment]");
+    w.wait_text(
+        "[data-testid=notes]",
+        "Zahlung gelöscht – 1 Dienst(e) gelten wieder als unbezahlt.",
+    );
+    w.close_window();
+
+    let list = home.cli_within(&["list", "--year", "2026"], Duration::from_secs(10));
+    assert!(list.contains("angefordert"), "{list}");
 }

@@ -11,6 +11,12 @@
   import Catalog from "./pages/Catalog.svelte";
   import PayerEdit from "./pages/PayerEdit.svelte";
   import VenueEdit from "./pages/VenueEdit.svelte";
+  import Requests from "./pages/Requests.svelte";
+  import RequestDetail from "./pages/RequestDetail.svelte";
+  import RequestNew from "./pages/RequestNew.svelte";
+  import Payments from "./pages/Payments.svelte";
+  import PaymentNew from "./pages/PaymentNew.svelte";
+  import PaymentEdit from "./pages/PaymentEdit.svelte";
   import Notes from "./components/Notes.svelte";
   import { addNote } from "./lib/notes.svelte";
 
@@ -61,6 +67,10 @@
         {#if status.state === "ready"}
           <li><button class="link" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
             onclick={() => navigate("services")} data-testid="nav-services">Dienste</button></li>
+          <li><button class="link" aria-current={route.page.startsWith("request") ? "page" : undefined}
+            onclick={() => navigate("requests")} data-testid="nav-requests">Anforderungen</button></li>
+          <li><button class="link" aria-current={route.page.startsWith("payment") ? "page" : undefined}
+            onclick={() => navigate("payments")} data-testid="nav-payments">Zahlungen</button></li>
           <li><button class="link" aria-current={["catalog", "venue", "payer"].includes(route.page) ? "page" : undefined}
             onclick={() => navigate("catalog")} data-testid="nav-catalog">Orte &amp; Zahler</button></li>
         {/if}
@@ -118,6 +128,18 @@
         <VenueEdit id={route.id} onchanged={refresh} />
       {:else if route.page === "payer" && route.id}
         <PayerEdit id={route.id} />
+      {:else if route.page === "requests"}
+        <Requests />
+      {:else if route.page === "request" && route.id}
+        <RequestDetail id={route.id} onchanged={refresh} />
+      {:else if route.page === "request-new"}
+        <RequestNew quarter={route.id} onchanged={refresh} />
+      {:else if route.page === "payments"}
+        <Payments />
+      {:else if route.page === "payment" && route.id}
+        <PaymentEdit id={route.id} onchanged={refresh} />
+      {:else if route.page === "payment-new"}
+        <PaymentNew requestId={route.id} onchanged={refresh} />
       {:else}
         <Services onchanged={refresh} />
       {/if}

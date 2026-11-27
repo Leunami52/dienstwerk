@@ -3,6 +3,26 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ApiError } from "./generated/ApiError";
 import type { AppInfo } from "./generated/AppInfo";
 import type { DatasetInfo } from "./generated/DatasetInfo";
+import type { RequestRow } from "./generated/RequestRow";
+import type { RequestList } from "./generated/RequestList";
+import type { RequestItem } from "./generated/RequestItem";
+import type { RequestDetail } from "./generated/RequestDetail";
+import type { SelectionQuery } from "./generated/SelectionQuery";
+import type { SelectionGroup } from "./generated/SelectionGroup";
+import type { BlockedService } from "./generated/BlockedService";
+import type { FormOptionsDto } from "./generated/FormOptionsDto";
+import type { Selection } from "./generated/Selection";
+import type { NewRequests } from "./generated/NewRequests";
+import type { PreviewForm } from "./generated/PreviewForm";
+import type { Preview } from "./generated/Preview";
+import type { CreatedForm } from "./generated/CreatedForm";
+import type { PaymentRow } from "./generated/PaymentRow";
+import type { PaymentList } from "./generated/PaymentList";
+import type { CandidateGroup } from "./generated/CandidateGroup";
+import type { NewPaymentContext } from "./generated/NewPaymentContext";
+import type { PaymentForm } from "./generated/PaymentForm";
+import type { PaymentDetail } from "./generated/PaymentDetail";
+import type { AddFilter } from "./generated/AddFilter";
 import type { Catalog } from "./generated/Catalog";
 import type { PayerFormDto } from "./generated/PayerFormDto";
 import type { PayerItem } from "./generated/PayerItem";
@@ -32,6 +52,9 @@ import type { WizardInfo } from "./generated/WizardInfo";
 export type {
   Choice, EntryContext, LimitDialog, LimitService, Note, PaidToday, SaveResult, ServiceDetail, ServiceFilter,
   ServiceFormDto, ServiceList, ServiceRow, TrashRow, VenueOption,
+};
+export type {
+  RequestRow, RequestList, RequestItem, RequestDetail, SelectionQuery, SelectionGroup, BlockedService, FormOptionsDto, Selection, NewRequests, PreviewForm, Preview, CreatedForm, PaymentRow, PaymentList, CandidateGroup, NewPaymentContext, PaymentForm, PaymentDetail, AddFilter,
 };
 export type { Catalog, PayerFormDto, PayerItem, VenueFormDto, VenueItem };
 export type { AppInfo, DatasetInfo, FolderState, ImportReport, ProfileForm, ProfileSaved, Status, WizardInfo };
@@ -98,6 +121,28 @@ export const api = {
   deleteVenue: (id: string) => invoke<Note>("delete_venue", { id }),
   savePayer: (form: PayerFormDto, id: string | null) => invoke<Note>("save_payer", { form, id }),
   deletePayer: (id: string) => invoke<Note>("delete_payer", { id }),
+  listRequests: (status: string) => invoke<RequestList>("list_requests", { status }),
+  requestDetail: (id: string) => invoke<RequestDetail>("request_detail", { id }),
+  submitRequest: (id: string, date: string) => invoke<Note>("submit_request", { id, date }),
+  unsubmitRequest: (id: string) => invoke<Note>("unsubmit_request", { id }),
+  voidRequest: (id: string) => invoke<Note>("void_request", { id }),
+  regenerateRequest: (id: string) => invoke<Note>("regenerate_request", { id }),
+  requestSelection: (query: SelectionQuery) => invoke<Selection>("request_selection", { query }),
+  requestPreview: (req: NewRequests) => invoke<Preview>("request_preview", { req }),
+  generateRequests: (req: NewRequests) => invoke<CreatedForm[]>("generate_requests", { req }),
+  markManual: (req: NewRequests) => invoke<Note>("mark_manual", { req }),
+  resolveDayLimit: (date: string, payerId: string | null, action: string) =>
+    invoke<Note>("resolve_day_limit", { date, payerId, action }),
+  listPayments: () => invoke<PaymentList>("list_payments"),
+  paymentCandidates: (includeOpen: boolean, payerId: string) =>
+    invoke<NewPaymentContext>("payment_candidates", { includeOpen, payerId }),
+  createPayment: (serviceIds: string[], form: PaymentForm) => invoke<Note[]>("create_payment", { serviceIds, form }),
+  paymentDetail: (id: string, filter: AddFilter) => invoke<PaymentDetail>("payment_detail", { id, filter }),
+  updatePayment: (id: string, form: PaymentForm) => invoke<Note[]>("update_payment", { id, form }),
+  addToPayment: (id: string, serviceIds: string[], allowMove: boolean) =>
+    invoke<Note[]>("add_to_payment", { id, serviceIds, allowMove }),
+  matchPaymentAmount: (id: string) => invoke<Note>("match_payment_amount", { id }),
+  unlinkFromPayment: (id: string, serviceId: string) => invoke<Note>("unlink_from_payment", { id, serviceId }),
   importCsv: (args: { services: string; venues: string | null; autoVenues: boolean; run: boolean }) =>
     invoke<ImportReport>("import_csv_files", args),
 };
