@@ -16,3 +16,6 @@ node_modules/
 /app/dist/
 /app/src-tauri/gen/
 /app/e2e/screenshots/
+
+# The owner's own notes (e.g. the original requirements) – kept locally, never published
+/INIT.md
