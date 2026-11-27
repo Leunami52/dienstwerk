@@ -55,7 +55,7 @@ conn.commit()
 
 /// Run a Python script of `tests/interop` with the project's environment; returns its JSON output.
 pub fn python_script(script: &str, args: &[&std::ffi::OsStr]) -> serde_json::Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/interop").join(script);
+    let path = repo().join("crates/dienstwerk-core/tests/interop").join(script);
     let out = Command::new("uv")
         .args(["run", "--quiet", "--project"])
         .arg(repo())

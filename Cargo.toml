@@ -38,3 +38,7 @@ must_use_candidate = "allow"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Tests decode images, render PDFs and run SQLite: optimised dependencies keep them fast in debug builds.
+[profile.dev.package."*"]
+opt-level = 2

@@ -6,6 +6,8 @@
   decode <texts file>                             – payloads (canonical) and problems from QR texts, one per line
   create <db> <data dir> <kind>                   – create a check-out (with PDF), commit
   restore <db> <overwrite 0|1> <payload file>…    – plan and apply a restore, commit; prints the plan
+  read <file>…                                    – payloads (canonical), problems and sources read from files
+  scan <pdf> <output folder> <dpi>                – render the pages as greyscale PNGs (like a scan), print paths
 """
 
 import json
@@ -14,7 +16,7 @@ from pathlib import Path
 
 from dienstwerk.db.connection import connect
 from dienstwerk.domain import checkouts, restore
-from dienstwerk.io.checkout_codec import decode_qr_texts, encode_qr_texts
+from dienstwerk.io.checkout_codec import decode_qr_texts, encode_qr_texts, read_files
 
 command, args = sys.argv[1], sys.argv[2:]
 if command == "snapshots":
@@ -49,6 +51,21 @@ elif command == "restore":
            "differences": [d.text for d in plan.differences], "add_payers": plan.add_payers,
            "add_venues": plan.add_venues, "add_requests": plan.add_requests, "add_payments": plan.add_payments,
            "add_services": plan.add_services}
+elif command == "read":
+    decoded = read_files([Path(p) for p in args])
+    out = {"payloads": [checkouts.canonical(p) for p in decoded.payloads], "problems": decoded.problems,
+           "sources": decoded.sources}
+elif command == "scan":
+    import pypdfium2
+
+    pdf = pypdfium2.PdfDocument(args[0])
+    paths = []
+    for i, page in enumerate(pdf):
+        path = Path(args[1]) / f"py-scan{i}.png"
+        page.render(scale=float(args[2]) / 72).to_pil().convert("L").save(path)
+        paths.append(str(path))
+    pdf.close()
+    out = {"pages": paths}
 else:
     raise SystemExit(f"unknown command {command}")
 print(json.dumps(out, ensure_ascii=False))
