@@ -7,3 +7,14 @@ footer.container { padding-block: .5rem; }
 .center-note { max-width: 40rem; margin: 3rem auto; }
 /* input + button in one row (folder and file pickers) */
 [role="group"] > button { width: auto; white-space: nowrap; flex: 0 0 auto; }
+/* header: brand as a button, test data clearly marked */
+header .brand { color: inherit; text-decoration: none; margin: 0; }
+header button.link { margin: 0; }
+/* the stripes reach the window edges while the content stays in the page column */
+header.test-data {
+  border-image: repeating-linear-gradient(-45deg, #c2410c 0 14px, #ea580c 14px 28px) fill 0 / / 0 100vw;
+  color: #fff;
+}
+header.test-data button.link, header.test-data .brand { color: #fff; }
+.badge-test { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 600; }
+header.test-data .badge-test { background: #fff; color: #9a3412; }

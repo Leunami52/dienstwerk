@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use dienstwerk_core::config;
+use dienstwerk_core::datasets::MAIN_KEY;
 use dienstwerk_core::io::csv_import::{ImportReport as CoreReport, import_csv};
 use dienstwerk_core::profile::{self, Profile, ProfileInput};
 use dienstwerk_core::setup::{self, FolderKind, InitError, InitOutcome, InitRequest};
@@ -59,7 +60,7 @@ pub enum FolderState {
 }
 
 /// `~/x` expanded and made absolute.
-fn resolve(path: &str) -> PathBuf {
+pub fn resolve(path: &str) -> PathBuf {
     let path = config::expand_user(Path::new(path.trim()));
     std::fs::canonicalize(&path).unwrap_or_else(|_| std::path::absolute(&path).unwrap_or(path))
 }
@@ -99,6 +100,7 @@ pub fn setup_data_set(
             new,
             device_name: (!name.is_empty()).then_some(name),
             replace_local,
+            state_dir: None,
         };
         state.close();
         match setup::init(&request) {
@@ -107,11 +109,12 @@ pub fn setup_data_set(
                     store.open()?;
                 }
                 log::info!("Datenbestand eingerichtet ({outcome:?}): {}", data_dir.display());
-                *state.lock() = Session { store: Ok(store) };
+                // the list of data sets follows config.toml for the main data set
+                *state.lock() = Session::with(store, MAIN_KEY);
                 status_of(state)
             }
             Err((error, _messages)) => {
-                *state.lock() = Session::open_configured();
+                *state.lock() = Session::open_recent();
                 let code = match error {
                     InitError::LocalMismatch => "local_mismatch",
                     InitError::DatasetExists(_) => "dataset_exists",

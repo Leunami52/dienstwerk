@@ -554,3 +554,82 @@ fn wizard_opens_an_existing_data_set() {
     let status = home.cli_within(&["status"], Duration::from_secs(10));
     assert!(status.contains("Gerät:            Laptop"), "{status}");
 }
+
+#[test]
+fn several_data_sets_test_data_marked_most_recent_opens() {
+    if !enabled() {
+        return;
+    }
+    let home = Home::new();
+    home.cli(&["init", "Daten", "--new", "--device-name", "Laptop"]);
+    let templates = repo().join("csv-templates");
+    home.cli(&[
+        "import",
+        templates.join("services.csv").to_str().unwrap(),
+        "--venues",
+        templates.join("venues.csv").to_str().unwrap(),
+    ]);
+    let driver = Driver::start(&home, 4540);
+
+    // the main data set opens; a test data set is added
+    let window = driver.session();
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
+    window.click("[data-testid=nav-datasets]");
+    assert!(window.text("[data-testid=datasets]").contains("Hauptdatenbestand"));
+    window.click("[data-testid=add-dataset]");
+    window.click("[data-testid=choose-new]");
+    window.fill("[data-testid=field-path]", home.path().join("Test").to_str().unwrap());
+    window.fill("[data-testid=field-label]", "Spielwiese");
+    window.click("[data-testid=test-data]");
+    window.click("[data-testid=setup]");
+    window.click("[data-testid=skip-import]");
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
+    assert_eq!(
+        window.text("[data-testid=welcome] p"),
+        "Datenbestand geöffnet: 0 Dienste."
+    );
+    assert_eq!(window.text("[data-testid=test-badge]"), "Testdaten");
+    window.screenshot("c3-test-data");
+
+    // back to the main data set
+    window.click("[data-testid=nav-datasets]");
+    window.wait_text("[data-testid=datasets]", "Spielwiese");
+    window.screenshot("c3-list");
+    window.click("[data-testid=dataset-Daten] [data-testid=open-dataset]");
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
+    assert_eq!(
+        window.text("[data-testid=welcome] p"),
+        "Datenbestand geöffnet: 1 Dienste."
+    );
+    window.close_window();
+
+    // the most recently used one opens on the next start
+    let window = driver.session();
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Daten");
+    window.click("[data-testid=nav-datasets]");
+    window.click("[data-testid=dataset-Spielwiese] [data-testid=open-dataset]");
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
+    window.close_window();
+    let window = driver.session();
+    assert_eq!(window.text("[data-testid=welcome] h2"), "Spielwiese");
+    let key_dirs: Vec<_> = std::fs::read_dir(home.path().join("state/datasets")).unwrap().collect();
+    assert_eq!(key_dirs.len(), 1, "own local folder for the further data set");
+
+    // removing it from the list keeps its folder
+    window.click("[data-testid=nav-datasets]");
+    window.click("[data-testid=dataset-Daten] [data-testid=open-dataset]");
+    window.click("[data-testid=nav-datasets]");
+    window.click("[data-testid=dataset-Spielwiese] [data-testid=remove-dataset]");
+    window.click("[data-testid=confirm-remove]");
+    let list = window.text("[data-testid=datasets]");
+    assert!(!list.contains("Spielwiese") && list.contains("Daten"), "{list}");
+    assert!(home.path().join("Test/dienstwerk.sqlite").exists());
+    window.close_window();
+
+    // 1.x and the command line still use the main data set
+    let status = home.cli_within(&["status"], Duration::from_secs(10));
+    assert!(
+        status.contains(&home.path().join("Daten").display().to_string()),
+        "{status}"
+    );
+}

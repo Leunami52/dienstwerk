@@ -4,6 +4,7 @@
 //! to the front; everything is logged to a file; failures show a message instead of the window disappearing.
 
 mod api;
+mod datasets;
 mod error;
 mod session;
 mod wizard;
@@ -54,7 +55,7 @@ pub fn run() {
         .setup(|app| {
             log::info!("Dienstwerk {} startet", dienstwerk_core::VERSION);
             let state = app.state::<AppState>();
-            *state.lock() = Session::open_configured();
+            *state.lock() = Session::open_recent();
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -73,6 +74,11 @@ pub fn run() {
             wizard::get_profile,
             wizard::save_profile,
             wizard::import_csv_files,
+            datasets::list_datasets,
+            datasets::switch_dataset,
+            datasets::add_dataset,
+            datasets::update_dataset,
+            datasets::remove_dataset,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
