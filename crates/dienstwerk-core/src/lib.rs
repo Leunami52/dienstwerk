@@ -5,6 +5,7 @@
 //! uses them, so both always agree.
 
 pub mod config;
+pub mod datasets;
 pub mod db;
 pub mod domain;
 pub mod forms;

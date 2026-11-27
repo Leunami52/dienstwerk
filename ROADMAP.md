@@ -282,10 +282,20 @@ alternative.**
       data set found), takes typed paths as well as the folder picker, marks wrong fields, checks the CSV files
       before importing (all or nothing, backup first). End-to-end tests: a new data set with personal data
       (including a wrong IBAN) and CSV import; opening a data set created by another device.
-- [ ] **C3 Several data sets**: list of known data sets with "zuletzt verwendet"; the most recent one opens
+- [x] **C3 Several data sets**: list of known data sets with "zuletzt verwendet"; the most recent one opens
       automatically; switch, add, remove from the list (data stays on disk); a clearly marked test data set
       (coloured window bar). Local state is kept **per data set** (today there's only one working copy; it moves to
       `…/datasets/<id>/`, migrated automatically).
+      *As built:* `core::datasets` keeps the list in `datasets.toml` (configuration folder, 2.0 only). Deviation
+      for compatibility: the **main** data set – the one `config.toml` points to, used by 1.x and the command
+      line – keeps its local copy directly in the state folder, so 1.x keeps working on the same computer; only
+      further data sets get `…/datasets/<key>/`. The "migration" is therefore just creating the list from
+      `config.toml` (the main entry always follows it). The device identity is shared by all data sets. The
+      window: data-set switch in the header, page "Datenbestände" (open, rename, test mark, remove from the
+      list with confirmation – not the main or the open one; the folder stays), adding through the wizard (name,
+      test mark, optional CSV import), test data with a striped orange header and a badge, a data set that
+      fails to open names itself and offers switching. End-to-end test: add a test data set, switch, the most
+      recently used opens on the next start, remove it (folder stays), 1.x configuration unchanged.
 - [ ] **C4 All screens** with feature parity to 1.2: services, entry dialog, requests (all three forms), payments,
       overview, check-outs, import/restore, places & payers, settings, personal data, sync status, trash.
 - [ ] **C5 Themes**: light / dark / automatic (follows the system), switch in the settings, per device.

@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import { api, type AppInfo, type Status } from "./lib/api";
   import { dismissErrors, errors, reportError } from "./lib/errors.svelte";
+  import { navigate, route } from "./lib/router.svelte";
   import Wizard from "./components/Wizard.svelte";
+  import Datasets from "./pages/Datasets.svelte";
 
   let info = $state<AppInfo | null>(null);
   let status = $state<Status | null>(null);
@@ -10,25 +12,25 @@
   // shown on the first start, and kept until its last step even after the data set exists
   let wizard = $state(false);
 
-  async function refresh(): Promise<void> {
-    try {
-      status = await api.status();
-      notes = [...notes, ...status.messages];
-      if (status.state === "not_configured") wizard = true;
-    } catch (e) {
-      reportError(e);
-    }
-  }
+  const testData = $derived(status?.dataset?.test ?? false);
 
   function takeStatus(next: Status): void {
     status = next;
     notes = [...notes, ...next.messages];
   }
 
+  async function refresh(): Promise<void> {
+    try {
+      takeStatus(await api.status());
+      if (status?.state === "not_configured") wizard = true;
+    } catch (e) {
+      reportError(e);
+    }
+  }
+
   async function syncNow(): Promise<void> {
     try {
-      status = await api.syncNow();
-      notes = [...notes, ...status.messages];
+      takeStatus(await api.syncNow());
     } catch (e) {
       reportError(e);
     }
@@ -40,9 +42,22 @@
   });
 </script>
 
-<header class="container">
+<header class="container" class:test-data={testData}>
   <nav>
-    <ul><li><strong class="brand">Dienstwerk</strong></li></ul>
+    <ul>
+      <li><button class="link brand" onclick={() => navigate("home")}><strong>Dienstwerk</strong></button></li>
+      {#if testData}<li><span class="badge badge-test" data-testid="test-badge">Testdaten</span></li>{/if}
+    </ul>
+    {#if !wizard && status && status.state !== "not_configured"}
+      <ul>
+        <li>
+          <button class="link" aria-current={route.page === "datasets" ? "page" : undefined}
+            onclick={() => navigate("datasets")} data-testid="nav-datasets">
+            Datenbestand: {status.dataset?.label ?? "–"} ▾
+          </button>
+        </li>
+      </ul>
+    {/if}
   </nav>
 </header>
 
@@ -55,6 +70,8 @@
 
   {#if wizard}
     <Wizard onstatus={takeStatus} onfinish={(s) => { takeStatus(s); wizard = false; }} />
+  {:else if route.page === "datasets" && status && status.state !== "not_configured"}
+    <Datasets {status} onstatus={takeStatus} />
   {:else if status?.state === "ready"}
     {#if status.read_only}
       <div class="banner banner-error" role="alert">
@@ -81,13 +98,14 @@
       </div>
     {/each}
     <article class="center-note" data-testid="welcome">
-      <h2>Willkommen</h2>
+      <h2>{status.dataset?.label ?? "Willkommen"}</h2>
       <p>Datenbestand geöffnet: {status.services} Dienste.</p>
       <p class="muted">Die übrigen Seiten folgen in den nächsten Schritten.</p>
     </article>
   {:else if status?.state === "failed"}
     <div class="banner banner-error" role="alert" data-testid="open-failed">
-      Der Datenbestand konnte nicht geöffnet werden: {status.error}
+      Der Datenbestand {status.dataset ? `„${status.dataset.label}“ ` : ""}konnte nicht geöffnet werden: {status.error}
+      <button class="link" onclick={() => navigate("datasets")}>Anderen Datenbestand öffnen</button>
     </div>
   {:else}
     <p aria-busy="true">Wird geöffnet …</p>

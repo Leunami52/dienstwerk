@@ -6,10 +6,13 @@
   import Field from "./Field.svelte";
 
   interface Props {
+    /** `first`: the first start; `add`: a further data set from the data-sets page. */
+    mode?: "first" | "add";
     onfinish: (status: Status) => void;
     onstatus: (status: Status) => void;
+    oncancel?: () => void;
   }
-  let { onfinish, onstatus }: Props = $props();
+  let { mode = "first", onfinish, onstatus, oncancel }: Props = $props();
 
   type Step = "choice" | "folder" | "profile" | "import";
   let step = $state<Step>("choice");
@@ -22,6 +25,8 @@
   let deviceName = $state("");
   let folder = $state<FolderState>("missing");
   let replaceLocal = $state(false);
+  let label = $state("");
+  let testData = $state(false);
   let localMismatch = $state(false);
   let setupError = $state("");
   let busy = $state(false);
@@ -55,7 +60,7 @@
 
   function choose(newDataSet: boolean): void {
     isNew = newDataSet;
-    path = newDataSet ? suggested : "";
+    path = newDataSet && mode === "first" ? suggested : "";
     setupError = "";
     localMismatch = false;
     step = "folder";
@@ -95,9 +100,15 @@
     busy = true;
     setupError = "";
     try {
-      status = await api.setupDataSet({ path, isNew, deviceName, replaceLocal });
-      onstatus(status);
-      step = "profile";
+      if (mode === "add") {
+        status = await api.addDataset({ path, isNew, label, test: testData, replaceLocal });
+        onstatus(status);
+        step = "import"; // personal data belong to the device and are already set
+      } else {
+        status = await api.setupDataSet({ path, isNew, deviceName, replaceLocal });
+        onstatus(status);
+        step = "profile";
+      }
     } catch (e) {
       const err = apiError(e);
       localMismatch = err.code === "local_mismatch";
@@ -148,8 +159,13 @@
 
 <section class="wizard" data-testid="wizard">
   {#if step === "choice"}
-    <h2>Willkommen bei Dienstwerk</h2>
-    <p>Auf diesem Gerät ist noch kein Datenbestand eingerichtet. Wie möchtest du beginnen?</p>
+    {#if mode === "add"}
+      <h2>Datenbestand hinzufügen</h2>
+      <p>Einen weiteren Datenbestand anlegen oder öffnen – zum Beispiel zum Ausprobieren.</p>
+    {:else}
+      <h2>Willkommen bei Dienstwerk</h2>
+      <p>Auf diesem Gerät ist noch kein Datenbestand eingerichtet. Wie möchtest du beginnen?</p>
+    {/if}
     <div class="grid">
       <article>
         <h3>Neu beginnen</h3>
@@ -163,6 +179,9 @@
         <button class="secondary" data-testid="choose-open" onclick={() => choose(false)}>Bestehenden öffnen</button>
       </article>
     </div>
+    {#if oncancel}
+      <button class="secondary outline" onclick={oncancel}>Abbrechen</button>
+    {/if}
   {:else if step === "folder"}
     <h2>{isNew ? "Neuen Datenbestand anlegen" : "Bestehenden Datenbestand öffnen"}</h2>
     <p class="muted">
@@ -182,8 +201,17 @@
       {#if folderHint}
         <small class={folderHint.kind === "error" ? "error field-hint" : "field-hint"} data-testid="folder-hint">{folderHint.text}</small>
       {/if}
-      <Field label="Name dieses Geräts" name="device_name" bind:value={deviceName}
-        hint="Erscheint bei Änderungen und Zusammenführungen, z. B. „Laptop“ oder „Büro“." />
+      {#if mode === "add"}
+        <Field label="Name des Datenbestands" name="label" bind:value={label}
+          hint="Leer = Name des Ordners, z. B. „Orgeldienste“ oder „Test“." />
+        <label>
+          <input type="checkbox" bind:checked={testData} data-testid="test-data" />
+          Testdaten – zum Ausprobieren; das Fenster ist dann deutlich farbig markiert
+        </label>
+      {:else}
+        <Field label="Name dieses Geräts" name="device_name" bind:value={deviceName}
+          hint="Erscheint bei Änderungen und Zusammenführungen, z. B. „Laptop“ oder „Büro“." />
+      {/if}
       {#if setupError}
         <div class="banner banner-error" role="alert" data-testid="setup-error">{setupError}</div>
       {/if}

@@ -230,6 +230,7 @@ fn cmd_init(data_dir: &Path, new: bool, device_name: Option<&str>, force: bool) 
         new,
         device_name,
         replace_local: force,
+        state_dir: None,
     };
     match setup::init(&request) {
         Ok((mut store, outcome)) => {

@@ -8,8 +8,10 @@ use serde::Serialize;
 use tauri::State;
 use ts_rs::TS;
 
+use crate::datasets::{self, DatasetInfo};
 use crate::error::{ApiResult, guarded};
 use crate::session::{AppState, Closed};
+use dienstwerk_core::datasets::Registry;
 
 /// Program and device facts for the footer and the About box.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -53,12 +55,18 @@ pub struct Status {
     pub read_only: bool,
     pub merge_notices: u32,
     pub services: u32,
+    /// The open data set (name, test mark …).
+    pub dataset: Option<DatasetInfo>,
     /// Notes collected since the last call (e.g. about merges), German.
     pub messages: Vec<String>,
 }
 
 pub fn status_of(state: &AppState) -> ApiResult<Status> {
     let mut session = state.lock();
+    let dataset = session
+        .key
+        .as_deref()
+        .and_then(|k| Registry::load().ok().and_then(|r| r.get(k).map(datasets::info)));
     let store = match &mut session.store {
         Ok(store) => store,
         Err(closed) => {
@@ -76,6 +84,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
                 read_only: false,
                 merge_notices: 0,
                 services: 0,
+                dataset,
                 messages: Vec::new(),
             });
         }
@@ -95,6 +104,7 @@ pub fn status_of(state: &AppState) -> ApiResult<Status> {
         read_only: store.read_only,
         merge_notices,
         services,
+        dataset,
         // the "data folder unreachable" notice is already a permanent banner
         messages: std::mem::take(&mut store.messages)
             .into_iter()

@@ -47,13 +47,18 @@ pub struct InitRequest<'a> {
     pub device_name: Option<&'a str>,
     /// Back up and replace a local data set that belongs to another folder.
     pub replace_local: bool,
+    /// Local folder of a further data set (desktop app); `None` = the main data set, which 1.x knows too: local
+    /// copy in the state folder, and the configuration points to it.
+    pub state_dir: Option<&'a Path>,
 }
 
 /// Set up this device; on success the configuration points to the folder and the store is returned open.
 /// Notes of the store (German) are in `store.messages` – also on failure they're returned with the error.
 pub fn init(req: &InitRequest<'_>) -> Result<(Store, InitOutcome), (InitError, Vec<String>)> {
-    let state_dir = config::state_dir().map_err(|e| (e.into(), Vec::new()))?;
-    let device = config::load_or_create_device(&state_dir, req.device_name).map_err(|e| (e.into(), Vec::new()))?;
+    let root = config::state_dir().map_err(|e| (e.into(), Vec::new()))?;
+    // the device identity belongs to the computer, shared by all data sets
+    let device = config::load_or_create_device(&root, req.device_name).map_err(|e| (e.into(), Vec::new()))?;
+    let state_dir = req.state_dir.map_or(root, Path::to_path_buf);
     let mut store = Store::new(req.data_dir, state_dir, device).map_err(|e| (e.into(), Vec::new()))?;
     match init_store(&mut store, req) {
         Ok(outcome) => Ok((store, outcome)),
@@ -63,6 +68,9 @@ pub fn init(req: &InitRequest<'_>) -> Result<(Store, InitOutcome), (InitError, V
 
 fn init_store(store: &mut Store, req: &InitRequest<'_>) -> Result<InitOutcome, InitError> {
     let save_config = || {
+        if req.state_dir.is_some() {
+            return Ok(()); // a further data set: the list of data sets records it, not the 1.x configuration
+        }
         config::save_config(&Config {
             data_dir: Some(req.data_dir.to_path_buf()),
             ..Config::default()
