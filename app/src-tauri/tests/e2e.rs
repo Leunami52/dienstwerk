@@ -391,7 +391,11 @@ fn first_start_without_data_set() {
             .text("[data-testid=wizard]")
             .contains("noch kein Datenbestand eingerichtet")
     );
-    assert!(window.text("footer").starts_with("Dienstwerk 2.0"));
+    assert!(
+        window
+            .text("footer")
+            .starts_with(concat!("Dienstwerk ", env!("CARGO_PKG_VERSION")))
+    );
     window.screenshot("c2-wizard-start");
     // an unexpected failure is shown in the window, not swallowed
     let script = "window.__TAURI_INTERNALS__.invoke('gibt_es_nicht'); return true;";
