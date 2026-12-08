@@ -230,6 +230,7 @@ impl ServiceFilter {
 /// A service in the list.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct ServiceRow {
     pub id: String,
     #[ts(type = "number")]
@@ -255,11 +256,18 @@ pub struct ServiceRow {
     pub requested_on: String,
     pub payment_id: Option<String>,
     pub paid_on: String,
+    /// Not held yet.
+    pub ahead: bool,
+    /// Recorded as paid, but the payment is still to come.
+    pub payment_ahead: bool,
 }
 
 pub fn row(r: &ServiceView) -> ServiceRow {
     let weekday: String = rules::weekday_name(r.date).chars().take(2).collect();
+    let today = Date::today();
     ServiceRow {
+        ahead: r.date > today,
+        payment_ahead: r.paid_on.is_some_and(|d| d > today),
         id: r.id.clone(),
         number: r.number,
         date: r.date.iso(),
@@ -532,6 +540,8 @@ pub struct RequestRef {
     pub status: String,
     pub submitted_on: String,
     pub amount: String,
+    /// Made in advance: its time frame hasn't passed yet.
+    pub ahead: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -542,6 +552,8 @@ pub struct PaymentRef {
     pub amount: String,
     pub method: String,
     pub reference: String,
+    /// Recorded in advance: the payment or one of its services is still to come.
+    pub ahead: bool,
 }
 
 /// A service for the edit page.
@@ -555,6 +567,8 @@ pub struct ServiceDetail {
     pub status: String,
     pub status_label: String,
     pub deleted: bool,
+    /// Not held yet.
+    pub ahead: bool,
     pub date_label: String,
     pub venues: Vec<VenueOption>,
     pub payers: Vec<Choice>,
@@ -595,6 +609,8 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                 .query_row("SELECT status FROM v_service WHERE id = ?1", [&id], |r| r.get(0))
                 .optional()?
                 .unwrap_or(ServiceStatus::Open);
+            let requests_ahead = dienstwerk_core::domain::requests::ahead(&conn, Date::today())?;
+            let payments_ahead = payments::ahead(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.number, r.form_type, r.period, r.part, r.parts, r.seq, r.status, r.submitted_on, i.amount_cents \
                  FROM request_item i JOIN pay_request r ON r.id = i.request_id \
@@ -606,8 +622,10 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                     let period: String = q.get(3)?;
                     let status: dienstwerk_core::types::RequestStatus = q.get(7)?;
                     let submitted: Option<Date> = q.get(8)?;
+                    let id: String = q.get(0)?;
                     Ok(RequestRef {
-                        id: q.get(0)?,
+                        ahead: requests_ahead.contains(&id),
+                        id,
                         number: q.get(1)?,
                         label: dienstwerk_core::domain::requests::period_label(form_type, &period, q.get(4)?, q.get(5)?, q.get(6)?),
                         status: request_status_label(status).to_owned(),
@@ -630,6 +648,7 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                                 amount: p.get::<_, Cents>(2)?.to_string(),
                                 method: payments::method_label(method).to_owned(),
                                 reference: p.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                                ahead: payments_ahead.contains(pid),
                             })
                         },
                     )
@@ -652,6 +671,7 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                 status: status.as_str().to_owned(),
                 status_label: status_label(status).to_owned(),
                 deleted: r.8.is_some(),
+                ahead: r.1 > Date::today(),
                 date_label: day_label(r.1),
                 venues: venue_options(&conn, Some(&r.3))?,
                 payers: payer_options(&conn, Some(&r.4))?,

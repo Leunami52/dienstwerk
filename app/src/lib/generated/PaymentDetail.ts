@@ -6,4 +6,8 @@ import type { ServiceRow } from "./ServiceRow";
 /**
  * A payment for the edit page.
  */
-export type PaymentDetail = { id: string, received_on: string, amount: string, amount_display: string, method: string, reference: string, note: string, payer: string, services: Array<ServiceRow>, expected: string, mismatch: boolean, add_groups: Array<CandidateGroup>, payers: Array<Choice>, years: Array<string>, };
+export type PaymentDetail = { id: string, received_on: string, amount: string, amount_display: string, method: string, reference: string, note: string, payer: string, services: Array<ServiceRow>, expected: string, mismatch: boolean, 
+/**
+ * Recorded in advance: the payment or one of its services is still to come.
+ */
+ahead: boolean, add_groups: Array<CandidateGroup>, payers: Array<Choice>, years: Array<string>, };

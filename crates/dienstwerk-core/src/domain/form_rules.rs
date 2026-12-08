@@ -1,7 +1,8 @@
 //! Which form a service may go on (DESIGN.md §8.5; port of `domain/form_rules.py`).
 //!
 //! * **Not before the time frame has passed** – monthly form after its month, quarterly form after its quarter,
-//!   two-day form once all of its services lie in the past.
+//!   two-day form once all of its services lie in the past. The option "in advance" lifts this, e.g. when a parish
+//!   wants all forms before the year ends; such a request counts as *in advance* until its time frame has passed.
 //! * **No overlapping time frames per venue** – every request (not voided) occupies the months it covers for
 //!   every venue on it. Two requests of one venue collide when they share a month, except two-day forms among
 //!   themselves; parts of one quarterly form belong together. A monthly (or two-day) form keeps the rest of the
@@ -77,6 +78,11 @@ pub fn frame_end(form_type: FormType, period: &str, dates: &[Date]) -> Option<Da
 
 pub fn available_from(form_type: FormType, period: &str, dates: &[Date]) -> Option<Date> {
     frame_end(form_type, period, dates)?.add_days(1)
+}
+
+/// The time frame hasn't passed yet: a request for it is (or would be) made in advance.
+pub fn in_advance(form_type: FormType, period: &str, dates: &[Date], today: Date) -> bool {
+    available_from(form_type, period, dates).is_some_and(|start| start > today)
 }
 
 pub fn frame_label(form_type: FormType, period: &str, dates: &[Date]) -> String {
@@ -233,6 +239,15 @@ impl Mode {
     }
 }
 
+/// Rules the user chose to lift.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Exceptions {
+    /// "Notfall": services already requested, and overlapping time frames (with a warning).
+    pub emergency: bool,
+    /// "Im Voraus": time frames that haven't passed yet.
+    pub advance: bool,
+}
+
 /// The form a service goes on – or why it can't be requested (now).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
@@ -242,7 +257,7 @@ pub struct Choice {
     pub blocked: Option<String>,
     /// Collision accepted in emergency mode.
     pub warning: Option<String>,
-    /// Set when blocked only because the time frame hasn't passed yet.
+    /// Set while the time frame hasn't passed yet: blocked because of that, or requested in advance.
     pub available_on: Option<Date>,
 }
 
@@ -276,13 +291,14 @@ fn locked_type(occ: &Occupancy, venue_id: &str, date: Date) -> Option<FormType> 
     None
 }
 
-/// The form a service of this date and venue goes on.
-pub fn choose(occ: &Occupancy, date: Date, venue_id: &str, mode: Mode, emergency: bool, today: Date) -> Choice {
+/// The form a service of this date and venue goes on. In advance, "automatic" prefers the quarterly form for
+/// quarters still running, too.
+pub fn choose(occ: &Occupancy, date: Date, venue_id: &str, mode: Mode, exceptions: Exceptions, today: Date) -> Choice {
     let form_type = match mode {
         Mode::Fixed(t) => t,
         Mode::Auto => locked_type(occ, venue_id, date).unwrap_or_else(|| {
             let (y, q) = quarters::quarter_of(date);
-            if quarters::is_finished(y, q, today) {
+            if exceptions.advance || quarters::is_finished(y, q, today) {
                 FormType::Quarter
             } else {
                 FormType::Month
@@ -305,18 +321,20 @@ pub fn choose(occ: &Occupancy, date: Date, venue_id: &str, mode: Mode, emergency
     if let Some(start) = available_from(form_type, &period, &dates)
         && start > today
     {
-        let what = match form_type {
-            FormType::Month => "der Monat",
-            FormType::Quarter => "das Quartal",
-            FormType::TwoDay => "der Diensttag",
-        };
         choice.available_on = Some(start);
-        choice.blocked = Some(format!(
-            "{} erst ab {} – {what} ist noch nicht vorbei.",
-            form_label(form_type),
-            start.german()
-        ));
-        return choice;
+        if !exceptions.advance {
+            let what = match form_type {
+                FormType::Month => "der Monat",
+                FormType::Quarter => "das Quartal",
+                FormType::TwoDay => "der Diensttag",
+            };
+            choice.blocked = Some(format!(
+                "{} erst ab {} – {what} ist noch nicht vorbei.",
+                form_label(form_type),
+                start.german()
+            ));
+            return choice;
+        }
     }
     let hits = colliding(occ, venue_id, form_type, &frame_months(form_type, &period, &dates));
     if let Some(first) = hits.first() {
@@ -327,7 +345,7 @@ pub fn choose(occ: &Occupancy, date: Date, venue_id: &str, mode: Mode, emergency
             frame_label(form_type, &period, &dates),
             hits.iter().map(|h| h.label()).collect::<Vec<_>>().join(", ")
         );
-        if emergency {
+        if exceptions.emergency {
             choice.warning = Some(text);
         } else {
             choice.blocked =

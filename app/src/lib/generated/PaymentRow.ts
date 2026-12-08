@@ -8,4 +8,8 @@ received_iso: string, amount: string, method: string, payer: string, reference: 
 /**
  * Amount and sum of the services differ.
  */
-mismatch: boolean, };
+mismatch: boolean, 
+/**
+ * Recorded in advance: the payment or one of its services is still to come.
+ */
+ahead: boolean, };

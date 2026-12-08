@@ -1,6 +1,7 @@
 <script lang="ts">
   // Services: quick entry at the top, filters, list with sums (port of services.html).
   import { onMount } from "svelte";
+  import Ahead from "../components/Ahead.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts, serviceKey } from "../lib/counts";
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
@@ -175,16 +176,16 @@
         </thead>
         <tbody>
           {#each list.rows as r, i (r.id)}
-            <tr class:highlight={r.id === highlight} data-testid={`service-${r.number}`}>
+            <tr class:highlight={r.id === highlight} class:ahead={r.ahead} data-testid={`service-${r.number}`}>
               <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("service", r.id)} /></td>
               <td class="nowrap">{r.date_label}</td>
               <td>{r.start_time}</td>
               <td>{r.venue}{#if r.payer !== r.venue} <small class="muted">({r.payer})</small>{/if}</td>
               <td class="num nowrap">{r.fee}</td>
-              <td><span class={`badge st-${r.status}`}>{r.status_label}</span>{#if r.cash} <span class="badge st-cash" title="bar, ohne Formular – zählt nicht zum Limit">bar</span>{/if}</td>
+              <td><span class={`badge st-${r.status}`}>{r.status_label}</span>{#if r.cash} <span class="badge st-cash" title="bar, ohne Formular – zählt nicht zum Limit">bar</span>{/if} {#if r.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</td>
               <td class="nowrap">{#if r.request_id}{r.request_draft ? "Entwurf" : r.requested_on || "ja"}{/if}</td>
               <td class="nowrap">
-                {#if r.status === "paid"}{r.paid_on || "ja"}
+                {#if r.status === "paid"}{r.paid_on || "ja"} {#if r.payment_ahead}<Ahead title="Die Zahlung kommt erst an diesem Tag." />{/if}
                 {:else if r.status === "open" || r.status === "draft" || r.status === "requested"}
                   <button class="link quick" title="Heute als bezahlt markieren" data-testid="paid-today"
                     onclick={() => paidToday(r.id)}>bezahlt ✓</button>

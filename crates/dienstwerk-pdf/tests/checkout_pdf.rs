@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use dienstwerk_core::db;
 use dienstwerk_core::domain::checkouts::{self, Created};
-use dienstwerk_core::domain::form_rules::Mode;
+use dienstwerk_core::domain::form_rules::{Exceptions, Mode};
 use dienstwerk_core::domain::payments::{self, NewPayment};
 use dienstwerk_core::domain::services::{self, NewService};
 use dienstwerk_core::domain::{catalog, requests};
@@ -52,7 +52,15 @@ fn database(many: usize) -> Connection {
         mk("2025-01-12", &a, None, None),
         mk("2025-01-19", &b, Some("Hochzeit"), Some(Settlement::Cash)),
     ];
-    requests::mark_manual(&conn, &ids[..2], d("2025-02-01"), false, Mode::Auto, d("2025-04-01")).unwrap();
+    requests::mark_manual(
+        &conn,
+        &ids[..2],
+        d("2025-02-01"),
+        Exceptions::default(),
+        Mode::Auto,
+        d("2025-04-01"),
+    )
+    .unwrap();
     payments::record(
         &conn,
         &ids[..2],

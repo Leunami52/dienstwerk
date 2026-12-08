@@ -1,6 +1,7 @@
 <script lang="ts">
   // Requests (port of requests.html).
   import { onMount } from "svelte";
+  import Ahead from "../components/Ahead.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, type RequestList } from "../lib/api";
@@ -34,11 +35,11 @@
       <th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th></tr></thead>
     <tbody>
       {#each list.rows as r, i (r.id)}
-        <tr data-testid={`request-${r.number}`}>
+        <tr class:ahead={r.ahead} data-testid={`request-${r.number}`}>
           <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("request", r.id)} /></td>
           <td>{r.payer}</td><td>{r.label}</td>
           <td>{r.form_label}{#if r.manual} <small class="muted">(auf Papier)</small>{/if}</td>
-          <td><span class={`badge req-${r.status}`}>{r.status_label}</span></td>
+          <td><span class={`badge req-${r.status}`}>{r.status_label}</span> {#if r.ahead}<Ahead title="Der Zeitraum ist noch nicht vorbei." />{/if}</td>
           <td>{r.submitted_on}</td><td class="num">{r.count}</td><td class="num">{r.total}</td>
           <td>{r.paid_count === r.count ? "ja" : r.paid_count > 0 ? `${r.paid_count} von ${r.count}` : ""}</td>
         </tr>

@@ -9,10 +9,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use dienstwerk_core::config;
-use dienstwerk_core::domain::form_rules::{self, Mode};
+use dienstwerk_core::domain::form_rules::{self, Exceptions, Mode};
 use dienstwerk_core::domain::requests::{self, FormOptions, NameParts};
 use dienstwerk_core::domain::{entry, quarters, settings, stats};
 use dienstwerk_core::input::parse_date_input;
+use dienstwerk_core::model::ServiceView;
 use dienstwerk_core::profile;
 use dienstwerk_core::types::{Cents, Date, FormType, PaymentMethod, RequestStatus};
 use rusqlite::{Connection, OptionalExtension};
@@ -45,6 +46,8 @@ pub struct RequestRow {
     pub paid_count: u32,
     pub has_file: bool,
     pub manual: bool,
+    /// Made in advance: its time frame hasn't passed yet.
+    pub ahead: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -67,6 +70,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
         state.with_store(|store| {
             let conn = store.read()?;
             let filter = status_of(&status);
+            let ahead = requests::ahead(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.number, p.short_name, r.form_type, r.period, r.part, r.parts, r.seq, r.status, r.submitted_on, \
                    r.file_name, r.origin, \
@@ -85,8 +89,10 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
                     let submitted: Option<Date> = r.get(9)?;
                     let file: Option<String> = r.get(10)?;
                     let origin: String = r.get(11)?;
+                    let id: String = r.get(0)?;
                     Ok(RequestRow {
-                        id: r.get(0)?,
+                        ahead: ahead.contains(&id),
+                        id,
                         number: r.get(1)?,
                         payer: r.get(2)?,
                         label: requests::period_label(form_type, &period, r.get(5)?, r.get(6)?, r.get(7)?),
@@ -126,6 +132,8 @@ pub struct RequestItem {
     pub deleted: bool,
     pub paid_on: String,
     pub paid: bool,
+    /// Not held yet.
+    pub ahead: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -141,6 +149,8 @@ pub struct RequestDetail {
     pub status: String,
     pub status_label: String,
     pub submitted_on: String,
+    /// Made in advance: its time frame hasn't passed yet.
+    pub ahead: bool,
     pub manual: bool,
     /// Relative file name in the data folder.
     pub file_name: Option<String>,
@@ -222,6 +232,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
                     deleted: deleted.is_some(),
                     paid_on: paid_on.map(|d| d.german()).unwrap_or_default(),
                     paid: payment.is_some(),
+                    ahead: date > Date::today(),
                 },
                 amount,
             ))
@@ -248,6 +259,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
         status: r.8.as_str().to_owned(),
         status_label: request_status_label(r.8).to_owned(),
         submitted_on: r.9.map(|d| d.german()).unwrap_or_default(),
+        ahead: requests::ahead(conn, Date::today())?.contains(id),
         manual: r.10 == "manual",
         file_name: r.11,
         file_path,
@@ -372,12 +384,18 @@ pub fn regenerate_request(state: State<'_, AppState>, id: String) -> ApiResult<N
 
 // ---------------------------------------------------------------- new requests
 
+fn german(date: Option<Date>) -> String {
+    date.map(|d| d.german()).unwrap_or_default()
+}
+
 /// What the selection page shows.
 #[derive(Debug, Clone, Default, Deserialize, TS)]
 #[ts(export)]
 pub struct SelectionQuery {
     /// Also requested and draft services (emergency).
     pub emergency: bool,
+    /// Also time frames that haven't passed yet.
+    pub advance: bool,
     pub payer_id: String,
     pub year: String,
     /// `2026-Q1`.
@@ -400,6 +418,10 @@ pub struct SelectionGroup {
     pub form_type: String,
     pub rows: Vec<ServiceRow>,
     pub warnings: Vec<String>,
+    /// In advance: the day from which the form would be possible regularly (empty: it is).
+    pub available_on: String,
+    /// Ticked at first – not for quarters that haven't even begun.
+    pub preselect: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -407,6 +429,8 @@ pub struct SelectionGroup {
 pub struct BlockedService {
     pub row: ServiceRow,
     pub reason: String,
+    /// Only too early: possible with the option "in advance".
+    pub early: bool,
 }
 
 /// The defaults of the form options.
@@ -433,6 +457,67 @@ pub struct Selection {
     pub quarter_label: Option<String>,
 }
 
+/// The selectable services by future form, and those that can't be requested (yet).
+fn selection_groups(
+    conn: &Connection,
+    rows: &[ServiceView],
+    query: &SelectionQuery,
+) -> ApiResult<(Vec<SelectionGroup>, Vec<BlockedService>)> {
+    let today = Date::today();
+    let exceptions = Exceptions {
+        emergency: query.emergency,
+        advance: query.advance,
+    };
+    let choices = requests::plan(conn, rows, mode_of(&query.mode), exceptions, today)?;
+    let running = quarters::quarter_of(today);
+    let mut groups: BTreeMap<(String, String, String), (SelectionGroup, Option<Date>)> = BTreeMap::new();
+    let mut blocked = Vec::new();
+    for r in rows {
+        let Some(choice) = choices.get(&r.id) else { continue };
+        if let Some(reason) = &choice.blocked {
+            blocked.push(BlockedService {
+                row: row(r),
+                reason: reason.clone(),
+                early: choice.available_on.is_some() && !query.advance,
+            });
+            continue;
+        }
+        let key = (
+            r.payer_short.clone(),
+            choice.period.clone(),
+            choice.form_type.as_str().to_owned(),
+        );
+        let (group, available_on) = groups.entry(key).or_insert_with(|| {
+            let group = SelectionGroup {
+                payer: r.payer_short.clone(),
+                label: requests::period_label(choice.form_type, &choice.period, None, None, None),
+                form_label: form_rules::form_label(choice.form_type).to_owned(),
+                form_type: choice.form_type.as_str().to_owned(),
+                rows: Vec::new(),
+                warnings: Vec::new(),
+                available_on: String::new(),
+                preselect: quarters::quarter_of(r.date) <= running,
+            };
+            (group, None)
+        });
+        group.rows.push(row(r));
+        *available_on = (*available_on).max(choice.available_on);
+        if let Some(w) = &choice.warning
+            && !group.warnings.contains(w)
+        {
+            group.warnings.push(w.clone());
+        }
+    }
+    let groups = groups
+        .into_values()
+        .map(|(group, available_on)| SelectionGroup {
+            available_on: german(available_on),
+            ..group
+        })
+        .collect();
+    Ok((groups, blocked))
+}
+
 #[tauri::command]
 pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> ApiResult<Selection> {
     let state = state.inner();
@@ -443,39 +528,7 @@ pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> A
             let quarter = quarters::parse_quarter_key(query.quarter.trim());
             let payer = Some(query.payer_id.trim()).filter(|s| !s.is_empty());
             let rows = requests::selectable(&conn, query.emergency, payer, query.year.trim().parse().ok(), quarter)?;
-            let mode = mode_of(&query.mode);
-            let choices = requests::plan(&conn, &rows, mode, query.emergency, Date::today())?;
-            let mut groups: BTreeMap<(String, String, String), SelectionGroup> = BTreeMap::new();
-            let mut blocked = Vec::new();
-            for r in &rows {
-                let Some(choice) = choices.get(&r.id) else { continue };
-                if let Some(reason) = &choice.blocked {
-                    blocked.push(BlockedService {
-                        row: row(r),
-                        reason: reason.clone(),
-                    });
-                    continue;
-                }
-                let key = (
-                    r.payer_short.clone(),
-                    choice.period.clone(),
-                    choice.form_type.as_str().to_owned(),
-                );
-                let group = groups.entry(key).or_insert_with(|| SelectionGroup {
-                    payer: r.payer_short.clone(),
-                    label: requests::period_label(choice.form_type, &choice.period, None, None, None),
-                    form_label: form_rules::form_label(choice.form_type).to_owned(),
-                    form_type: choice.form_type.as_str().to_owned(),
-                    rows: Vec::new(),
-                    warnings: Vec::new(),
-                });
-                group.rows.push(row(r));
-                if let Some(w) = &choice.warning
-                    && !group.warnings.contains(w)
-                {
-                    group.warnings.push(w.clone());
-                }
-            }
+            let (groups, blocked) = selection_groups(&conn, &rows, &query)?;
             let mut stmt =
                 conn.prepare("SELECT id, short_name FROM payer WHERE deleted_at IS NULL ORDER BY short_name")?;
             let payers = stmt
@@ -488,7 +541,7 @@ pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> A
                 .collect::<rusqlite::Result<_>>()?;
             let method = p.payment_method;
             Ok(Selection {
-                groups: groups.into_values().collect(),
+                groups,
                 blocked,
                 payers,
                 years: stats::years(&conn)?,
@@ -510,8 +563,18 @@ pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> A
 pub struct NewRequests {
     pub service_ids: Vec<String>,
     pub emergency: bool,
+    pub advance: bool,
     pub mode: String,
     pub options: FormOptionsDto,
+}
+
+impl NewRequests {
+    fn exceptions(&self) -> Exceptions {
+        Exceptions {
+            emergency: self.emergency,
+            advance: self.advance,
+        }
+    }
 }
 
 fn options_of(o: &FormOptionsDto) -> ApiResult<FormOptions> {
@@ -559,6 +622,8 @@ pub struct PreviewForm {
     pub total: String,
     pub rows: Vec<ServiceRow>,
     pub warnings: Vec<String>,
+    /// In advance: the day from which the form would be possible regularly (empty: it is).
+    pub available_on: String,
     /// Daily-limit problems to resolve before generating.
     pub problems: Vec<LimitDialog>,
 }
@@ -585,7 +650,7 @@ pub fn request_preview(state: State<'_, AppState>, req: NewRequests) -> ApiResul
             let groups = requests::build_groups(
                 &conn,
                 &req.service_ids,
-                req.emergency,
+                req.exceptions(),
                 mode_of(&req.mode),
                 Date::today(),
             )?;
@@ -609,6 +674,9 @@ pub fn request_preview(state: State<'_, AppState>, req: NewRequests) -> ApiResul
                     total: g.total().to_string(),
                     rows: g.services.iter().map(row).collect(),
                     warnings: g.warnings.clone(),
+                    available_on: german(
+                        form_rules::available_from(g.form_type, &g.period, &g.dates()).filter(|d| *d > Date::today()),
+                    ),
                     problems: g.problems.iter().map(limit_dialog).collect(),
                 });
             }
@@ -649,8 +717,13 @@ pub fn generate_requests(state: State<'_, AppState>, req: NewRequests) -> ApiRes
         state.with_store(|store| {
             let data_dir = store.data_dir().to_path_buf();
             let created = store.transaction(|tx| -> Result<_, ApiError> {
-                let groups =
-                    requests::build_groups(tx, &req.service_ids, req.emergency, mode_of(&req.mode), Date::today())?;
+                let groups = requests::build_groups(
+                    tx,
+                    &req.service_ids,
+                    req.exceptions(),
+                    mode_of(&req.mode),
+                    Date::today(),
+                )?;
                 crate::templates::require(&data_dir, groups.iter().map(|g| g.form_type))?;
                 Ok(requests::create_requests(tx, &groups, &p, &options, &data_dir)?)
             })?;
@@ -684,7 +757,7 @@ pub fn mark_manual(state: State<'_, AppState>, req: NewRequests) -> ApiResult<No
                     tx,
                     &req.service_ids,
                     date,
-                    req.emergency,
+                    req.exceptions(),
                     mode_of(&req.mode),
                     Date::today(),
                 )?)

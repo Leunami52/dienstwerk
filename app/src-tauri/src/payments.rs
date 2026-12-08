@@ -37,6 +37,8 @@ pub struct PaymentRow {
     pub expected: String,
     /// Amount and sum of the services differ.
     pub mismatch: bool,
+    /// Recorded in advance: the payment or one of its services is still to come.
+    pub ahead: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -54,6 +56,7 @@ pub fn list_payments(state: State<'_, AppState>) -> ApiResult<PaymentList> {
     guarded(std::panic::AssertUnwindSafe(|| {
         state.with_store(|store| {
             let conn = store.read()?;
+            let ahead = payments::ahead(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT pm.id, pm.received_on, pm.amount_cents, pm.method, p.short_name, pm.reference, \
                    (SELECT COUNT(*) FROM service s WHERE s.payment_id = pm.id AND s.deleted_at IS NULL), \
@@ -67,8 +70,10 @@ pub fn list_payments(state: State<'_, AppState>) -> ApiResult<PaymentList> {
                     let amount: Cents = r.get(2)?;
                     let method: PaymentMethod = r.get(3)?;
                     let expected: Cents = r.get(7)?;
+                    let id: String = r.get(0)?;
                     Ok(PaymentRow {
-                        id: r.get(0)?,
+                        ahead: ahead.contains(&id),
+                        id,
                         received_on: received.map(|d| d.german()).unwrap_or_default(),
                         received_iso: received.map(|d| d.iso()).unwrap_or_default(),
                         amount: amount.to_string(),
@@ -306,7 +311,7 @@ pub fn create_payment(state: State<'_, AppState>, service_ids: Vec<String>, form
         }
         let p = parse(&form, false)?;
         state.with_store(|store| {
-            let (amount, expected) = store.transaction(|tx| -> Result<(Cents, Cents), ApiError> {
+            let (amount, expected, ahead) = store.transaction(|tx| -> Result<(Cents, Cents, bool), ApiError> {
                 let payment = NewPayment {
                     received_on: p.received_on,
                     amount: p.amount,
@@ -318,12 +323,19 @@ pub fn create_payment(state: State<'_, AppState>, service_ids: Vec<String>, form
                     .map_err(|e| ApiError::fields([("services".to_owned(), e.to_string())].into()))?;
                 let amount: Cents =
                     tx.query_row("SELECT amount_cents FROM payment WHERE id = ?1", [&id], |r| r.get(0))?;
-                Ok((amount, payments::expected(tx, &id)?))
+                let ahead = payments::ahead(tx, Date::today())?.contains(&id);
+                Ok((amount, payments::expected(tx, &id)?, ahead))
             })?;
             let mut notes = vec![Note::new(
                 "success",
                 format!("Zahlung über {amount} für {} Dienst(e) erfasst.", service_ids.len()),
             )];
+            if ahead {
+                notes.push(Note::new(
+                    "info",
+                    "Im Voraus erfasst: Die Zahlung oder ein Dienst liegt noch in der Zukunft. Bis dahin ist sie als „im Voraus“ markiert.",
+                ));
+            }
             notes.extend(mismatch_note(amount, expected, "Achtung: "));
             Ok(notes)
         })
@@ -345,6 +357,8 @@ pub struct PaymentDetail {
     pub services: Vec<ServiceRow>,
     pub expected: String,
     pub mismatch: bool,
+    /// Recorded in advance: the payment or one of its services is still to come.
+    pub ahead: bool,
     pub add_groups: Vec<CandidateGroup>,
     pub payers: Vec<Choice>,
     pub years: Vec<String>,
@@ -430,6 +444,7 @@ pub fn payment_detail(state: State<'_, AppState>, id: String, filter: AddFilter)
                 services: services.into_iter().map(row).collect(),
                 expected: expected.to_string(),
                 mismatch: p.1 != expected,
+                ahead: payments::ahead(&conn, Date::today())?.contains(&id),
                 add_groups,
                 payers: payer_choices(&conn)?,
                 years: stats::years(&conn)?,

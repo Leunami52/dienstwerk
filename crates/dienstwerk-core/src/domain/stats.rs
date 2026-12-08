@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, Row, params};
 
 use super::Result;
 use super::rules::LIMITED_PAYMENT_SQL;
@@ -66,6 +66,37 @@ pub fn totals(conn: &Connection, year: Option<i16>) -> Result<Sums> {
         &format!("SELECT {SUMS} FROM v_service {filter}"),
         [param],
         Sums::from_row,
+    )?)
+}
+
+/// What of the totals is in advance.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ahead {
+    /// Services not held yet.
+    pub count: i64,
+    /// Requested for services not held yet.
+    pub requested: Cents,
+    /// Recorded as paid although the service or the payment is still to come.
+    pub paid: Cents,
+}
+
+pub fn ahead(conn: &Connection, year: Option<i16>, today: Date) -> Result<Ahead> {
+    let (filter, param) = year_filter(year);
+    Ok(conn.query_row(
+        &format!(
+            "SELECT COALESCE(SUM(date > ?2), 0), \
+               COALESCE(SUM(CASE WHEN status = 'requested' AND date > ?2 THEN fee_cents END), 0), \
+               COALESCE(SUM(CASE WHEN status = 'paid' AND (date > ?2 OR paid_on > ?2) THEN fee_cents END), 0) \
+             FROM v_service {filter}"
+        ),
+        params![param, today],
+        |r| {
+            Ok(Ahead {
+                count: r.get(0)?,
+                requested: r.get(1)?,
+                paid: r.get(2)?,
+            })
+        },
     )?)
 }
 

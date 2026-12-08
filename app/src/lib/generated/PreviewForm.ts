@@ -7,6 +7,10 @@ import type { ServiceRow } from "./ServiceRow";
  */
 export type PreviewForm = { payer: string, label: string, form_label: string, file_name: string, total: string, rows: Array<ServiceRow>, warnings: Array<string>, 
 /**
+ * In advance: the day from which the form would be possible regularly (empty: it is).
+ */
+available_on: string, 
+/**
  * Daily-limit problems to resolve before generating.
  */
 problems: Array<LimitDialog>, };

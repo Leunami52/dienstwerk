@@ -1,6 +1,7 @@
 <script lang="ts">
   // Edit one service (port of service_edit.html): fields, its requests and payment, delete.
   import { onMount } from "svelte";
+  import Ahead from "../components/Ahead.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type LimitDialog as Limit, type ServiceDetail } from "../lib/api";
@@ -73,7 +74,8 @@
   <LimitDialog advice={limit} editing={true} ondecide={(a) => save(a)} onback={() => (limit = null)} />
 {:else if detail}
   <h2 data-testid="service-title">Dienst Nr. {detail.number} <small class="muted">{detail.date_label}</small>
-    <span class={`badge st-${detail.status}`}>{detail.status_label}</span></h2>
+    <span class={`badge st-${detail.status}`}>{detail.status_label}</span>
+    {#if detail.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</h2>
   {#if detail.deleted}
     <div class="banner banner-warning">Dieser Dienst ist im Papierkorb. Zum Ändern zuerst wiederherstellen.</div>
   {:else}
@@ -92,7 +94,7 @@
       <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Betrag</th></tr></thead>
       <tbody>
         {#each detail.requests as r, i (r.id)}
-          <tr><td class="num"><Count count={requestCounts[i] ?? 0} number={r.number} /></td><td>{r.label}</td><td>{r.status}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
+          <tr class:ahead={r.ahead}><td class="num"><Count count={requestCounts[i] ?? 0} number={r.number} /></td><td>{r.label}</td><td>{r.status} {#if r.ahead}<Ahead title="Der Zeitraum der Anforderung ist noch nicht vorbei." />{/if}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
         {/each}
       </tbody>
     </table>
@@ -100,6 +102,7 @@
   {#if detail.payment}
     <h3>Zahlung</h3>
     <p>{detail.payment.received_on || "Datum unbekannt"} · {detail.payment.amount} · {detail.payment.method}
-      {#if detail.payment.reference}· {detail.payment.reference}{/if}</p>
+      {#if detail.payment.reference}· {detail.payment.reference}{/if}
+      {#if detail.payment.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." />{/if}</p>
   {/if}
 {/if}

@@ -16,6 +16,18 @@ pub fn method_label(method: PaymentMethod) -> &'static str {
     }
 }
 
+/// Ids of the payments recorded in advance: the money comes later, or it is (also) for a service not held yet.
+pub fn ahead(conn: &Connection, today: Date) -> Result<BTreeSet<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT pm.id FROM payment pm WHERE pm.deleted_at IS NULL AND (pm.received_on > ?1 OR EXISTS \
+           (SELECT 1 FROM service s WHERE s.payment_id = pm.id AND s.deleted_at IS NULL AND s.date > ?1))",
+    )?;
+    let ids = stmt
+        .query_map([today], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
+}
+
 struct Selected {
     id: String,
     number: i64,

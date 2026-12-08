@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::form_rules::{self, Choice, Mode};
+use super::form_rules::{self, Choice, Exceptions, Mode};
 use super::rules::{self, DayLimitAdvice};
 use super::{Result, filenames, invalid, quarters, repo, settings};
 use crate::forms::{self, FormData, FormTemplate};
@@ -188,12 +188,37 @@ pub fn selectable(
     Ok(rows)
 }
 
+/// Ids of the requests made in advance: not voided, and their time frame hasn't passed yet.
+pub fn ahead(conn: &Connection, today: Date) -> Result<BTreeSet<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT r.id, r.form_type, r.period, MAX(s.date) FROM pay_request r \
+         LEFT JOIN request_item i ON i.request_id = r.id \
+         LEFT JOIN service s ON s.id = i.service_id AND s.deleted_at IS NULL \
+         WHERE r.deleted_at IS NULL AND r.status != 'void' GROUP BY r.id",
+    )?;
+    let mut ids = BTreeSet::new();
+    for row in stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, FormType>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, Option<Date>>(3)?,
+        ))
+    })? {
+        let (id, form_type, period, last) = row?;
+        if form_rules::in_advance(form_type, &period, last.as_slice(), today) {
+            ids.insert(id);
+        }
+    }
+    Ok(ids)
+}
+
 /// The form each service (by id) goes on – or why it can't be requested (yet).
 pub fn plan(
     conn: &Connection,
     rows: &[ServiceView],
     mode: Mode,
-    emergency: bool,
+    exceptions: Exceptions,
     today: Date,
 ) -> Result<BTreeMap<String, Choice>> {
     let occ = form_rules::occupancy(conn)?;
@@ -202,7 +227,7 @@ pub fn plan(
         .map(|r| {
             (
                 r.id.clone(),
-                form_rules::choose(&occ, r.date, &r.venue_id, mode, emergency, today),
+                form_rules::choose(&occ, r.date, &r.venue_id, mode, exceptions, today),
             )
         })
         .collect())
@@ -341,12 +366,12 @@ fn assign_seqs(conn: &Connection, groups: &mut [FormGroup]) -> Result<()> {
 pub fn build_groups(
     conn: &Connection,
     service_ids: &[String],
-    include_requested: bool,
+    exceptions: Exceptions,
     mode: Mode,
     today: Date,
 ) -> Result<Vec<FormGroup>> {
-    let rows = selected_services(conn, service_ids, include_requested)?;
-    let choices = plan(conn, &rows, mode, include_requested, today)?;
+    let rows = selected_services(conn, service_ids, exceptions.emergency)?;
+    let choices = plan(conn, &rows, mode, exceptions, today)?;
     let blocked: Vec<String> = rows
         .iter()
         .filter_map(|r| {
@@ -500,11 +525,11 @@ pub fn mark_manual(
     conn: &Connection,
     service_ids: &[String],
     date: Date,
-    include_requested: bool,
+    exceptions: Exceptions,
     mode: Mode,
     today: Date,
 ) -> Result<usize> {
-    let groups = build_groups(conn, service_ids, include_requested, mode, today)?;
+    let groups = build_groups(conn, service_ids, exceptions, mode, today)?;
     let opts = RecordOptions {
         status: RequestStatus::Submitted,
         submitted_on: Some(date),

@@ -11,6 +11,8 @@
   --db-ok-bg: #e3f5e3;
   --db-ok-fg: #165c16;
   --db-highlight: #fff8c4;
+  --db-ahead-bg: #f1eafb;
+  --db-ahead-fg: #553098;
   --db-grid: rgba(0, 0, 0, 0.08);
   --pico-font-size: 100%;
 }
@@ -26,6 +28,8 @@
     --db-ok-bg: #173a17;
     --db-ok-fg: #a8e6a8;
     --db-highlight: #3a3a1a;
+    --db-ahead-bg: #2c2340;
+    --db-ahead-fg: #d3bdfa;
     --db-grid: rgba(255, 255, 255, 0.1);
   }
 }
@@ -40,6 +44,8 @@
   --db-ok-bg: #173a17;
   --db-ok-fg: #a8e6a8;
   --db-highlight: #3a3a1a;
+  --db-ahead-bg: #2c2340;
+  --db-ahead-fg: #d3bdfa;
   --db-grid: rgba(255, 255, 255, 0.1);
 }
 
@@ -77,6 +83,9 @@ article.banner-warning header { background: transparent; }
 .st-requested { background: var(--db-info-bg); color: var(--db-info-fg); border-color: transparent; }
 .st-paid { background: var(--db-ok-bg); color: var(--db-ok-fg); border-color: transparent; }
 .st-settled { color: var(--pico-muted-color); }
+/* in advance: badge, tinted rows with a dashed edge, banners */
+.st-ahead { background: var(--db-ahead-bg); color: var(--db-ahead-fg); border: 1px dashed currentColor; }
+.banner-ahead { background: var(--db-ahead-bg); color: var(--db-ahead-fg); border: 1px dashed currentColor; }
 .st-deleted { background: var(--db-error-bg); color: var(--db-error-fg); border-color: transparent; }
 
 /* entry form */
@@ -97,6 +106,8 @@ article.banner-warning header { background: transparent; }
 /* tables */
 table.services { font-size: .92em; }
 table.services td.note { max-width: 18rem; }
+tr.ahead td { background: var(--db-ahead-bg) !important; }
+tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
 tr.highlight td { background: var(--db-highlight) !important; }
 tr.inactive td { color: var(--pico-muted-color); }
 tfoot td { font-size: .95em; }
@@ -147,7 +158,8 @@ button.link.quick { font-size: .85em; margin: 0; }
 .select-group header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .select-group header label { margin: 0; }
 .select-group table { margin: 0; font-size: .92em; }
-.select-group td:first-child { width: 2rem; }
+.select-group td:first-child { width: 2.6rem; }
+.select-group td.nowrap { width: 8.5rem; }
 .day-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; margin-bottom: 1rem; font-size: .85em; }
 .day { border: 1px solid var(--pico-muted-border-color); padding: .2rem .35rem; border-radius: 4px; color: var(--pico-muted-color); }
 .day.filled { background: var(--db-info-bg); color: var(--db-info-fg); border-color: transparent; }
@@ -157,6 +169,8 @@ button.link.quick { font-size: .85em; margin: 0; }
 .filters input[type="checkbox"], .inline-check input[type="checkbox"] { width: 1.25em; flex: none; }
 .select-group table { table-layout: fixed; }
 .select-group td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-group td:first-child { text-overflow: clip; }
+.select-group td:first-child + td.num { width: 4rem; }
 .select-group.blocked-group td:not(.nowrap) { white-space: normal; overflow: visible; }
 .select-group.blocked-group td:first-child { width: auto; }
 .c-check { width: 2.5rem; } .c-nr { width: 3.5rem; } .c-date { width: 9.5rem; } .c-time { width: 4.5rem; }
