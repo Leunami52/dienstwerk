@@ -451,6 +451,7 @@ alternative.**
       dates (DESIGN.md §8.5). Also reachable from the overview's quarter countdown and from the list "Noch nicht
       anforderbar". The overview now starts with the running year, not with the newest one (services entered ahead
       for January would otherwise hide it).
+      Released as 2.1.0 (schema 6 unchanged, so 2.0 and 2.1 can share a data set).
 
 ---
 
