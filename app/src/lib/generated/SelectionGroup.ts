@@ -4,4 +4,12 @@ import type { ServiceRow } from "./ServiceRow";
 /**
  * Services of one future form in the selection.
  */
-export type SelectionGroup = { payer: string, label: string, form_label: string, form_type: string, rows: Array<ServiceRow>, warnings: Array<string>, };
+export type SelectionGroup = { payer: string, label: string, form_label: string, form_type: string, rows: Array<ServiceRow>, warnings: Array<string>, 
+/**
+ * In advance: the day from which the form would be possible regularly (empty: it is).
+ */
+available_on: string, 
+/**
+ * Ticked at first – not for quarters that haven't even begun.
+ */
+preselect: boolean, };

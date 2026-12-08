@@ -15,6 +15,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use dienstwerk_core::domain::quarters;
+use dienstwerk_core::types::Date;
 use serde_json::{Value, json};
 
 fn enabled() -> bool {
@@ -962,6 +964,84 @@ fn requests_and_payments() {
 
     let list = home.cli_within(&["list", "--year", "2026"], Duration::from_secs(10));
     assert!(list.contains("angefordert"), "{list}");
+}
+
+/// Everything in advance (dates relative to today; recorded "on paper", so no form files are needed).
+#[test]
+fn in_advance() {
+    if !enabled() {
+        return;
+    }
+    let today = Date::today();
+    let (year, quarter) = quarters::quarter_of(today);
+    let quarter_end = quarters::quarter_bounds(year, quarter).unwrap().1;
+    let label = quarters::quarter_label(year, quarter);
+    let later = today.add_days(200).unwrap();
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4640);
+    let w = driver.session();
+
+    // a service at the end of the running quarter and one far ahead
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [(quarter_end, "Quartalsende"), (later, "Später")] {
+        w.type_and_leave("[data-testid=field-date]", &date.german());
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+        w.wait_text("[data-testid=services]", &date.german());
+    }
+    w.wait_text("[data-testid=service-3].ahead", "im Voraus");
+    assert!(!w.text("[data-testid=service-1]").contains("im Voraus"));
+    w.script(
+        "document.querySelector('[data-testid=services]').scrollIntoView(); return true;",
+        &[],
+    );
+    w.screenshot("g1-services");
+
+    // regularly too early; the hint switches the option on
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    w.wait_text("[data-testid=blocked]", "noch nicht vorbei");
+    w.click("[data-testid=advance-hint]");
+    w.wait_text("[data-testid=select-group]", "im Voraus");
+    // only the running quarter is ticked, not the later one
+    w.wait_text("[data-testid=preview]", "Vorschau (1 Dienste)");
+    w.screenshot("g1-request-select");
+    w.click("[data-testid=preview]");
+    let form = w.wait_text("[data-testid=preview-form]", "Im Voraus");
+    assert!(form.contains(&label) && form.contains("Quartalsformular"), "{form}");
+    w.screenshot("g1-request-preview");
+
+    // the same from the overview, then record it
+    w.click("[data-testid=nav-overview]");
+    w.wait_text("[data-testid=countdown]", "im Voraus erstellen");
+    w.click("[data-testid=create-ahead]");
+    w.wait_text("[data-testid=select-group]", &label);
+    w.click("[data-testid=manual]");
+    w.wait_text("[data-testid=notes]", "als angefordert markiert");
+    w.wait_text("[data-testid=requests] tr.ahead", "im Voraus");
+    w.script("document.documentElement.dataset.theme = 'light'; return true;", &[]);
+    w.screenshot("g1-requests");
+    w.click("[data-testid=requests] tr.ahead button.count");
+    w.wait_text("[data-testid=request-ahead]", "Im Voraus erstellt");
+    w.screenshot("g1-request");
+
+    // a payment that comes later, for a service not held yet
+    w.click("[data-testid=nav-payments]");
+    w.click("[data-testid=new-payment]");
+    w.click("[data-testid=include-open]");
+    w.click("[data-testid=pick-3]");
+    w.screenshot("g1-payment-new");
+    w.type_and_leave("[data-testid=field-received_on]", &today.add_days(30).unwrap().german());
+    w.click("[data-testid=save-payment]");
+    w.wait_text("[data-testid=notes]", "Im Voraus erfasst");
+    w.wait_text("[data-testid=payments] tr.ahead", "im Voraus");
+    w.screenshot("g1-payments");
+    w.click("[data-testid=nav-overview]");
+    w.choose("[data-testid=overview-year]", "Alle Jahre");
+    w.wait_text("[data-testid=ahead-count]", "im Voraus");
+    w.screenshot("g1-overview");
+    w.close_window();
 }
 
 /// Files below `dir` (recursively) with the given extension.

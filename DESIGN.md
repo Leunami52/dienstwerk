@@ -803,7 +803,14 @@ Implemented in `domain/form_rules.py`; used for generated forms, "Nur als angefo
 page (services that can't be requested are listed separately with the reason) and the preview.
 
 - **Not before the time frame has passed:** monthly form from the 1st of the following month, quarterly form from
-  the 1st day after the quarter, two-day form from the day after its last service. No override.
+  the 1st day after the quarter, two-day form from the day after its last service. Since 2.1 the option
+  **"Im Voraus"** lifts this rule (and only this one), e.g. when a payer wants all Q4 forms before Christmas;
+  "automatisch" then uses the quarterly form for running quarters, too. Quarters that haven't begun are listed but
+  not ticked.
+- **In advance (2.1)** is never stored but derived from the dates, so it ends by itself: a service after today, a
+  request (not voided) whose time frame hasn't passed (`requests::ahead`), a payment received after today or
+  covering a service after today (`payments::ahead`). The window marks them with the badge "im Voraus" and a
+  tinted row; the overview shows how much of the totals is in advance.
 - **Occupancy:** every request that isn't voided occupies the months of its time frame (quarter: 3 months,
   two-day form: the month(s) of its services) for every venue whose services are on it. Forms are still grouped
   per payer; only the overlap check is per venue.

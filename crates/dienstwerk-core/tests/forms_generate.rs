@@ -17,7 +17,7 @@ use std::io::{Cursor, Read};
 use std::path::Path;
 
 use dienstwerk_core::db;
-use dienstwerk_core::domain::form_rules::Mode;
+use dienstwerk_core::domain::form_rules::{Exceptions, Mode};
 use dienstwerk_core::domain::requests::{self, FormGroup, FormOptions};
 use dienstwerk_core::domain::services::{self, NewService};
 use dienstwerk_core::domain::{DomainError, catalog, settings};
@@ -313,7 +313,7 @@ fn options(sign: &str) -> FormOptions {
 }
 
 fn groups(conn: &Connection, ids: &[String], mode: Mode, today: &str) -> Vec<FormGroup> {
-    requests::build_groups(conn, ids, false, mode, d(today)).unwrap()
+    requests::build_groups(conn, ids, Exceptions::default(), mode, d(today)).unwrap()
 }
 
 fn statuses(conn: &Connection) -> Vec<(i64, String)> {
@@ -459,7 +459,15 @@ fn regenerate_a_paper_request() {
         svc(&conn, &a, "2025-10-12", None, None),
     ];
     assert_eq!(
-        requests::mark_manual(&conn, &ids, d("2025-11-01"), false, MONTH, d("2025-11-01")).unwrap(),
+        requests::mark_manual(
+            &conn,
+            &ids,
+            d("2025-11-01"),
+            Exceptions::default(),
+            MONTH,
+            d("2025-11-01")
+        )
+        .unwrap(),
         1
     );
     let rid: String = conn.query_row("SELECT id FROM pay_request", [], |r| r.get(0)).unwrap();

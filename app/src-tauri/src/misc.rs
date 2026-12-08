@@ -52,6 +52,8 @@ pub struct QuarterReminder {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct QuarterInfo {
+    /// `2026-Q4`.
+    pub key: String,
     pub label: String,
     pub days_left: i32,
     pub end: String,
@@ -65,6 +67,7 @@ pub struct QuarterInfo {
 pub fn quarter_info(conn: &Connection) -> ApiResult<QuarterInfo> {
     let q = quarters::quarter_status(conn, Date::today())?;
     Ok(QuarterInfo {
+        key: quarters::quarter_key(q.year, q.quarter),
         label: q.label(),
         days_left: q.days_left,
         end: q.end.german(),
@@ -178,6 +181,26 @@ pub struct OverlapDto {
     pub b_number: i64,
 }
 
+/// What of the totals is in advance (amounts empty when there is nothing).
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct AheadDto {
+    #[ts(type = "number")]
+    pub count: i64,
+    pub requested: String,
+    pub paid: String,
+}
+
+fn ahead(conn: &Connection, year: Option<i16>) -> ApiResult<AheadDto> {
+    let a = stats::ahead(conn, year, Date::today())?;
+    let amount = |c: Cents| if c.0 > 0 { c.to_string() } else { String::new() };
+    Ok(AheadDto {
+        count: a.count,
+        requested: amount(a.requested),
+        paid: amount(a.paid),
+    })
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct Overview {
@@ -186,6 +209,7 @@ pub struct Overview {
     pub year: String,
     pub quarter: QuarterInfo,
     pub totals: SumsDto,
+    pub ahead: AheadDto,
     pub months: Vec<MonthDto>,
     pub per_year: Vec<YearDto>,
     pub per_venue: Vec<NamedSums>,
@@ -222,12 +246,24 @@ fn limit_issues(conn: &Connection, selected: Option<i16>) -> ApiResult<Vec<Limit
     Ok(issues)
 }
 
+/// The year shown at first: the current one, else the newest before it – services entered ahead for next year
+/// must not hide the running one.
+fn default_year(years: &[String], today: Date) -> String {
+    let current = format!("{:04}", today.year());
+    years
+        .iter()
+        .find(|y| **y <= current)
+        .or(years.first())
+        .cloned()
+        .unwrap_or_else(|| "alle".to_owned())
+}
+
 fn overview_of(conn: &Connection, wanted: &str) -> ApiResult<Overview> {
     let years = stats::years(conn)?;
     let year = if wanted == "alle" || years.iter().any(|y| y == wanted) {
         wanted.to_owned()
     } else {
-        years.first().cloned().unwrap_or_else(|| "alle".to_owned())
+        default_year(&years, Date::today())
     };
     let selected: Option<i16> = year.parse().ok();
     let limit_year = settings::get_cents(conn, "limit_year_cents")?;
@@ -263,6 +299,7 @@ fn overview_of(conn: &Connection, wanted: &str) -> ApiResult<Overview> {
     Ok(Overview {
         quarter: quarter_info(conn)?,
         totals: sums(&stats::totals(conn, selected)?),
+        ahead: ahead(conn, selected)?,
         per_year: stats::per_year(conn)?
             .into_iter()
             .map(|y| {
@@ -730,4 +767,19 @@ pub fn auto_sync(state: State<'_, AppState>) -> ApiResult<bool> {
             Ok(count(store)? != before)
         })
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_overview_starts_with_the_running_year() {
+        let years = |list: &[&str]| list.iter().map(|y| (*y).to_owned()).collect::<Vec<_>>();
+        let today = Date::from_ymd(2026, 12, 8).unwrap_or_else(Date::today);
+        assert_eq!(default_year(&years(&["2027", "2026", "2025"]), today), "2026");
+        assert_eq!(default_year(&years(&["2025", "2024"]), today), "2025");
+        assert_eq!(default_year(&years(&["2027"]), today), "2027");
+        assert_eq!(default_year(&[], today), "alle");
+    }
 }

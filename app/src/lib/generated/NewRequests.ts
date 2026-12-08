@@ -4,4 +4,4 @@ import type { FormOptionsDto } from "./FormOptionsDto";
 /**
  * Selected services and options for preview and generation.
  */
-export type NewRequests = { service_ids: Array<string>, emergency: boolean, mode: string, options: FormOptionsDto, };
+export type NewRequests = { service_ids: Array<string>, emergency: boolean, advance: boolean, mode: string, options: FormOptionsDto, };

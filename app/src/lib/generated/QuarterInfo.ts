@@ -4,4 +4,8 @@ import type { QuarterReminder } from "./QuarterReminder";
 /**
  * The running quarter and its reminders (banners, overview countdown).
  */
-export type QuarterInfo = { label: string, days_left: number, end: string, deadline: string, current_count: number, current_total: string, reminders: Array<QuarterReminder>, };
+export type QuarterInfo = { 
+/**
+ * `2026-Q4`.
+ */
+key: string, label: string, days_left: number, end: string, deadline: string, current_count: number, current_total: string, reminders: Array<QuarterReminder>, };

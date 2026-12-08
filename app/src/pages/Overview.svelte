@@ -4,7 +4,7 @@
   import { api, type LimitIssue, type Overview } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote } from "../lib/notes.svelte";
-  import { navigate, showServices } from "../lib/router.svelte";
+  import { navigate, newRequests, showServices } from "../lib/router.svelte";
 
   interface Props { onchanged: () => void }
   let { onchanged }: Props = $props();
@@ -57,6 +57,7 @@
       Danach die Quartalsformulare erstellen und bis <strong>{q.deadline}</strong> einreichen{#if q.current_count}
         – derzeit {q.current_count} offiziell bezahlte{q.current_count === 1 ? "r" : ""} Dienst{q.current_count === 1 ? "" : "e"}
         ({q.current_total}) in diesem Quartal{/if}.
+      {#if q.current_count}<button class="link ahead-link" onclick={() => newRequests(q.key, true)} data-testid="create-ahead">Schon jetzt im Voraus erstellen</button>{/if}
       {#if q.reminders.some((r) => r.overdue)}
         <br /><span class="error-text">Noch offen aus früheren Quartalen:
           {q.reminders.filter((r) => r.overdue).map((r) => r.label).join(", ")} (überfällig).</span>
@@ -69,11 +70,14 @@
 
   <div class="tiles" data-testid="tiles">
     <article class="tile"><small>Dienste</small><strong>{data.totals.count}</strong>
-      {#if data.totals.unpaid_count}<small class="muted">davon {data.totals.unpaid_count} ohne Bezahlung</small>{/if}</article>
+      {#if data.totals.unpaid_count}<small class="muted">davon {data.totals.unpaid_count} ohne Bezahlung</small>{/if}
+      {#if data.ahead.count}<small class="ahead-text" data-testid="ahead-count">davon {data.ahead.count} im Voraus</small>{/if}</article>
     <article class="tile"><small>Summe</small><strong>{data.totals.total}</strong>
       {#if data.totals.cash !== "0,00 €"}<small class="muted">davon {data.totals.cash} bar ohne Formular</small>{/if}</article>
-    <article class="tile"><small>bezahlt</small><strong>{data.totals.paid}</strong></article>
-    <article class="tile"><small>angefordert, noch nicht bezahlt</small><strong>{data.totals.requested}</strong></article>
+    <article class="tile"><small>bezahlt</small><strong>{data.totals.paid}</strong>
+      {#if data.ahead.paid}<small class="ahead-text">davon {data.ahead.paid} im Voraus</small>{/if}</article>
+    <article class="tile"><small>angefordert, noch nicht bezahlt</small><strong>{data.totals.requested}</strong>
+      {#if data.ahead.requested}<small class="ahead-text">davon {data.ahead.requested} im Voraus</small>{/if}</article>
     <article class="tile"><small>noch nicht angefordert</small><strong>{data.totals.open}</strong>
       {#if data.totals.open !== "0,00 €"}<button class="link" onclick={() => showServices({ status: "offen", year: yearOf() })}><small>anzeigen</small></button>{/if}</article>
   </div>
@@ -214,6 +218,8 @@
 <style>
   .page-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
   .page-head select { width: auto; }
+  .ahead-link { margin-left: 0; }
+  .ahead-text { color: var(--db-ahead-fg); }
   .limit-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0 .8rem; }
   .limit-actions button { width: auto; padding: .3rem .8rem; font-size: .9rem; }
 </style>

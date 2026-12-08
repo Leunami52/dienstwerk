@@ -7,7 +7,11 @@ export type SelectionQuery = {
 /**
  * Also requested and draft services (emergency).
  */
-emergency: boolean, payer_id: string, year: string, 
+emergency: boolean, 
+/**
+ * Also time frames that haven't passed yet.
+ */
+advance: boolean, payer_id: string, year: string, 
 /**
  * `2026-Q1`.
  */

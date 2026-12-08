@@ -18,6 +18,11 @@ export function navigate(page: Page, id: string | null = null, keepNotes = false
   window.scrollTo(0, 0);
 }
 
+/** New requests for a quarter; `advance` also before it is over (the page's parameter is `2026-Q4` or `2026-Q4:advance`). */
+export function newRequests(quarterKey: string, advance: boolean): void {
+  navigate("request-new", advance ? `${quarterKey}:advance` : quarterKey);
+}
+
 let servicesPreset: Partial<ServiceFilter> | null = null;
 
 /** Show the services list with these filters (links from the overview). */

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Services to choose for a payment, grouped (by request, cash, not requested, other payment).
   import type { CandidateGroup } from "../lib/api";
+  import Ahead from "./Ahead.svelte";
   import Count from "./Count.svelte";
   import { runningCounts, serviceKey } from "../lib/counts";
   interface Props {
@@ -30,11 +31,12 @@
     </header>
     <table><tbody>
       {#each g.rows as r, i (r.id)}
-        <tr>
+        <tr class:ahead={r.ahead}>
           <td><input type="checkbox" checked={checked.has(r.id)} onchange={(e) => set([r.id], e.currentTarget.checked)}
             aria-label={`Nr. ${r.number}`} data-testid={`pick-${r.number}`} /></td>
           <td class="num"><Count count={counts[i] ?? 0} number={r.number} /></td><td class="nowrap">{r.date_label}</td><td>{r.venue}</td><td>{r.note}</td>
           <td class="num">{r.fee}</td>
+          <td>{#if r.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</td>
         </tr>
       {/each}
     </tbody></table>

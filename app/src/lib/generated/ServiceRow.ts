@@ -19,4 +19,12 @@ status: string, status_label: string, request_id: string | null, request_number:
 /**
  * The current request is still a draft.
  */
-request_draft: boolean, requested_on: string, payment_id: string | null, paid_on: string, };
+request_draft: boolean, requested_on: string, payment_id: string | null, paid_on: string, 
+/**
+ * Not held yet.
+ */
+ahead: boolean, 
+/**
+ * Recorded as paid, but the payment is still to come.
+ */
+payment_ahead: boolean, };

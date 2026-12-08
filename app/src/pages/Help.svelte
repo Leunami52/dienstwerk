@@ -149,9 +149,14 @@
       gewählt wird.</li>
     <li><strong>2-Tage-Formular</strong>: für ein bis zwei Dienste, nur wenn ausdrücklich gewählt. Jedes bekommt pro
       Zahler und Jahr eine laufende Nummer (2T01 …).</li>
-    <li>Ein Formular ist erst möglich, wenn sein Zeitraum vorbei ist, und die Zeiträume eines Orts dürfen sich nicht
-      überschneiden. Die Option <em>Notfall</em> erlaubt das ausnahmsweise, z. B. als Ersatz für ein verlorenes
-      Formular.</li>
+    <li>Die Zeiträume eines Orts dürfen sich nicht überschneiden. Die Option <em>Notfall</em> erlaubt das ausnahmsweise,
+      z. B. als Ersatz für ein verlorenes Formular.</li>
+    <li>Ein Formular ist erst möglich, wenn sein Zeitraum vorbei ist. Verlangt ein Zahler es ausnahmsweise früher (z. B.
+      alles für das 4. Quartal noch vor Weihnachten), die künftigen Dienste eintragen und bei der neuen Anforderung
+      <em>Im Voraus</em> ankreuzen. „Automatisch“ nimmt dann auch für das laufende Quartal das Quartalsformular.</li>
+    <li><span class="badge st-ahead">im Voraus</span> markiert Dienste, die noch nicht stattgefunden haben, Anforderungen,
+      deren Zeitraum noch nicht vorbei ist, und Zahlungen, die erst kommen oder für künftige Dienste sind. Die
+      Markierung verschwindet von selbst, sobald der Tag bzw. Zeitraum vorbei ist.</li>
     <li>Die Dateinamen der Formulare lassen sich unter <em>Mehr → Einstellungen</em> anpassen.</li>
   </ul>
 </article>

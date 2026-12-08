@@ -442,6 +442,18 @@ alternative.**
       `scripts/check.sh` and CI. Tag `v2.0.0` (decided by the owner: straight to 2.0.0).
 ---
 
+## 10a. After 2.0
+
+- [x] **G1 In advance** (requested by the owner on 2026-12-08: a payer wants all Q4 requests by 22 December): option
+      "Im Voraus" for new requests (quarterly, monthly and two-day forms before their time frame has passed), payments
+      in advance, and everything in advance visibly marked until it no longer is.
+      *As built:* separate from "Notfall", which still only concerns overlaps. No schema change – derived from the
+      dates (DESIGN.md §8.5). Also reachable from the overview's quarter countdown and from the list "Noch nicht
+      anforderbar". The overview now starts with the running year, not with the newest one (services entered ahead
+      for January would otherwise hide it).
+
+---
+
 ## 11. Working method (for Claude)
 
 - **One milestone at a time**, on a branch `m/<milestone>` in the local repository, merged into `main` once the

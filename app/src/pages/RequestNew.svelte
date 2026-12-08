@@ -2,6 +2,7 @@
   // New requests (port of requests_new.html and requests_preview.html): select services → preview → generate
   // the forms (or record a request filled out by hand).
   import { onMount } from "svelte";
+  import Ahead from "../components/Ahead.svelte";
   import MailDialog from "../components/MailDialog.svelte";
   import Count from "../components/Count.svelte";
   import { runningCounts, serviceKey } from "../lib/counts";
@@ -15,7 +16,7 @@
   import DateInput from "../components/DateInput.svelte";
 
   interface Props {
-    /** A quarter key (`2026-Q1`) to preselect, from the quarter reminder. */
+    /** A quarter to preselect: `2026-Q1` (quarter reminder) or `2026-Q4:advance` (overview, before it is over). */
     quarter: string | null;
     onchanged: () => void;
   }
@@ -23,7 +24,10 @@
 
   const MODES = [["auto", "automatisch"], ["month", "Monatsformular"], ["quarter", "Quartalsformular"], ["twoday", "2-Tage-Formular"]] as const;
   // svelte-ignore state_referenced_locally
-  let query = $state<SelectionQuery>({ emergency: false, payer_id: "", year: "", quarter: quarter ?? "", mode: "auto" });
+  const [quarterKey = "", option] = (quarter ?? "").split(":");
+  let query = $state<SelectionQuery>({
+    emergency: false, advance: option === "advance", payer_id: "", year: "", quarter: quarterKey, mode: "auto",
+  });
   let sel = $state<Selection | null>(null);
   // request ids of the mail being written (one payer)
   let mailing = $state<string[] | null>(null);
@@ -38,7 +42,7 @@
   async function load(): Promise<void> {
     sel = await api.requestSelection($state.snapshot(query));
     options = { ...sel.options };
-    checked = new Set(sel.groups.flatMap((g) => g.rows.map((r) => r.id)));
+    checked = new Set(sel.groups.filter((g) => g.preselect).flatMap((g) => g.rows.map((r) => r.id)));
   }
   onMount(() => { load().catch(reportError); });
 
@@ -59,7 +63,7 @@
   }
 
   function request(): NewRequests {
-    return { service_ids: [...checked], emergency: query.emergency, mode: query.mode, options: $state.snapshot(options) };
+    return { service_ids: [...checked], emergency: query.emergency, advance: query.advance, mode: query.mode, options: $state.snapshot(options) };
   }
 
   async function showPreview(): Promise<void> {
@@ -144,6 +148,8 @@
     </select>
     <label class="inline-check"><input type="checkbox" bind:checked={query.emergency} onchange={load} />
       Notfall: auch bereits angeforderte Dienste anzeigen</label>
+    <label class="inline-check"><input type="checkbox" bind:checked={query.advance} onchange={load} data-testid="advance" />
+      Im Voraus: auch Zeiträume, die noch nicht vorbei sind</label>
   </div>
 
   {#each sel.groups as g (g.payer + g.label + g.form_type)}
@@ -153,14 +159,15 @@
       <header>
         <label><input type="checkbox" checked={ids.every((i) => checked.has(i))}
           onchange={(e) => toggleGroup(ids, e.currentTarget.checked)} />
-          <strong>{g.payer}</strong> – {g.label} <span class={`badge ${g.form_type === "quarter" ? "st-requested" : g.form_type === "twoday" ? "st-draft" : ""}`}>{g.form_label}</span></label>
+          <strong>{g.payer}</strong> – {g.label} <span class={`badge ${g.form_type === "quarter" ? "st-requested" : g.form_type === "twoday" ? "st-draft" : ""}`}>{g.form_label}</span>
+          {#if g.available_on}<Ahead title={`Regulär erst ab ${g.available_on}`} />{/if}</label>
         <span class="muted">{g.rows.length} Dienst{g.rows.length === 1 ? "" : "e"}</span>
       </header>
       {#each g.warnings as w (w)}<p class="banner banner-warning">Notfall – {w}</p>{/each}
       <table>
         <tbody>
           {#each g.rows as r, i (r.id)}
-            <tr>
+            <tr class:ahead={r.ahead}>
               <td><input type="checkbox" checked={checked.has(r.id)} onchange={() => toggle(r.id)} aria-label={`Nr. ${r.number}`} /></td>
               <td class="num"><Count count={groupCounts[i] ?? 0} number={r.number} /></td><td class="nowrap">{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td>
               <td>{r.note}</td><td class="num">{r.fee}</td>
@@ -179,11 +186,15 @@
       <header><strong>Noch nicht anforderbar</strong> <span class="muted">{sel.blocked.length} Dienst{sel.blocked.length === 1 ? "" : "e"}</span></header>
       <table><tbody>
         {#each sel.blocked as b, i (b.row.id)}
-          <tr><td class="num"><Count count={blockedCounts[i] ?? 0} number={b.row.number} /></td><td class="nowrap">{b.row.date_label}</td>
+          <tr class:ahead={b.row.ahead}><td class="num"><Count count={blockedCounts[i] ?? 0} number={b.row.number} /></td><td class="nowrap">{b.row.date_label}</td>
             <td>{b.row.venue}{#if b.row.note} <span class="muted">– {b.row.note}</span>{/if}</td>
             <td class="num">{b.row.fee}</td><td class="muted">{b.reason}</td></tr>
         {/each}
       </tbody></table>
+      {#if sel.blocked.some((b) => b.early)}
+        <p class="early-hint">Wird ein Formular ausnahmsweise früher verlangt:
+          <button class="link" onclick={() => { query.advance = true; void load(); }} data-testid="advance-hint">im Voraus anfordern</button></p>
+      {/if}
     </article>
   {/if}
 
@@ -229,6 +240,8 @@
     <article data-testid="preview-form">
       <header><strong>{f.payer}</strong> – {f.label} · {f.form_label} <span class="muted">· {f.total}</span><br />
         <small><code>{f.file_name}</code></small></header>
+      {#if f.available_on}<p class="banner banner-ahead" data-testid="preview-ahead">Im Voraus – der Zeitraum ist noch nicht
+        vorbei, regulär ginge dieses Formular erst ab {f.available_on}. Bitte prüfen, ob schon alle Dienste eingetragen sind.</p>{/if}
       {#each f.warnings as w (w)}<p class="banner banner-warning">{w}</p>{/each}
       {#each f.problems as p (p.date)}
         <div class="banner banner-error" data-testid="preview-problem">
@@ -245,7 +258,7 @@
       {/each}
       <table><tbody>
         {#each f.rows as r, i (r.id)}
-          <tr><td class="num"><Count count={formCounts[i] ?? 0} number={r.number} /></td><td>{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td></tr>
+          <tr class:ahead={r.ahead}><td class="num"><Count count={formCounts[i] ?? 0} number={r.number} /></td><td>{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td></tr>
         {/each}
       </tbody></table>
     </article>
@@ -278,3 +291,8 @@
   </div>
   {#if mailing}<MailDialog requestIds={mailing} onclose={() => (mailing = null)} />{/if}
 {/if}
+
+<style>
+  .early-hint { margin: .5rem 0 0; }
+  .early-hint button { margin-left: 0; }
+</style>
