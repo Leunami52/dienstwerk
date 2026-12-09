@@ -121,6 +121,15 @@ tr.today td:first-child { border-left: 3px solid var(--db-today-fg); }
 tr.today.was-ahead td:first-child { border-left-style: dashed; }
 tr.ahead td { background: var(--db-ahead-bg) !important; }
 tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
+/* services: series, list/calendar, links under the list */
+.series { margin: .8rem 0 0; }
+.series summary { font-size: .9em; }
+.series-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0 .3rem; }
+.series-row select, .series-row input, .series-row button { width: auto; margin: 0; }
+.series-row input { max-width: 9rem; }
+.view-switch { display: flex; gap: .3rem; margin: .4rem 0 .6rem; }
+.view-switch button { width: auto; margin: 0; padding: .3rem .9rem; }
+.list-links { display: flex; gap: 1.2rem; flex-wrap: wrap; }
 /* several services at once; rows scrolled into view stay above the bar */
 html:has(.selection-bar) { scroll-padding-bottom: 5rem; }
 th.pick, td.pick { width: 2rem; }

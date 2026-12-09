@@ -31,6 +31,7 @@
   import QuarterBanners from "./components/QuarterBanners.svelte";
   import LegacyHint from "./components/LegacyHint.svelte";
   import { addNote, clearNotes, notes } from "./lib/notes.svelte";
+  import { openLink } from "./lib/files";
   import type { UndoState } from "./lib/generated/UndoState";
 
   let info = $state<AppInfo | null>(null);
@@ -172,6 +173,10 @@
 
   onMount(() => {
     api.appInfo().then((i) => (info = i), reportError);
+    // optional (Einstellungen → Neue Versionen): ask once per start
+    api.checkUpdate(false).then((found) => {
+      if (found) addNote("info", `Dienstwerk ${found.version} ist erschienen.`, { label: "Ansehen", run: () => openLink(found.url) });
+    }, () => undefined);
     void refresh();
     lastAuto = Date.now();
     const onFocus = () => void autoSync();

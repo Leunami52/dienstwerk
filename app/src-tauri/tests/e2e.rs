@@ -986,6 +986,116 @@ fn requests_and_payments() {
     assert!(list.contains("angefordert"), "{list}");
 }
 
+/// Series, the time filter, the calendar, copying a service, the CSV export and the update setting.
+#[test]
+fn series_calendar_and_export() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4690);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    let today = Date::today();
+    // a Sunday after today, and three more
+    let mut first = today.add_days(1).unwrap();
+    while first.weekday_index() != 6 {
+        first = first.add_days(1).unwrap();
+    }
+    let last = first.add_days(21).unwrap();
+    w.type_and_leave("[data-testid=field-date]", &first.german());
+    w.type_and_leave("[data-testid=field-note]", "Sonntagsmesse");
+    w.click("[data-testid=series] summary");
+    w.type_and_leave("[data-testid=series-until]", &last.german());
+    w.screenshot("g6-series");
+    w.click("[data-testid=save-series]");
+    w.wait_text("[data-testid=notes]", "4 Dienste gespeichert");
+    w.wait_text("[data-testid=totals]", "5 Dienste");
+    // the whole series is one step
+    w.click("[data-testid=undo-btn]");
+    w.wait_text(
+        "[data-testid=notes]",
+        "Rückgängig gemacht: 4 Dienste angelegt (Nr. 2, 3, 4, 5).",
+    );
+    w.wait_text("[data-testid=totals]", "1 Dienst ");
+    w.click("[data-testid=redo-btn]");
+    w.wait_text("[data-testid=totals]", "5 Dienste");
+
+    // when: all four are still to come, none is today
+    w.choose("[data-testid=filter-when]", "im Voraus");
+    w.wait_text("[data-testid=totals]", "4 Dienste");
+    w.choose("[data-testid=filter-when]", "heute");
+    w.wait_text("[data-testid=totals]", "0 Dienste");
+    w.choose("[data-testid=filter-when]", "Jeder Zeitpunkt");
+    w.wait_text("[data-testid=totals]", "5 Dienste");
+
+    // CSV of exactly the filtered list (the save dialog is the desktop's; here the command directly)
+    let csv = home.path().join("Dienste.csv");
+    let script = format!(
+        "const done = arguments[arguments.length - 1]; \
+         const filter = {{ year: '', month: '', venue_id: '', payer_id: '', status: '', when: 'voraus', settlement: '', \
+                           date: '', search: '', sort: 'datum_auf' }}; \
+         window.__TAURI_INTERNALS__.invoke('export_services_csv', {{ filter, path: {:?} }}).then(n => done(n.text), e => done('error: ' + e.message));",
+        csv.display().to_string()
+    );
+    let answer = w.eval_async(&script);
+    assert!(
+        answer.as_str().unwrap_or_default().starts_with("4 Dienste exportiert"),
+        "{answer}"
+    );
+    let text = std::fs::read_to_string(&csv).unwrap();
+    assert_eq!(text.lines().count(), 5, "{text}");
+    assert!(text.lines().nth(1).unwrap().contains(&first.german()), "{text}");
+
+    // calendar of the month of the first one
+    w.click("[data-testid=view-calendar]");
+    w.wait_text("[data-testid=calendar]", "Mo");
+    let cell = format!("[data-testid=cal-{}]", first.iso());
+    if w.eval(&format!("return document.querySelector('{cell}') ? 'da' : 'weg';")) == "weg" {
+        w.click("[data-testid=cal-next]");
+    }
+    wait_content(&w, &cell, "Eidenberg");
+    w.screenshot("g6-calendar");
+    w.click(&format!("{cell} .chip"));
+    w.wait_text("[data-testid=copy-service]", "Kopieren");
+    w.click("[data-testid=copy-service]");
+    w.wait_text("[data-testid=notes]", "Kopie");
+    assert_eq!(
+        value(&w, "[data-testid=entry] [data-testid=field-note]"),
+        "Sonntagsmesse"
+    );
+    w.click("[data-testid=view-list]");
+    w.wait_text("[data-testid=totals]", "Dienst");
+
+    // the notice of new versions is off unless switched on (here never asked: no internet in tests)
+    w.click("[data-testid=nav-more]");
+    w.click("[data-testid=nav-settings]");
+    let prefs = home.path().join("config/desktop.toml");
+    for state in ["on", "off"] {
+        w.click("[data-testid=update-check-toggle]");
+        wait_for(|| {
+            std::fs::read_to_string(&prefs)
+                .unwrap_or_default()
+                .contains(&format!("update_check = \"{state}\""))
+        });
+    }
+    w.close_window();
+}
+
+/// Wait until `done` holds (at most 10 s).
+fn wait_for(done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !done() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert!(done(), "waited 10 s in vain");
+}
+
+/// Wait for text in an element's full content (also text cut off with an ellipsis).
+fn wait_content(w: &Session<'_>, selector: &str, text: &str) {
+    wait_for(|| w.content(selector).contains(text));
+}
+
 /// Undo and redo: shortcuts, the buttons in the header and in the note; typing keeps its own Ctrl+Z.
 #[test]
 fn undo_and_redo() {

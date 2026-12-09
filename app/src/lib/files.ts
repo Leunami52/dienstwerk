@@ -18,6 +18,15 @@ export async function showInFolder(path: string): Promise<void> {
   }
 }
 
+/** Opens a web page in the browser. */
+export async function openLink(url: string): Promise<void> {
+  try {
+    await openUrl(url);
+  } catch (e) {
+    addNote("error", `Die Seite konnte nicht geöffnet werden: ${String(e)}`);
+  }
+}
+
 /** Opens the mail program with a new message (`mailto:` link). */
 export async function openMail(url: string): Promise<void> {
   try {

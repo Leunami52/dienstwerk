@@ -547,7 +547,12 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
 ### 7.4 Views
 
 - **Services**: filterable by year, month, venue, payer, status, and full-text search in notes. Sortable.
-  The footer shows count and sums (total, open, requested, paid).
+  The footer shows count and sums (total, open, requested, paid). Since 2.2 also by time compared with today
+  (`entry::When`: in advance, today, entered in advance and arrived), as a month calendar (same filters; the
+  calendar always shows one month), and exportable: the filtered rows as CSV in the import format
+  (`csv_export::services_csv_of`). A service can be copied into a new entry (only the date is new); "Als Serie
+  speichern" creates the service every 1–4 weeks up to a last day (at most 120) in one transaction – one undo
+  step; the daily limit is reported afterwards, not asked about.
 - **Dashboard**: totals overall and per year. Earned vs. requested vs. paid vs. outstanding. Table per venue
   and per payer (count, sum, last service). Monthly bar chart. Legal limits: yearly sum by service date and
   by payment date against €1,000.
@@ -555,6 +560,9 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
 - **Requests**, **Payments**, **Check-outs**: lists with links to the files and linked services.
 - **Settings**: venues, payers, defaults, limits, file-name pattern; profile check ("profile.toml found / missing fields").
 - **Sync status**: device, last publish, unpublished changes, merge log.
+- **New versions (2.2, off by default):** per device (`update_check` in `desktop.toml`); when on, the window asks
+  GitHub's API for the latest release once per start (plain user agent `Dienstwerk/<version>`, nothing else) and
+  shows a note if it is newer. Switched off, Dienstwerk makes no internet connection.
 
 UI strings live in one place so the language (English/German) can be switched easily.
 

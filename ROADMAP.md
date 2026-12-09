@@ -466,8 +466,9 @@ Requested by the owner on 2026-12-09 for the next version (all suggestions accep
 - [x] **G5 Undo and redo** of every change of the session: ↶/↷ in the header, Strg+Z, Strg+Y / Strg+Umschalt+Z
       (in text fields Strg+Z stays the field's own). Three-way merge, so later changes and other devices' data
       stay (DESIGN.md §5.5).
-- [ ] **G6 Extras:** series of services, status filters ("im Voraus", "heute", "eingetreten"), duplicate a
-      service, month calendar, CSV export of the filtered list, optional update notice (off by default).
+- [x] **G6 Extras:** series of services, time filter ("im Voraus", "heute", "inzwischen eingetreten"), copy a
+      service, month calendar, CSV export of the filtered list, optional notice of new versions (off by default;
+      DESIGN.md §7.4).
 
 ---
 

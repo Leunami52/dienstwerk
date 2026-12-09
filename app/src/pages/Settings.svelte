@@ -20,6 +20,26 @@
     }
   }
 
+  // optional notice of a new version (this device only, off by default)
+  let updateCheck = $state(false);
+  let updateFound = $state<string | null>(null);
+  void api.getUpdateCheck().then((on) => (updateCheck = on), () => undefined);
+  async function setUpdateCheck(on: boolean): Promise<void> {
+    try {
+      updateCheck = await api.setUpdateCheck(on);
+    } catch (e) {
+      reportError(e);
+    }
+  }
+  async function checkNow(): Promise<void> {
+    try {
+      const info = await api.checkUpdate(true);
+      updateFound = info ? `Dienstwerk ${info.version} ist erschienen.` : "Diese Version ist aktuell.";
+    } catch (e) {
+      reportError(e);
+    }
+  }
+
   let view = $state<SettingsView | null>(null);
   let form = $state<SettingsForm>({
     default_fee: "", limit_day: "", limit_year: "", activity: "", limit_scope: "payer",
@@ -82,6 +102,15 @@
         data-testid={`theme-${value}`} /> {label}</label>
     {/each}
   </fieldset>
+</article>
+<article data-testid="update-check">
+  <header><strong>Neue Versionen</strong> <small class="muted">– nur auf diesem Gerät</small></header>
+  <label><input type="checkbox" role="switch" checked={updateCheck} onchange={(e) => setUpdateCheck(e.currentTarget.checked)}
+    data-testid="update-check-toggle" /> Beim Start nachsehen, ob es eine neue Version gibt</label>
+  <small class="muted">Fragt dazu GitHub nach der neuesten Version – ohne Angaben über dich oder deine Daten. Ausgeschaltet
+    nimmt Dienstwerk keine Verbindung ins Internet auf.</small>
+  <p><button class="outline secondary" onclick={checkNow} data-testid="update-check-now">Jetzt nachsehen</button>
+    {#if updateFound}<span data-testid="update-result">{updateFound}</span>{/if}</p>
 </article>
 <FormTemplates />
 {#if view}
