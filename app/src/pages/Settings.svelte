@@ -9,6 +9,7 @@
   import FormTemplates from "../components/FormTemplates.svelte";
   import { fill } from "../lib/placeholders";
   import { chooseTheme, currentTheme, type Theme } from "../lib/theme";
+  import { newerRelease } from "../lib/update";
 
   let theme = $state<Theme>(currentTheme());
   async function pickTheme(next: Theme): Promise<void> {
@@ -33,10 +34,10 @@
   }
   async function checkNow(): Promise<void> {
     try {
-      const info = await api.checkUpdate(true);
+      const info = await newerRelease((await api.appInfo()).version);
       updateFound = info ? `Dienstwerk ${info.version} ist erschienen.` : "Diese Version ist aktuell.";
     } catch (e) {
-      reportError(e);
+      updateFound = `Keine Verbindung zu GitHub (${e instanceof Error ? e.message : String(e)}).`;
     }
   }
 

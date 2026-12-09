@@ -32,6 +32,7 @@
   import LegacyHint from "./components/LegacyHint.svelte";
   import { addNote, clearNotes, notes } from "./lib/notes.svelte";
   import { openLink } from "./lib/files";
+  import { newerRelease } from "./lib/update";
   import type { UndoState } from "./lib/generated/UndoState";
 
   let info = $state<AppInfo | null>(null);
@@ -126,6 +127,17 @@
     if (action && run(action)) e.preventDefault();
   }
 
+  /** Optional (Einstellungen → Neue Versionen, off by default): ask GitHub once per start. */
+  async function announceUpdate(current: string): Promise<void> {
+    try {
+      if (!(await api.getUpdateCheck())) return;
+      const found = await newerRelease(current);
+      if (found) addNote("info", `Dienstwerk ${found.version} ist erschienen.`, { label: "Ansehen", run: () => openLink(found.url) });
+    } catch {
+      // offline: no notice
+    }
+  }
+
   function go(page: Page): void {
     moreOpen = false;
     navigate(page);
@@ -172,11 +184,10 @@
   }
 
   onMount(() => {
-    api.appInfo().then((i) => (info = i), reportError);
-    // optional (Einstellungen → Neue Versionen): ask once per start
-    api.checkUpdate(false).then((found) => {
-      if (found) addNote("info", `Dienstwerk ${found.version} ist erschienen.`, { label: "Ansehen", run: () => openLink(found.url) });
-    }, () => undefined);
+    api.appInfo().then((i) => {
+      info = i;
+      void announceUpdate(i.version);
+    }, reportError);
     void refresh();
     lastAuto = Date.now();
     const onFocus = () => void autoSync();

@@ -73,7 +73,6 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         services::restore_service,
         services::export_services_csv,
         services::save_series,
-        update::check_update,
         update::get_update_check,
         update::set_update_check,
         services::delete_services,

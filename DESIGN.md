@@ -561,8 +561,9 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
 - **Settings**: venues, payers, defaults, limits, file-name pattern; profile check ("profile.toml found / missing fields").
 - **Sync status**: device, last publish, unpublished changes, merge log.
 - **New versions (2.2, off by default):** per device (`update_check` in `desktop.toml`); when on, the window asks
-  GitHub's API for the latest release once per start (plain user agent `Dienstwerk/<version>`, nothing else) and
-  shows a note if it is newer. Switched off, Dienstwerk makes no internet connection.
+  GitHub's API for the latest release once per start (`lib/update.ts`, a plain `fetch`; the CSP allows only
+  `https://api.github.com` besides the program) and shows a note if it is newer. The program itself has no HTTP
+  client; switched off, Dienstwerk makes no internet connection.
 
 UI strings live in one place so the language (English/German) can be switched easily.
 
