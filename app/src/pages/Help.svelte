@@ -15,6 +15,7 @@
     ["regeln", "Grenzen und Formulare"],
     ["csv", "Papieraufzeichnungen (CSV) importieren"],
     ["tasten", "Tastenkürzel"],
+    ["rueckgaengig", "Rückgängig"],
     ["daten", "Wo die Daten liegen"],
     ["ueber", "Über Dienstwerk und Lizenz"],
   ];
@@ -172,6 +173,10 @@
   <table>
     <tbody>
       <tr><td><kbd>F11</kbd></td><td>Vollbild ein/aus (beim Start ist das Fenster maximiert; seine Größe merkt sich Dienstwerk)</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>Z</kbd></td><td>Letzte Änderung rückgängig machen (auch über ↶ oben; in einem Textfeld macht
+        <kbd>Strg</kbd> + <kbd>Z</kbd> wie gewohnt nur das Tippen rückgängig)</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>Y</kbd> oder <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>Z</kbd></td><td>Rückgängig Gemachtes
+        wiederherstellen (↷)</td></tr>
       <tr><td><kbd>Strg</kbd> + <kbd>N</kbd></td><td>Neuer Dienst (Cursor im Datumsfeld)</td></tr>
       <tr><td><kbd>Strg</kbd> + <kbd>S</kbd></td><td>Das geöffnete Formular speichern</td></tr>
       <tr><td><kbd>Strg</kbd> + <kbd>F</kbd></td><td>In das Suchfeld der Liste springen</td></tr>
@@ -181,6 +186,16 @@
       <tr><td><kbd>Strg</kbd> + <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd></td><td>Schrift größer / kleiner / normal</td></tr>
     </tbody>
   </table>
+</article>
+
+<article id="hilfe-rueckgaengig" data-testid="help-undo">
+  <header><strong>Rückgängig und Wiederherstellen</strong></header>
+  <p>Jede Änderung dieser Sitzung lässt sich mit ↶ (oder <kbd>Strg</kbd> + <kbd>Z</kbd>) zurücknehmen, auch mehrere
+    nacheinander; ↷ stellt sie wieder her. Der Tooltip der Schaltfläche sagt, was zurückgenommen würde. Zurückgenommen
+    wird genau diese eine Änderung – was danach geändert wurde, auch auf einem anderen Gerät, bleibt erhalten.</p>
+  <p>Grenzen: Die Liste gilt nur bis zum Schließen des Fensters bzw. zum Wechsel des Datenbestands. Ein erzeugtes
+    Formular wird beim Zurücknehmen aus dem Datenordner entfernt, solange es unverändert ist. Versandte E-Mails,
+    Check-out-PDFs, die persönlichen Daten und die Einstellungen dieses Geräts lassen sich nicht zurücknehmen.</p>
 </article>
 
 <article id="hilfe-csv" data-testid="help-csv">

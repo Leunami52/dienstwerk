@@ -298,6 +298,9 @@ impl Session<'_> {
 
     fn click(&self, selector: &str) {
         let element = self.find(selector);
+        // into the middle: at the lower edge it may be under the sticky bar of the services list
+        let script = "document.querySelector(arguments[0])?.scrollIntoView({ block: 'center' }); return true;";
+        self.script(script, &[json!(selector)]);
         self.post(&format!("/element/{element}/click"), &json!({}));
     }
 
@@ -442,7 +445,7 @@ fn opens_the_data_set_and_publishes_on_close() {
 
     let driver = Driver::start(&home, 4510);
     let window = driver.session();
-    window.wait_text("[data-testid=totals]", "1 Dienste");
+    window.wait_text("[data-testid=totals]", "1 Dienst ");
     assert!(window.text("footer").contains("Gerät: Testgerät"));
     assert!(window.text(".banner-warning").contains("nicht erreichbar"));
     assert!(
@@ -576,7 +579,7 @@ fn wizard_creates_a_data_set_with_profile_and_import() {
     window.wait_text("[data-testid=import-done]", "Importiert: 1 Dienste");
     window.screenshot("c2-import");
     window.click("[data-testid=finish]");
-    window.wait_text("[data-testid=totals]", "1 Dienste");
+    window.wait_text("[data-testid=totals]", "1 Dienst ");
     assert!(window.text("footer").contains("Gerät: Laptop"));
     window.close_window();
 
@@ -623,7 +626,7 @@ fn wizard_opens_an_existing_data_set() {
     window.click("[data-testid=setup]");
     window.click("[data-testid=skip-profile]");
     window.click("[data-testid=skip-import]");
-    window.wait_text("[data-testid=totals]", "1 Dienste");
+    window.wait_text("[data-testid=totals]", "1 Dienst ");
     window.screenshot("c2-opened");
     window.close_window();
     let status = home.cli_within(&["status"], Duration::from_secs(10));
@@ -669,7 +672,7 @@ fn several_data_sets_test_data_marked_most_recent_opens() {
     window.screenshot("c3-list");
     window.click("[data-testid=dataset-Daten] [data-testid=open-dataset]");
     assert_eq!(window.text("[data-testid=dataset-label]"), "Daten");
-    window.wait_text("[data-testid=totals]", "1 Dienste");
+    window.wait_text("[data-testid=totals]", "1 Dienst ");
     window.close_window();
 
     // the most recently used one opens on the next start
@@ -983,6 +986,63 @@ fn requests_and_payments() {
     assert!(list.contains("angefordert"), "{list}");
 }
 
+/// Undo and redo: shortcuts, the buttons in the header and in the note; typing keeps its own Ctrl+Z.
+#[test]
+fn undo_and_redo() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4680);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    let undo_off = "return document.querySelector('[data-testid=undo-btn]').disabled ? 'aus' : 'an';";
+    assert_eq!(w.eval(undo_off), "aus", "nothing to undo at the start");
+    w.type_and_leave("[data-testid=field-date]", "6.12.2026");
+    w.type_and_leave("[data-testid=field-note]", "Nikolaus");
+    w.click("[data-testid=save]");
+    w.wait_text("[data-testid=notes]", "gespeichert");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+
+    // in a text field Ctrl+Z belongs to the field
+    w.script(
+        "document.querySelector('[data-testid=field-note]').focus(); return true;",
+        &[],
+    );
+    w.press("z", "KeyZ", &json!({"ctrlKey": true}));
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(w.text("[data-testid=totals]").contains("2 Dienste"));
+
+    // elsewhere it undoes the last change
+    w.script("document.activeElement.blur(); return true;", &[]);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval(undo_off) != "an" && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    w.press("z", "KeyZ", &json!({"ctrlKey": true}));
+    w.wait_text("[data-testid=notes]", "Rückgängig gemacht: Dienst Nr. 2 angelegt.");
+    w.wait_text("[data-testid=totals]", "1 Dienst");
+    w.screenshot("g5-undone");
+    w.click("[data-testid=undo]"); // the note's "Wiederholen"
+    w.wait_text("[data-testid=notes]", "Wiederhergestellt: Dienst Nr. 2 angelegt.");
+    w.wait_text("[data-testid=services]", "Nikolaus");
+
+    // the buttons in the header, and Ctrl+Y
+    w.click("[data-testid=undo-btn]");
+    w.wait_text("[data-testid=totals]", "1 Dienst");
+    w.press("y", "KeyY", &json!({"ctrlKey": true}));
+    w.wait_text("[data-testid=notes]", "Wiederhergestellt");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    w.close_window();
+
+    // the history ends with the session
+    let w = driver.session();
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(w.eval(undo_off), "aus");
+    w.close_window();
+}
+
 /// Pretend the rows were created `days` days ago: change the local working copy while the app is closed and
 /// mark it as changed, so the next start publishes it like any change.
 fn backdate(home: &Home, days: i64) {
@@ -1244,7 +1304,7 @@ fn in_advance() {
     w.click("[data-testid=advance-hint]");
     w.wait_text("[data-testid=select-group]", "im Voraus");
     // only the running quarter is ticked, not the later one
-    w.wait_text("[data-testid=preview]", "Vorschau (1 Dienste)");
+    w.wait_text("[data-testid=preview]", "Vorschau (1 Dienst)");
     w.screenshot("g1-request-select");
     w.click("[data-testid=preview]");
     let form = w.wait_text("[data-testid=preview-form]", "Im Voraus");

@@ -5,3 +5,4 @@ pub mod graph;
 pub mod merge;
 pub mod retention;
 pub mod store;
+pub mod undo;

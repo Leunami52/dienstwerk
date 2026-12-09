@@ -234,7 +234,7 @@
         </label>
       </div>
       <div class="actions">
-        <button disabled={busy || checked.size === 0} onclick={showPreview} data-testid="preview">Vorschau ({checked.size} Dienste)</button>
+        <button disabled={busy || checked.size === 0} onclick={showPreview} data-testid="preview">Vorschau ({checked.size} Dienst{checked.size === 1 ? "" : "e"})</button>
         <button class="secondary outline" disabled={checked.size === 0} onclick={manual} data-testid="manual">
           Auf Papier ausgefüllt – nur als angefordert markieren</button>
       </div>

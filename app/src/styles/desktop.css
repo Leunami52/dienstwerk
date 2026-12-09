@@ -20,6 +20,9 @@ header .nav-btn {
   border-radius: var(--pico-border-radius); cursor: pointer; text-decoration: none;
 }
 header .nav-btn:hover, header .nav-btn:focus-visible { background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); border-color: var(--pico-secondary-background); }
+header .undo-redo { display: flex; gap: .2rem; margin-left: .6rem; }
+header .nav-btn.icon { padding: .3rem .5rem; font-size: 1em; line-height: 1; }
+header .nav-btn:disabled { opacity: .35; cursor: default; }
 header .nav-btn[aria-current="page"] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); font-weight: 600; }
 header details.dropdown > summary.nav-btn:not([role]) {
   height: auto; padding: .3rem .7rem; font-size: .9em; color: var(--pico-color); background: transparent;

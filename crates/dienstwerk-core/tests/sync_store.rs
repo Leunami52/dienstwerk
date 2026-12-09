@@ -506,6 +506,138 @@ fn second_store_on_the_same_device_waits_for_the_lock() {
     assert!(other.try_lock().is_ok(), "released afterwards");
 }
 
+// ---------------------------------------------------------------- undo / redo
+
+const NOTES: &str = "SELECT number, date, COALESCE(note, '') FROM service WHERE deleted_at IS NULL ORDER BY number";
+
+fn notes(store: &Store) -> Vec<String> {
+    rows(store, NOTES)
+        .into_iter()
+        .map(|r| r.2.unwrap_or_default())
+        .collect()
+}
+
+#[test]
+fn undo_and_redo_revert_exactly_one_change() {
+    let env = Env::new();
+    let mut s = env.store("a", &env.path("Sync"));
+    s.create_new().unwrap();
+    assert_eq!(s.undo_label(), None);
+    let a = add_service(&mut s, "2026-01-06", "Eidenberg", Some("A"));
+    add_service(&mut s, "2026-01-13", "Eidenberg", Some("B"));
+    update_service(&mut s, &a, &[("note", &"A2")]);
+    assert_eq!(notes(&s), ["A2", "B"]);
+    assert_eq!(s.undo_label(), Some("Dienst Nr. 1 geändert"));
+
+    assert_eq!(s.undo().unwrap().as_deref(), Some("Dienst Nr. 1 geändert"));
+    assert_eq!(notes(&s), ["A", "B"]);
+    assert_eq!(s.undo().unwrap().as_deref(), Some("Dienst Nr. 2 angelegt"));
+    assert_eq!(notes(&s), ["A"]);
+    assert_eq!(s.redo_label(), Some("Dienst Nr. 2 angelegt"));
+    assert_eq!(s.redo().unwrap().as_deref(), Some("Dienst Nr. 2 angelegt"));
+    assert_eq!(notes(&s), ["A", "B"]);
+    assert!(!s.dirty(), "undo and redo are published like any change");
+
+    // a new change ends what could be redone
+    add_service(&mut s, "2026-01-20", "Eidenberg", Some("C"));
+    assert_eq!(s.redo_label(), None);
+    assert_eq!(s.undo().unwrap().as_deref(), Some("Dienst Nr. 3 angelegt"));
+    // several at once, deleted
+    s.transaction(|tx| {
+        tx.execute("UPDATE service SET deleted_at = ?1", [Timestamp::now()])?;
+        Ok::<_, StoreError>(())
+    })
+    .unwrap();
+    assert_eq!(s.undo_label(), Some("2 Dienste gelöscht (Nr. 1, 2)"));
+    s.undo().unwrap();
+    assert_eq!(notes(&s), ["A", "B"]);
+    // a transaction that changes nothing is no step
+    s.transaction(|_| Ok::<_, StoreError>(())).unwrap();
+    assert_eq!(s.undo_label(), Some("Dienst Nr. 2 angelegt"));
+}
+
+#[test]
+fn undo_keeps_what_another_device_changed_meanwhile() {
+    let env = Env::new();
+    let (a_dir, b_dir, sid) = two_offline_devices(&env);
+    let mut a = env.store("a", &a_dir);
+    a.open().unwrap();
+    add_service(&mut a, "2026-01-13", "Eidenberg", Some("von A"));
+    sync_files(&a_dir, &b_dir, false);
+    {
+        let mut b = env.store("b", &b_dir);
+        b.open().unwrap();
+        update_service(&mut b, &sid, &[("note", &"von B")]);
+    }
+    sync_files(&b_dir, &a_dir, false);
+    assert_eq!(a.undo().unwrap().as_deref(), Some("Dienst Nr. 2 angelegt"));
+    assert_eq!(notes(&a), ["von B"]);
+    assert_eq!(a.redo().unwrap().as_deref(), Some("Dienst Nr. 2 angelegt"));
+    assert_eq!(notes(&a), ["von B", "von A"]);
+}
+
+#[test]
+fn undo_moves_an_unchanged_form_away_and_redo_back() {
+    let env = Env::new();
+    let shared = env.path("Sync");
+    let mut s = env.store("a", &shared);
+    s.create_new().unwrap();
+    let make = |s: &mut Store, file: &str, content: &[u8]| {
+        let path = shared.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+        let sha = dienstwerk_core::forms::sha256_hex(content);
+        s.transaction(|tx| {
+            let venue = ensure_venue(tx, "Eidenberg");
+            let payer: String = tx.query_row("SELECT default_payer_id FROM venue WHERE id = ?1", [&venue], |r| {
+                r.get(0)
+            })?;
+            let number: i64 = tx.query_row("SELECT COALESCE(MAX(number), 0) + 1 FROM pay_request", [], |r| r.get(0))?;
+            tx.execute(
+                "INSERT INTO pay_request (id, number, payer_id, period, status, origin, file_name, file_sha256,
+                   created_at, updated_at) VALUES (?1, ?2, ?3, '2026-10', 'draft', 'generated', ?4, ?5, ?6, ?6)",
+                params![new_id(), number, payer, file, sha, Timestamp::now()],
+            )?;
+            Ok::<_, StoreError>(())
+        })
+        .unwrap();
+        path
+    };
+    let kept = make(&mut s, "requests/2026/Muster_Q4.xlsx", b"form one");
+    assert_eq!(
+        s.undo_label(),
+        Some("Anforderung Nr. 1 angelegt, Ort angelegt, Zahler angelegt")
+    );
+    s.undo().unwrap();
+    assert!(!kept.exists(), "unchanged form moved away");
+    s.redo().unwrap();
+    assert_eq!(fs::read(&kept).unwrap(), b"form one");
+
+    // changed by hand after it was made: stays where it is
+    let edited = make(&mut s, "requests/2026/Muster_Q4_2.xlsx", b"form two");
+    fs::write(&edited, b"filled in by hand").unwrap();
+    s.undo().unwrap();
+    assert_eq!(fs::read(&edited).unwrap(), b"filled in by hand");
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM pay_request"), 1);
+}
+
+#[test]
+fn history_ends_with_the_session() {
+    let env = Env::new();
+    let shared = env.path("Sync");
+    {
+        let mut s = env.store("a", &shared);
+        s.create_new().unwrap();
+        add_service(&mut s, "2026-01-06", "Eidenberg", None);
+        assert!(s.undo_label().is_some());
+    }
+    assert!(!env.path("state/a/tmp").exists(), "copies removed with the store");
+    let mut s = env.store("a", &shared);
+    s.open().unwrap();
+    assert_eq!(s.undo_label(), None);
+    assert_eq!(s.undo().unwrap(), None);
+}
+
 // ---------------------------------------------------------------- property: merging never loses a service
 
 #[derive(Debug, Clone)]

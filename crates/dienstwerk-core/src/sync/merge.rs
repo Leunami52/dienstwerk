@@ -61,7 +61,7 @@ impl Cell {
         }
     }
 
-    fn from_ref(value: ValueRef<'_>) -> Cell {
+    pub(crate) fn from_ref(value: ValueRef<'_>) -> Cell {
         match value {
             ValueRef::Null => Cell::Null,
             ValueRef::Integer(i) => Cell::Int(i),

@@ -1,4 +1,4 @@
-//! What concerns today, and what was entered in advance and has arrived since (DESIGN.md §8.6). Like "in
+//! What concerns today, and what was entered in advance and has arrived since (DESIGN.md §8.5). Like "in
 //! advance", nothing is stored: everything follows from the dates and from when a row was created.
 //!
 //! * A **service** concerns its date; a **payment** the day it is received (or a day one of its services is

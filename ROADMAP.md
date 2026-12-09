@@ -453,6 +453,22 @@ alternative.**
       for January would otherwise hide it).
       Released as 2.1.0 (schema 6 unchanged, so 2.0 and 2.1 can share a data set).
 
+Requested by the owner on 2026-12-09 for the next version (all suggestions accepted):
+
+- [x] **G2 Window and keys:** the window starts maximised and remembers its size (`desktop.toml`), F11 toggles
+      full screen; menu entries are buttons with the current page filled in; "bezahlt ✓" became a button "Als
+      bezahlt markieren"; shortcuts Strg+N/S/F, Alt+1…5, Esc, F1, Strg+Plus/Minus/0 (Help → Tastenkürzel).
+- [x] **G3 Several services at once:** checkbox column and a bar in the services list – one request, one payment,
+      or the trash for all ticked services (DESIGN.md §7.3).
+- [x] **G4 Today:** one colour and the badge "heute" for what concerns today, dashed and "im Voraus erfasst" when
+      it was entered on an earlier day; the overview collects what was entered in advance and has come to pass
+      until "Alles geprüft" (DESIGN.md §8.5).
+- [x] **G5 Undo and redo** of every change of the session: ↶/↷ in the header, Strg+Z, Strg+Y / Strg+Umschalt+Z
+      (in text fields Strg+Z stays the field's own). Three-way merge, so later changes and other devices' data
+      stay (DESIGN.md §5.5).
+- [ ] **G6 Extras:** series of services, status filters ("im Voraus", "heute", "eingetreten"), duplicate a
+      service, month calendar, CSV export of the filtered list, optional update notice (off by default).
+
 ---
 
 ## 11. Working method (for Claude)

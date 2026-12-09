@@ -89,6 +89,6 @@
       <Field label="Referenz" name="reference" bind:value={form.reference} hint="z. B. Buchungstext" />
       <Field label="Notiz" name="note" bind:value={form.note} />
     </div>
-    <button type="submit" data-testid="save-payment">Zahlung speichern ({checked.size} Dienste)</button>
+    <button type="submit" data-testid="save-payment">Zahlung speichern ({checked.size} Dienst{checked.size === 1 ? "" : "e"})</button>
   </form>
 {/if}
