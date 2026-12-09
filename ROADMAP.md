@@ -470,6 +470,8 @@ Requested by the owner on 2026-12-09 for the next version (all suggestions accep
       service, month calendar, CSV export of the filtered list, optional notice of new versions (off by default;
       DESIGN.md §7.4).
 
+G2–G6 released as 2.2.0 (schema 6 unchanged, so 2.0, 2.1 and 2.2 can share a data set).
+
 ---
 
 ## 11. Working method (for Claude)

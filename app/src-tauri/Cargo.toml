@@ -26,8 +26,8 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
-dienstwerk-core = { path = "../../crates/dienstwerk-core", version = "2.1.0" }
-dienstwerk-pdf = { path = "../../crates/dienstwerk-pdf", version = "2.1.0" }
+dienstwerk-core = { path = "../../crates/dienstwerk-core", version = "2.2.0" }
+dienstwerk-pdf = { path = "../../crates/dienstwerk-pdf", version = "2.2.0" }
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-single-instance = "2.5.5"
 # the desktop's own file dialog via the XDG portal (KDE: the KDE dialog, GNOME: the GNOME one; zenity as fallback)

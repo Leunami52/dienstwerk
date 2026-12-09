@@ -1250,7 +1250,7 @@ dependencies = [
 
 [[package]]
 name = "dienstwerk-app"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "base64 0.23.1",
  "dienstwerk-core",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "dienstwerk-cli"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "clap",
  "dienstwerk-core",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "dienstwerk-core"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "csv",
  "directories",
@@ -1313,7 +1313,7 @@ dependencies = [
 
 [[package]]
 name = "dienstwerk-pdf"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "dienstwerk-core",
  "hayro",
