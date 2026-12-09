@@ -8,7 +8,9 @@
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate, takeFocusEntry, takeServicesPreset, withServices } from "../lib/router.svelte";
+  import { navigate, takeCopiedService, takeFocusEntry, takeServicesPreset, withServices } from "../lib/router.svelte";
+  import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+  import MonthCalendar from "../components/MonthCalendar.svelte";
   import { euro } from "../lib/format";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
@@ -19,7 +21,7 @@
   let { onchanged }: Props = $props();
 
   const MONTHS = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-  const emptyFilter = (): ServiceFilter => ({ year: "", month: "", venue_id: "", payer_id: "", status: "", settlement: "", date: "", search: "", sort: "neu" });
+  const emptyFilter = (): ServiceFilter => ({ year: "", month: "", venue_id: "", payer_id: "", status: "", when: "", settlement: "", date: "", search: "", sort: "neu" });
 
   let ctx = $state<EntryContext | null>(null);
   let form = $state<ServiceFormDto | null>(null);
@@ -43,6 +45,7 @@
   }
 
   async function loadList(): Promise<void> {
+    if (view === "calendar") calendarMonth();
     list = await api.listServices($state.snapshot(filter));
     // the selection keeps only services still shown
     const shown = new Set(list.rows.map((r) => r.id));
@@ -79,9 +82,74 @@
     }
   }
 
+  // ---------------------------------------------------------------- series, CSV, calendar
+  let seriesWeeks = $state(1);
+  let seriesUntil = $state("");
+  async function saveSeries(): Promise<void> {
+    if (!form) return;
+    busy = true;
+    try {
+      const notes = await api.saveSeries($state.snapshot(form), seriesUntil, seriesWeeks);
+      clearNotes();
+      addNotes(notes);
+      seriesUntil = "";
+      await loadEntry();
+      await loadList();
+      onchanged();
+    } catch (e) {
+      const err = apiError(e);
+      errors = err.fields;
+      if (Object.keys(err.fields).length === 0) reportError(e);
+    } finally {
+      busy = false;
+    }
+  }
+  async function exportCsv(): Promise<void> {
+    try {
+      const path = await saveDialog({ defaultPath: "Dienste.csv", filters: [{ name: "CSV", extensions: ["csv"] }] });
+      if (!path) return;
+      const note = await api.exportServicesCsv($state.snapshot(filter), path);
+      clearNotes();
+      addNotes([note]);
+    } catch (e) {
+      reportError(e);
+    }
+  }
+  const VIEW_KEY = "dienstwerk.services.view";
+  let view = $state<"list" | "calendar">(localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "list");
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  /** The calendar shows one month: the filtered one, or the running one. */
+  function calendarMonth(): void {
+    if (filter.year && filter.month) return;
+    filter.year = filter.year || String(now.getFullYear());
+    filter.month = filter.month || String(now.getMonth() + 1);
+  }
+  async function showView(next: "list" | "calendar"): Promise<void> {
+    view = next;
+    localStorage.setItem(VIEW_KEY, next);
+    if (next === "calendar") {
+      calendarMonth();
+      await loadList();
+    }
+  }
+  async function moveMonth(delta: number): Promise<void> {
+    const index = Number(filter.year) * 12 + Number(filter.month) - 1 + delta;
+    filter.year = String(Math.floor(index / 12));
+    filter.month = String((index % 12) + 1);
+    await loadList();
+  }
+
   onMount(() => {
+    if (view === "calendar") calendarMonth();
     Promise.all([loadEntry(), loadList()])
       .then(async () => {
+        const copy = takeCopiedService();
+        if (copy && ctx) {
+          form = { ...copy, date: ctx.defaults.date };
+          formKey += 1;
+          addNote("info", "Kopie: alle Angaben übernommen – bitte das Datum des neuen Dienstes eintragen.");
+        }
         if (!takeFocusEntry()) return;
         await tick();
         document.querySelector<HTMLInputElement>("[data-testid=entry] [data-testid=field-date]")?.focus();
@@ -161,6 +229,23 @@
           <button type="submit" class="secondary" disabled={busy} data-testid="save">Speichern</button>
           <small class="muted">„Speichern &amp; nächster“ behält Datum und Ort – praktisch beim Nachtragen.</small>
         </div>
+        <details class="series" data-testid="series">
+          <summary>Als Serie speichern (z. B. jeden Sonntag)</summary>
+          <div class="series-row">
+            <span>Ab dem Datum oben alle</span>
+            <select bind:value={seriesWeeks} aria-label="Abstand in Wochen" data-testid="series-weeks">
+              {#each [1, 2, 3, 4] as w (w)}<option value={w}>{w === 1 ? "1 Woche" : `${w} Wochen`}</option>{/each}
+            </select>
+            <span>bis</span>
+            <input type="text" bind:value={seriesUntil} placeholder="TT.MM.JJJJ" aria-label="Letzter Tag der Serie"
+              aria-invalid={errors.series_until ? true : undefined} data-testid="series-until" />
+            <button type="button" class="secondary" disabled={busy || !seriesUntil.trim()} onclick={saveSeries}
+              data-testid="save-series">Serie speichern</button>
+          </div>
+          {#if errors.series_until || errors.series_weeks}<small class="error-text">{errors.series_until ?? errors.series_weeks}</small>{/if}
+          <small class="muted">Alle Dienste bekommen Ort, Beginn, Betrag und Notiz von oben – in einem Schritt, also auch mit
+            einem Klick rückgängig. Das Tageslimit wird danach gemeldet, nicht vorher gefragt.</small>
+        </details>
       </form>
     </article>
   {/if}
@@ -192,6 +277,12 @@
         <option value="bezahlt">bezahlt</option>
         <option value="erledigt">erledigt (0 €)</option>
       </select>
+      <select bind:value={filter.when} aria-label="Zeitpunkt" onchange={loadList} data-testid="filter-when">
+        <option value="">Jeder Zeitpunkt</option>
+        <option value="voraus">im Voraus</option>
+        <option value="heute">heute</option>
+        <option value="eingetreten" title="im Voraus erfasst, und der Tag ist inzwischen gekommen">inzwischen eingetreten</option>
+      </select>
       <select bind:value={filter.settlement} aria-label="Abrechnung" onchange={loadList}>
         <option value="">Jede Abrechnung</option>
         <option value="form">über Formular</option>
@@ -209,7 +300,17 @@
       {#if filterActive}<button type="button" class="outline secondary" onclick={resetFilter}>Zurücksetzen</button>{/if}
     </form>
 
-    <div class="overflow-auto">
+    <div class="view-switch">
+      <button class:outline={view !== "list"} class="secondary" aria-pressed={view === "list"} onclick={() => showView("list")}
+        data-testid="view-list">Liste</button>
+      <button class:outline={view !== "calendar"} class="secondary" aria-pressed={view === "calendar"} onclick={() => showView("calendar")}
+        data-testid="view-calendar">Kalender</button>
+    </div>
+    {#if view === "calendar"}
+      <MonthCalendar rows={list.rows} year={Number(filter.year)} month={Number(filter.month)} {todayIso}
+        onmove={moveMonth} onopen={(id) => navigate("service", id)} />
+    {/if}
+    <div class="overflow-auto" hidden={view === "calendar"}>
       <table class="striped services" data-testid="services">
         <thead>
           <tr><th class="pick"><input type="checkbox" checked={allSelected} aria-label="Alle angezeigten Dienste auswählen"
@@ -262,6 +363,7 @@
         <button class="outline secondary" data-shortcut="cancel" onclick={() => toggleAll(false)}>Auswahl aufheben</button>
       </div>
     {/if}
-    <p><button class="link" onclick={() => navigate("trash")} data-testid="nav-trash">Papierkorb</button></p>
+    <p class="list-links"><button class="link" onclick={() => navigate("trash")} data-testid="nav-trash">Papierkorb</button>
+      <button class="link" onclick={exportCsv} data-testid="export-csv">Angezeigte Dienste als CSV exportieren …</button></p>
   {/if}
 {/if}

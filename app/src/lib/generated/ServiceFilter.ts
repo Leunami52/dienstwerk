@@ -9,6 +9,10 @@ export type ServiceFilter = { year: string, month: string, venue_id: string, pay
  */
 status: string, 
 /**
+ * Compared with today: `voraus`, `heute`, `eingetreten` (entered in advance, its day has come).
+ */
+when: string, 
+/**
  * `form` or `cash`.
  */
 settlement: string, 

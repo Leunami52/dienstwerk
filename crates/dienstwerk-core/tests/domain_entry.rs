@@ -287,6 +287,26 @@ fn filters_and_totals() {
     );
     let (_, totals) = entry::list(&conn, &Filter::default()).unwrap();
     assert_eq!((totals.count, totals.sum, totals.open), (2, Cents(4000), Cents(4000)));
+    // when, compared with a day: both were entered today (in the test: after both dates)
+    let when = |w| {
+        notes(Filter {
+            when: Some(w),
+            ..Filter::default()
+        })
+    };
+    assert_eq!(when(entry::When::Ahead(d("2025-01-01"))), ["Ostersonntag"]);
+    assert_eq!(when(entry::When::Today(d("2025-04-20"))), ["Ostersonntag"]);
+    assert!(
+        when(entry::When::Arrived(d("2030-01-01"))).is_empty(),
+        "entered after the day"
+    );
+    conn.execute("UPDATE service SET created_at = '2024-11-01T10:00:00.000Z'", [])
+        .unwrap();
+    assert_eq!(when(entry::When::Arrived(d("2025-01-06"))), ["Christtag"]);
+    assert_eq!(
+        when(entry::When::Arrived(d("2030-01-01"))),
+        ["Christtag", "Ostersonntag"]
+    );
     assert_eq!(
         notes(Filter {
             settlement: Some(Settlement::Cash),

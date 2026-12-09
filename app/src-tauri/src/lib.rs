@@ -18,6 +18,7 @@ mod requests;
 mod services;
 mod session;
 mod templates;
+mod update;
 mod wizard;
 
 use std::sync::Mutex;
@@ -70,6 +71,10 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         services::get_service,
         services::delete_service,
         services::restore_service,
+        services::export_services_csv,
+        services::save_series,
+        update::get_update_check,
+        update::set_update_check,
         services::delete_services,
         services::restore_services,
         services::list_trash,

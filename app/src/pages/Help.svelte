@@ -14,6 +14,7 @@
     ["hinweise", "Was die Hinweise bedeuten"],
     ["regeln", "Grenzen und Formulare"],
     ["csv", "Papieraufzeichnungen (CSV) importieren"],
+    ["liste", "Die Dienstliste"],
     ["tasten", "Tastenkürzel"],
     ["rueckgaengig", "Rückgängig"],
     ["daten", "Wo die Daten liegen"],
@@ -165,6 +166,24 @@
       eingetreten ist. Die Übersicht sammelt alles im Voraus Erfasste, dessen Tag inzwischen gekommen ist, bis
       <em>Alles geprüft</em> geklickt wird – auch wenn Dienstwerk an dem Tag nicht geöffnet war.</li>
     <li>Die Dateinamen der Formulare lassen sich unter <em>Mehr → Einstellungen</em> anpassen.</li>
+  </ul>
+</article>
+
+<article id="hilfe-liste" data-testid="help-list">
+  <header><strong>Die Dienstliste</strong></header>
+  <ul>
+    <li><strong>Serien:</strong> unter dem Eingabeformular „Als Serie speichern“ – z. B. jeden Sonntag 9:30 in
+      Eidenberg bis Jahresende. Alle Dienste entstehen in einem Schritt (ein Klick auf ↶ nimmt die ganze Serie zurück).</li>
+    <li><strong>Kopieren:</strong> auf der Seite eines Dienstes übernimmt „Kopieren“ alle Angaben in einen neuen Dienst;
+      nur das Datum ist neu einzutragen.</li>
+    <li><strong>Mehrere auf einmal:</strong> Dienste links ankreuzen (die Kopfzeile kreuzt alle angezeigten an) – dann
+      eine Anforderung oder eine Zahlung für sie erstellen oder sie gemeinsam löschen.</li>
+    <li><strong>Zeitpunkt:</strong> der Filter zeigt Dienste im Voraus, von heute, oder – „inzwischen eingetreten“ –
+      im Voraus erfasste, deren Tag inzwischen gekommen ist (zum Nachprüfen).</li>
+    <li><strong>Kalender:</strong> „Kalender“ über der Liste zeigt einen Monat; ‹ und › blättern, ein Klick öffnet den
+      Dienst. Die übrigen Filter gelten auch hier.</li>
+    <li><strong>CSV-Export:</strong> „Angezeigte Dienste als CSV exportieren“ speichert genau die gefilterte Liste –
+      im selben Format wie der Import, also z. B. für LibreOffice Calc.</li>
   </ul>
 </article>
 

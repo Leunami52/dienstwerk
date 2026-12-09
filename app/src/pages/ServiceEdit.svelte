@@ -8,7 +8,7 @@
   import { api, apiError, type LimitDialog as Limit, type ServiceDetail } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate } from "../lib/router.svelte";
+  import { copyService, navigate } from "../lib/router.svelte";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
 
@@ -86,6 +86,8 @@
       <div class="actions">
         <button type="submit" disabled={busy} data-testid="save-edit">Speichern</button>
         <button type="button" class="secondary outline" onclick={() => navigate("services")}>Abbrechen</button>
+        <button type="button" class="secondary outline" title="Neuen Dienst mit denselben Angaben erfassen" data-testid="copy-service"
+          onclick={() => detail && copyService($state.snapshot(detail.form))}>Kopieren</button>
         <button type="button" class="outline contrast" data-testid="delete-service" onclick={remove}>Löschen</button>
       </div>
     </form>

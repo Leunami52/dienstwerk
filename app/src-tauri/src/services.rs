@@ -4,7 +4,9 @@
 // Tauri hands state to commands by value (`State<'_, T>` is a cheap reference wrapper).
 #![allow(clippy::needless_pass_by_value)]
 
-use dienstwerk_core::domain::entry::{self, Filter, LimitAction, NoteKind, Parsed, ServiceForm, Sort, StatusFilter};
+use dienstwerk_core::domain::entry::{
+    self, Filter, LimitAction, NoteKind, Parsed, ServiceForm, Sort, StatusFilter, When,
+};
 use dienstwerk_core::domain::rules::{DayLimitAdvice, PENDING, day_label};
 use dienstwerk_core::domain::services::{self, status_label};
 use dienstwerk_core::domain::{payments, rules, stats};
@@ -188,6 +190,9 @@ pub struct ServiceFilter {
     pub payer_id: String,
     /// `unbezahlt`, `offen`, `entwurf`, `angefordert`, `bezahlt`, `erledigt`.
     pub status: String,
+    /// Compared with today: `voraus`, `heute`, `eingetreten` (entered in advance, its day has come).
+    #[serde(default)]
+    pub when: String,
     /// `form` or `cash`.
     pub settlement: String,
     /// ISO date.
@@ -212,6 +217,12 @@ impl ServiceFilter {
                 "angefordert" => Some(StatusFilter::Only(ServiceStatus::Requested)),
                 "bezahlt" => Some(StatusFilter::Only(ServiceStatus::Paid)),
                 "erledigt" => Some(StatusFilter::Only(ServiceStatus::Settled)),
+                _ => None,
+            },
+            when: match self.when.as_str() {
+                "voraus" => Some(When::Ahead(Date::today())),
+                "heute" => Some(When::Today(Date::today())),
+                "eingetreten" => Some(When::Arrived(Date::today())),
                 _ => None,
             },
             settlement: Settlement::parse(self.settlement.trim()),
@@ -347,6 +358,33 @@ pub fn list_services(state: State<'_, AppState>, filter: ServiceFilter) -> ApiRe
                 payers: options("SELECT id, short_name FROM payer WHERE deleted_at IS NULL ORDER BY short_name")?,
             })
         })
+    }))
+}
+
+/// The filtered list as CSV (same columns as `services.csv`, so it can be imported again).
+#[tauri::command]
+pub fn export_services_csv(state: State<'_, AppState>, filter: ServiceFilter, path: String) -> ApiResult<Note> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        let (text, count) = state.with_store(|store| {
+            let conn = store.read()?;
+            let (rows, totals) = entry::list(&conn, &filter.to_core())?;
+            Ok((dienstwerk_core::io::csv_export::services_csv_of(rows)?, totals.count))
+        })?;
+        let mut path = std::path::PathBuf::from(path);
+        if path.extension().is_none() {
+            path.set_extension("csv");
+        }
+        std::fs::write(&path, text)
+            .map_err(|e| ApiError::new(format!("{} lässt sich nicht schreiben: {e}", path.display())))?;
+        Ok(Note::new(
+            "success",
+            format!(
+                "{count} Dienst{} exportiert: {}",
+                if count == 1 { "" } else { "e" },
+                path.display()
+            ),
+        ))
     }))
 }
 
@@ -533,6 +571,100 @@ pub fn save_service(
                 saved: Some(SavedService { id: saved.id, number: saved.number, date: saved.date.iso(), venue_id, notes }),
                 limit: None,
             })
+        })
+    }))
+}
+
+/// The days of a series: from `first` every `weeks` weeks up to and including `until`.
+fn series_days(first: Date, until: Date, weeks: u8) -> ApiResult<Vec<Date>> {
+    const MOST: usize = 120;
+    if !(1..=8).contains(&weeks) {
+        return Err(ApiError::fields(
+            [("series_weeks".to_owned(), "1 bis 8 Wochen.".to_owned())].into(),
+        ));
+    }
+    if until < first {
+        return Err(ApiError::fields(
+            [("series_until".to_owned(), "Liegt vor dem ersten Dienst.".to_owned())].into(),
+        ));
+    }
+    let mut days = vec![first];
+    while let Some(next) = days.last().and_then(|d| d.add_days(7 * i32::from(weeks)))
+        && next <= until
+    {
+        if days.len() == MOST {
+            return Err(ApiError::fields(
+                [(
+                    "series_until".to_owned(),
+                    format!("Höchstens {MOST} Dienste auf einmal."),
+                )]
+                .into(),
+            ));
+        }
+        days.push(next);
+    }
+    Ok(days)
+}
+
+/// Save a series: the service of the form on its date and every `weeks` weeks after it until `until`
+/// (TT.MM.JJJJ), in one step (one undo). The daily limit is not asked about here – days over it are reported.
+#[tauri::command]
+pub fn save_series(state: State<'_, AppState>, form: ServiceFormDto, until: String, weeks: u8) -> ApiResult<Vec<Note>> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        state.with_store(|store| {
+            let (p, days) = {
+                let conn = store.read()?;
+                let mut form = form;
+                form.number = String::new();
+                form.change_number = false;
+                let p = parsed(&conn, form, None)?;
+                let until = dienstwerk_core::input::parse_date_input(&until, Date::today())
+                    .map_err(|e| ApiError::fields([("series_until".to_owned(), e.to_string())].into()))?;
+                let days = series_days(p.date, until, weeks)?;
+                (p, days)
+            };
+            let saved = store.transaction(|tx| -> Result<Vec<entry::Saved>, ApiError> {
+                days.iter()
+                    .map(|d| {
+                        Ok(entry::save(
+                            tx,
+                            Parsed {
+                                date: *d,
+                                number: None,
+                                ..p.clone()
+                            },
+                            None,
+                            None,
+                        )?)
+                    })
+                    .collect()
+            })?;
+            let numbers: Vec<String> = saved.iter().map(|s| s.number.to_string()).collect();
+            let mut notes = vec![Note::new(
+                "success",
+                format!(
+                    "{} Dienste gespeichert ({} bis {}): Nr. {}.",
+                    saved.len(),
+                    day_label(days[0]),
+                    day_label(*days.last().unwrap_or(&days[0])),
+                    numbers.join(", ")
+                ),
+            )];
+            let conn = store.read()?;
+            for s in &saved {
+                notes.extend(s.notes.iter().map(|(k, t)| note(*k, t.clone())));
+                let after = Parsed {
+                    date: s.date,
+                    ..p.clone()
+                };
+                for w in entry::warnings(&conn, &after, Some(&s.id), Date::today())? {
+                    if !notes.iter().any(|n| n.text == w) {
+                        notes.push(Note::new("warning", w));
+                    }
+                }
+            }
+            Ok(notes)
         })
     }))
 }
@@ -879,4 +1011,35 @@ pub fn delete_payment(state: State<'_, AppState>, payment_id: String) -> ApiResu
             ))
         })
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Date, series_days};
+
+    fn d(iso: &str) -> Date {
+        Date::parse_iso(iso).unwrap_or_else(|| panic!("{iso}"))
+    }
+
+    #[test]
+    fn series_runs_every_n_weeks_up_to_the_last_day() {
+        let days = series_days(d("2026-11-29"), d("2026-12-27"), 1)
+            .ok()
+            .unwrap_or_default();
+        let iso: Vec<String> = days.iter().map(Date::iso).collect();
+        assert_eq!(
+            iso,
+            ["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27"]
+        );
+        assert_eq!(
+            series_days(d("2026-11-29"), d("2026-12-26"), 2).ok().map(|v| v.len()),
+            Some(2)
+        );
+        assert!(
+            series_days(d("2026-11-29"), d("2026-11-28"), 1).is_err(),
+            "ends before it starts"
+        );
+        assert!(series_days(d("2026-01-04"), d("2029-01-01"), 1).is_err(), "at most 120");
+        assert!(series_days(d("2026-01-04"), d("2026-02-01"), 0).is_err());
+    }
 }

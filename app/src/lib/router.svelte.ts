@@ -1,5 +1,6 @@
 // Which page the window shows (no URLs needed in a desktop app – just the current page and its parameter).
 import type { ServiceFilter } from "./generated/ServiceFilter";
+import type { ServiceFormDto } from "./generated/ServiceFormDto";
 import { clearNotes } from "./notes.svelte";
 
 export type Page = "services" | "service" | "trash" | "datasets" | "catalog" | "venue" | "payer"
@@ -51,6 +52,22 @@ export function takeServiceIds(): string[] {
   const ids = presetIds ?? [];
   presetIds = null;
   return ids;
+}
+
+let copied: ServiceFormDto | null = null;
+
+/** A new service with the fields of this one (the date is today's again, for typing the new one). */
+export function copyService(form: ServiceFormDto): void {
+  copied = { ...form, number: "", change_number: false };
+  focusEntry = true;
+  navigate("services");
+}
+
+/** The service handed over by `copyService` (once). */
+export function takeCopiedService(): ServiceFormDto | null {
+  const form = copied;
+  copied = null;
+  return form;
 }
 
 let servicesPreset: Partial<ServiceFilter> | null = null;

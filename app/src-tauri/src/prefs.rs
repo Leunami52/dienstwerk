@@ -15,7 +15,7 @@ fn path() -> std::io::Result<PathBuf> {
     Ok(config_dir()?.join("desktop.toml"))
 }
 
-fn get(key: &str) -> Option<String> {
+pub(crate) fn get(key: &str) -> Option<String> {
     path()
         .and_then(|p| read_toml(&p))
         .ok()
@@ -23,7 +23,7 @@ fn get(key: &str) -> Option<String> {
 }
 
 /// Store one setting; the others in the file stay.
-fn set(key: &str, value: &str) -> std::io::Result<()> {
+pub(crate) fn set(key: &str, value: &str) -> std::io::Result<()> {
     let file = path()?;
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;

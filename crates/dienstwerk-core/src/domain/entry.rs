@@ -461,6 +461,27 @@ pub enum StatusFilter {
     Only(ServiceStatus),
 }
 
+/// When a service is, compared with a day (usually today; DESIGN.md §8.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum When {
+    /// Not held yet.
+    Ahead(Date),
+    /// Held that day.
+    Today(Date),
+    /// Entered in advance, and its day has come by then.
+    Arrived(Date),
+}
+
+impl When {
+    pub fn matches(self, r: &ServiceView) -> bool {
+        match self {
+            When::Ahead(today) => r.date > today,
+            When::Today(today) => r.date == today,
+            When::Arrived(today) => r.date <= today && super::today::entered_ahead(&r.created_at, r.date),
+        }
+    }
+}
+
 /// Sort order of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sort {
@@ -481,6 +502,7 @@ pub struct Filter {
     pub venue_id: Option<String>,
     pub payer_id: Option<String>,
     pub status: Option<StatusFilter>,
+    pub when: Option<When>,
     pub settlement: Option<Settlement>,
     pub date: Option<Date>,
     /// Text in the note or the venue name (case-insensitive).
@@ -516,6 +538,7 @@ pub fn list(conn: &Connection, f: &Filter) -> Result<(Vec<ServiceView>, Totals)>
             }
             Some(StatusFilter::Only(s)) => r.status == s,
         })
+        .filter(|r| f.when.is_none_or(|w| w.matches(r)))
         .filter(|r| f.settlement.is_none_or(|s| r.settlement == s))
         .filter(|r| f.date.is_none_or(|d| r.date == d))
         .collect();

@@ -69,8 +69,14 @@ fn to_text(rows: &[Vec<String>]) -> Result<String> {
 }
 
 pub fn services_csv(conn: &Connection) -> Result<String> {
+    services_csv_of(ServiceView::all(conn)?)
+}
+
+/// The same table for some services only (e.g. the filtered list), in the given order – it can be imported
+/// again like `services.csv`.
+pub fn services_csv_of(services: impl IntoIterator<Item = ServiceView>) -> Result<String> {
     let mut rows = vec![SERVICE_HEADER.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>()];
-    for r in ServiceView::all(conn)? {
+    for r in services {
         let (mut requested, mut request_group) = (String::new(), String::new());
         if r.fee > Cents::ZERO && r.request_status == Some(RequestStatus::Submitted) {
             requested = r.requested_on.map_or_else(|| "x".to_owned(), |d| d.german());
