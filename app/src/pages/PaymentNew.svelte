@@ -4,7 +4,7 @@
   import { api, apiError, type NewPaymentContext, type PaymentForm } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes } from "../lib/notes.svelte";
-  import { navigate } from "../lib/router.svelte";
+  import { navigate, takeServiceIds } from "../lib/router.svelte";
   import CandidateGroups from "../components/CandidateGroups.svelte";
   import DateInput from "../components/DateInput.svelte";
   import Field from "../components/Field.svelte";
@@ -15,7 +15,9 @@
     onchanged: () => void;
   }
   let { requestId, onchanged }: Props = $props();
-  let includeOpen = $state(false);
+  // services ticked in the services list: offer all unpaid ones, those ticked
+  const preset = takeServiceIds();
+  let includeOpen = $state(preset.length > 0);
   let payerId = $state("");
   let ctx = $state<NewPaymentContext | null>(null);
   let checked = $state<Set<string>>(new Set());
@@ -29,6 +31,12 @@
       form.method = ctx.method;
       const group = ctx.groups.find((g) => g.key === `req:${requestId}`);
       if (group) checked = new Set(group.rows.map((r) => r.id));
+      if (preset.length > 0) {
+        const offered = new Set(ctx.groups.flatMap((g) => g.rows.map((r) => r.id)));
+        checked = new Set(preset.filter((id) => offered.has(id)));
+        const missing = preset.length - checked.size;
+        if (missing > 0) addNote("warning", `${missing} der ausgewählten Dienste ${missing === 1 ? "ist" : "sind"} bereits bezahlt oder kostenlos und fehl${missing === 1 ? "t" : "en"} hier.`);
+      }
     }
   }
   onMount(() => { load(true).catch(reportError); });
