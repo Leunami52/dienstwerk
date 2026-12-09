@@ -99,6 +99,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         payments::match_payment_amount,
         payments::unlink_from_payment,
         misc::overview,
+        misc::acknowledge_arrived,
         misc::get_settings,
         misc::save_settings,
         misc::sync_info,

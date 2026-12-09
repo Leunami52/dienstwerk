@@ -158,6 +158,11 @@
     <li><span class="badge st-ahead">im Voraus</span> markiert Dienste, die noch nicht stattgefunden haben, Anforderungen,
       deren Zeitraum noch nicht vorbei ist, und Zahlungen, die erst kommen oder für künftige Dienste sind. Die
       Markierung verschwindet von selbst, sobald der Tag bzw. Zeitraum vorbei ist.</li>
+    <li><span class="badge st-today">heute</span> markiert, was heute stattfindet: Dienste von heute, heute erwartete
+      Zahlungen und Anforderungen, deren Zeitraum heute endet. War es im Voraus erfasst, steht dabei
+      <span class="badge st-today was-ahead">heute · im Voraus erfasst</span> (gestrichelt) – bitte prüfen, ob es so
+      eingetreten ist. Die Übersicht sammelt alles im Voraus Erfasste, dessen Tag inzwischen gekommen ist, bis
+      <em>Alles geprüft</em> geklickt wird – auch wenn Dienstwerk an dem Tag nicht geöffnet war.</li>
     <li>Die Dateinamen der Formulare lassen sich unter <em>Mehr → Einstellungen</em> anpassen.</li>
   </ul>
 </article>

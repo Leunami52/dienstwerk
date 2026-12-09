@@ -2,6 +2,7 @@
   // Edit a payment (port of payment_edit.html): fields, its services, add or move services, delete.
   import { onMount } from "svelte";
   import Ahead from "../components/Ahead.svelte";
+  import Today from "../components/Today.svelte";
   import Count from "../components/Count.svelte";
   import { runningCounts, serviceKey } from "../lib/counts";
   import { api, apiError, type AddFilter, type PaymentDetail, type PaymentForm } from "../lib/api";
@@ -62,7 +63,8 @@
 <p><button class="link" onclick={() => navigate("payments")}>← Zahlungen</button></p>
 {#if d}
   <h2 data-testid="payment-title">Zahlung {d.received_on ? `vom ${d.received_on}` : "(Datum unbekannt)"} über {d.amount_display}
-    {#if d.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." />{/if}</h2>
+    {#if d.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." />{/if}
+    {#if d.today}<Today ahead={d.today_entered_ahead} />{/if}</h2>
   <p class="muted">Zahler: {d.payer}</p>
   <form onsubmit={(e) => { e.preventDefault(); void run(async () => api.updatePayment(id, $state.snapshot(form))); }}>
     <div class="grid">
@@ -103,7 +105,7 @@
   <table data-testid="payment-services">
     <tbody>
       {#each d.services as r, i (r.id)}
-        <tr class:ahead={r.ahead}>
+        <tr class:ahead={r.ahead} class:today={r.today} class:was-ahead={r.today && r.entered_ahead}>
           <td class="num"><Count count={serviceCounts[i] ?? 0} number={r.number} /></td><td>{r.date_label} {#if r.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</td><td>{r.venue}</td><td>{r.note}</td><td class="num">{r.fee}</td>
           <td><button class="link" onclick={() => run(async () => [await api.unlinkFromPayment(id, r.id)], false)}
             data-testid={`unlink-${r.number}`}>entfernen</button></td>

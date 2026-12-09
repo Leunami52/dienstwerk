@@ -106,6 +106,11 @@ impl AppState {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The key of the open data set (in the list of data sets).
+    pub fn key(&self) -> Option<String> {
+        self.lock().key.clone()
+    }
+
     /// Run `f` with the open store.
     pub fn with_store<T>(&self, f: impl FnOnce(&mut Store) -> ApiResult<T>) -> ApiResult<T> {
         let mut session = self.lock();

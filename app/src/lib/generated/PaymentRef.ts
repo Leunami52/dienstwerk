@@ -4,4 +4,8 @@ export type PaymentRef = { id: string, received_on: string, amount: string, meth
 /**
  * Recorded in advance: the payment or one of its services is still to come.
  */
-ahead: boolean, };
+ahead: boolean, 
+/**
+ * Received today, or for a service held today.
+ */
+today: boolean, };

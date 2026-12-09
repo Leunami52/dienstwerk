@@ -149,6 +149,7 @@ export const api = {
   restoreService: (id: string) => invoke<Note>("restore_service", { id }),
   deleteServices: (ids: string[]) => invoke<Note>("delete_services", { ids }),
   restoreServices: (ids: string[]) => invoke<Note>("restore_services", { ids }),
+  acknowledgeArrived: () => invoke<void>("acknowledge_arrived"),
   listTrash: () => invoke<TrashRow[]>("list_trash"),
   markPaidToday: (id: string) => invoke<PaidToday>("mark_paid_today", { id }),
   deletePayment: (paymentId: string) => invoke<Note>("delete_payment", { paymentId }),

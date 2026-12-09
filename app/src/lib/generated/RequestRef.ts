@@ -4,4 +4,8 @@ export type RequestRef = { id: string, number: number, label: string, status: st
 /**
  * Made in advance: its time frame hasn't passed yet.
  */
-ahead: boolean, };
+ahead: boolean, 
+/**
+ * Its time frame ends today.
+ */
+today: boolean, };

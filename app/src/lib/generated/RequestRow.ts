@@ -15,4 +15,8 @@ status: string, status_label: string, submitted_on: string, count: number, total
 /**
  * Made in advance: its time frame hasn't passed yet.
  */
-ahead: boolean, };
+ahead: boolean, 
+/**
+ * Its time frame ends today.
+ */
+today: boolean, };

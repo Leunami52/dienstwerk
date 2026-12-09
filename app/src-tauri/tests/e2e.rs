@@ -983,6 +983,84 @@ fn requests_and_payments() {
     assert!(list.contains("angefordert"), "{list}");
 }
 
+/// Pretend the rows were created `days` days ago: change the local working copy while the app is closed and
+/// mark it as changed, so the next start publishes it like any change.
+fn backdate(home: &Home, days: i64) {
+    let state = home.path().join("state");
+    let conn = rusqlite::Connection::open(state.join("working.sqlite")).unwrap();
+    let modifier = format!("-{days} days");
+    for table in ["service", "payment", "pay_request"] {
+        conn.execute(
+            &format!("UPDATE {table} SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?1)"),
+            [&modifier],
+        )
+        .unwrap();
+    }
+    let file = state.join("state.json");
+    let mut json: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    json["dirty"] = json!(true);
+    std::fs::write(&file, json.to_string()).unwrap();
+}
+
+/// What concerns today is marked; what was entered in advance is collected on the overview until checked.
+#[test]
+fn today_and_what_has_arrived() {
+    if !enabled() {
+        return;
+    }
+    let today = Date::today();
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4670);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [(today, "Heute"), (today.add_days(-2).unwrap(), "Vorgestern")] {
+        w.type_and_leave("[data-testid=field-date]", &date.german());
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+        w.wait_text("[data-testid=services]", note);
+    }
+    // entered today: "heute", but not "im Voraus erfasst"
+    let row = w.wait_text("[data-testid=service-2].today", "heute");
+    assert!(!row.contains("im Voraus"), "{row}");
+    w.click("[data-testid=service-2] [data-testid=paid-today]");
+    w.wait_text("[data-testid=notes]", "bezahlt");
+    w.close_window();
+
+    // as if all of it had been entered ten days ago; checked last five days ago
+    backdate(&home, 10);
+    std::fs::write(
+        home.path().join("config/desktop.toml"),
+        format!("reviewed_main = \"{}\"\n", today.add_days(-5).unwrap().iso()),
+    )
+    .unwrap();
+    let w = driver.session();
+    w.wait_text("[data-testid=service-2].today.was-ahead", "heute · im Voraus erfasst");
+    w.screenshot("g4-services");
+    w.click("[data-testid=nav-payments]");
+    w.wait_text("[data-testid=payments] tr.today", "heute · im Voraus erfasst");
+    w.click("[data-testid=nav-overview]");
+    let panel = w.wait_text("[data-testid=arrived]", "stimmt alles?");
+    assert!(
+        panel.contains("Vorgestern") && panel.contains("Heute") && panel.contains("angekommen?"),
+        "{panel}"
+    );
+    w.screenshot("g4-overview");
+    // the service of the day before yesterday didn't take place
+    w.click("[data-testid=arrived-service] [data-testid=arrived-cancelled]");
+    w.wait_text("[data-testid=notes]", "(fiel aus)");
+    let panel = w.wait_text("[data-testid=arrived]", "Heute");
+    assert!(!panel.contains("Vorgestern"), "{panel}");
+    w.click("[data-testid=arrived-ok]");
+    let gone = "return document.querySelector('[data-testid=arrived]') ? 'da' : 'weg';";
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval(gone) != "weg" && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(w.eval(gone), "weg");
+    w.close_window();
+}
+
 /// Several services ticked in the list: one request, one payment, deleted together (and back).
 #[test]
 fn several_services_at_once() {

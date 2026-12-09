@@ -2,6 +2,7 @@
   // One request (port of request_detail.html).
   import { onMount } from "svelte";
   import Ahead from "../components/Ahead.svelte";
+  import Today from "../components/Today.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type Note, type RequestDetail } from "../lib/api";
@@ -50,7 +51,8 @@
 {#if d && mailing}<MailDialog requestIds={[id]} onclose={() => (mailing = false)} />{/if}
 {#if d}
   <h2 data-testid="request-title">Anforderung Nr. {d.number} <span class={`badge req-${d.status}`}>{d.status_label}</span>
-    {#if d.ahead}<Ahead title="Der Zeitraum ist noch nicht vorbei." />{/if}</h2>
+    {#if d.ahead}<Ahead title="Der Zeitraum ist noch nicht vorbei." />{/if}
+    {#if d.today}<Today ahead what="erstellt" />{/if}</h2>
   <p>{d.payer_name} ({d.payer}) · {d.label} · {d.form_label}
     {#if d.submitted_on}· eingereicht am {d.submitted_on}{/if}</p>
   {#if d.ahead}
@@ -102,9 +104,9 @@
     <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Datum</th><th>Beginn</th><th>Ort</th><th>Notiz</th><th class="num">Betrag</th><th>bezahlt</th></tr></thead>
     <tbody>
       {#each d.items as i, k (i.service_id)}
-        <tr class:muted={i.deleted} class:ahead={i.ahead}>
+        <tr class:muted={i.deleted} class:ahead={i.ahead} class:today={i.today}>
           <td class="num"><Count count={itemCounts[k] ?? 0} number={i.number} onclick={() => navigate("service", i.service_id)} /></td>
-          <td>{i.date} {#if i.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</td><td>{i.start_time}</td><td>{i.venue}</td>
+          <td>{i.date} {#if i.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}{#if i.today}<Today />{/if}</td><td>{i.start_time}</td><td>{i.venue}</td>
           <td>{i.note}{#if i.deleted} <small>(gelöscht)</small>{/if}</td>
           <td class="num">{i.amount}</td><td>{i.paid ? i.paid_on || "ja" : ""}</td>
         </tr>

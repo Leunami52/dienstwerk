@@ -28,6 +28,7 @@ use crate::session::AppState;
 /// A request in the list.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct RequestRow {
     pub id: String,
     #[ts(type = "number")]
@@ -48,6 +49,8 @@ pub struct RequestRow {
     pub manual: bool,
     /// Made in advance: its time frame hasn't passed yet.
     pub ahead: bool,
+    /// Its time frame ends today.
+    pub today: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -71,6 +74,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
             let conn = store.read()?;
             let filter = status_of(&status);
             let ahead = requests::ahead(&conn, Date::today())?;
+            let today = dienstwerk_core::domain::today::requests_today(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.number, p.short_name, r.form_type, r.period, r.part, r.parts, r.seq, r.status, r.submitted_on, \
                    r.file_name, r.origin, \
@@ -92,6 +96,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
                     let id: String = r.get(0)?;
                     Ok(RequestRow {
                         ahead: ahead.contains(&id),
+                        today: today.contains(&id),
                         id,
                         number: r.get(1)?,
                         payer: r.get(2)?,
@@ -118,6 +123,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
 /// A service on a request.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct RequestItem {
     pub service_id: String,
     #[ts(type = "number")]
@@ -134,10 +140,13 @@ pub struct RequestItem {
     pub paid: bool,
     /// Not held yet.
     pub ahead: bool,
+    /// Held today.
+    pub today: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct RequestDetail {
     pub id: String,
     #[ts(type = "number")]
@@ -151,6 +160,8 @@ pub struct RequestDetail {
     pub submitted_on: String,
     /// Made in advance: its time frame hasn't passed yet.
     pub ahead: bool,
+    /// Its time frame ends today.
+    pub today: bool,
     pub manual: bool,
     /// Relative file name in the data folder.
     pub file_name: Option<String>,
@@ -233,6 +244,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
                     paid_on: paid_on.map(|d| d.german()).unwrap_or_default(),
                     paid: payment.is_some(),
                     ahead: date > Date::today(),
+                    today: date == Date::today(),
                 },
                 amount,
             ))
@@ -260,6 +272,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
         status_label: request_status_label(r.8).to_owned(),
         submitted_on: r.9.map(|d| d.german()).unwrap_or_default(),
         ahead: requests::ahead(conn, Date::today())?.contains(id),
+        today: dienstwerk_core::domain::today::requests_today(conn, Date::today())?.contains(id),
         manual: r.10 == "manual",
         file_name: r.11,
         file_path,
