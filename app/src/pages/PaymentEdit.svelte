@@ -88,7 +88,7 @@
       {#if confirmDelete}
         <span>Zahlung löschen? Ihre Dienste gelten dann wieder als unbezahlt.</span>
         <button type="button" class="outline contrast" onclick={remove} data-testid="confirm-delete-payment">Ja, löschen</button>
-        <button type="button" class="outline secondary" onclick={() => (confirmDelete = false)}>Nein</button>
+        <button type="button" class="outline secondary" data-shortcut="cancel" onclick={() => (confirmDelete = false)}>Nein</button>
       {:else}
         <button type="button" class="outline contrast" onclick={() => (confirmDelete = true)} data-testid="delete-payment">Löschen …</button>
       {/if}

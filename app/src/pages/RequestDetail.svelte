@@ -90,7 +90,7 @@
       {#if confirmVoid}
         <span>Verwerfen? Die Dienste werden wieder offen; die Datei bleibt.</span>
         <button class="outline contrast" onclick={() => act(() => api.voidRequest(id))} data-testid="confirm-void">Ja, verwerfen</button>
-        <button class="outline secondary" onclick={() => (confirmVoid = false)}>Nein</button>
+        <button class="outline secondary" data-shortcut="cancel" onclick={() => (confirmVoid = false)}>Nein</button>
       {:else}
         <button class="outline contrast" onclick={() => (confirmVoid = true)} data-testid="void-request">Verwerfen …</button>
       {/if}

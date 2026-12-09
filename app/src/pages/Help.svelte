@@ -14,6 +14,7 @@
     ["hinweise", "Was die Hinweise bedeuten"],
     ["regeln", "Grenzen und Formulare"],
     ["csv", "Papieraufzeichnungen (CSV) importieren"],
+    ["tasten", "Tastenkürzel"],
     ["daten", "Wo die Daten liegen"],
     ["ueber", "Über Dienstwerk und Lizenz"],
   ];
@@ -159,6 +160,22 @@
       Markierung verschwindet von selbst, sobald der Tag bzw. Zeitraum vorbei ist.</li>
     <li>Die Dateinamen der Formulare lassen sich unter <em>Mehr → Einstellungen</em> anpassen.</li>
   </ul>
+</article>
+
+<article id="hilfe-tasten" data-testid="help-keys">
+  <header><strong>Tastenkürzel</strong></header>
+  <table>
+    <tbody>
+      <tr><td><kbd>F11</kbd></td><td>Vollbild ein/aus (beim Start ist das Fenster maximiert; seine Größe merkt sich Dienstwerk)</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>N</kbd></td><td>Neuer Dienst (Cursor im Datumsfeld)</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>S</kbd></td><td>Das geöffnete Formular speichern</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>F</kbd></td><td>In das Suchfeld der Liste springen</td></tr>
+      <tr><td><kbd>Alt</kbd> + <kbd>1</kbd> … <kbd>5</kbd></td><td>Übersicht, Dienste, Anforderungen, Zahlungen, Orte &amp; Zahler</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Abbrechen bzw. Dialog schließen</td></tr>
+      <tr><td><kbd>F1</kbd></td><td>Hilfe zur aktuellen Seite</td></tr>
+      <tr><td><kbd>Strg</kbd> + <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd></td><td>Schrift größer / kleiner / normal</td></tr>
+    </tbody>
+  </table>
 </article>
 
 <article id="hilfe-csv" data-testid="help-csv">

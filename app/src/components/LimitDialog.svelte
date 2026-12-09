@@ -67,7 +67,7 @@
   <p class="limit-buttons">
     <button class="outline contrast" data-testid="limit-reduce" onclick={() => ondecide("reduce")}>
       Trotzdem an diesem Tag lassen – weniger Geld</button>
-    <button class="outline secondary" data-testid="limit-back" onclick={onback}>Zurück zur Eingabe</button>
+    <button class="outline secondary" data-shortcut="cancel" data-testid="limit-back" onclick={onback}>Zurück zur Eingabe</button>
   </p>
 </article>
 

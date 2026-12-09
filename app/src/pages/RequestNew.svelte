@@ -264,7 +264,7 @@
     </article>
   {/each}
   <div class="actions">
-    <button class="secondary outline" onclick={() => (step = "select")}>Zurück zur Auswahl</button>
+    <button class="secondary outline" data-shortcut="cancel" onclick={() => (step = "select")}>Zurück zur Auswahl</button>
     <button disabled={busy || preview.has_problems || preview.missing.length > 0 || preview.missing_templates.length > 0}
       aria-busy={busy} onclick={generate}
       data-testid="generate">Formulare erzeugen</button>

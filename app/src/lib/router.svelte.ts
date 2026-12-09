@@ -23,6 +23,21 @@ export function newRequests(quarterKey: string, advance: boolean): void {
   navigate("request-new", advance ? `${quarterKey}:advance` : quarterKey);
 }
 
+let focusEntry = false;
+
+/** Ctrl+N: the services page with the cursor in the date field of a new service. */
+export function newService(): void {
+  focusEntry = true;
+  navigate("services");
+}
+
+/** Whether the services page should put the cursor into the entry form (once). */
+export function takeFocusEntry(): boolean {
+  const wanted = focusEntry;
+  focusEntry = false;
+  return wanted;
+}
+
 let servicesPreset: Partial<ServiceFilter> | null = null;
 
 /** Show the services list with these filters (links from the overview). */
