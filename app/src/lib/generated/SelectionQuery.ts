@@ -19,4 +19,8 @@ quarter: string,
 /**
  * `auto`, `month`, `quarter`, `twoday`.
  */
-mode: string, };
+mode: string, 
+/**
+ * Only these services (chosen in the services list); empty = all.
+ */
+service_ids: Array<string>, };

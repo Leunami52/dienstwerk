@@ -108,6 +108,16 @@ table.services { font-size: .92em; }
 table.services td.note { max-width: 18rem; }
 tr.ahead td { background: var(--db-ahead-bg) !important; }
 tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
+/* several services at once */
+th.pick, td.pick { width: 2rem; }
+td.pick input, th.pick input { margin: 0; }
+tr.selected td { background: var(--db-info-bg) !important; color: var(--db-info-fg); }
+.selection-bar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;
+  padding: .6rem .9rem; margin: .5rem 0; border-radius: var(--pico-border-radius);
+  background: var(--pico-card-background-color); box-shadow: 0 -2px 12px rgba(0, 0, 0, .25);
+}
+.selection-bar button { width: auto; margin: 0; padding: .35rem .8rem; }
 tr.highlight td { background: var(--db-highlight) !important; }
 tr.inactive td { color: var(--pico-muted-color); }
 tfoot td { font-size: .95em; }

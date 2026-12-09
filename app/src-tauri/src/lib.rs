@@ -69,6 +69,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         services::get_service,
         services::delete_service,
         services::restore_service,
+        services::delete_services,
+        services::restore_services,
         services::list_trash,
         services::mark_paid_today,
         services::delete_payment,

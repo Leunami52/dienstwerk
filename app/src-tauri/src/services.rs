@@ -243,6 +243,8 @@ pub struct ServiceRow {
     pub venue: String,
     pub payer: String,
     pub fee: String,
+    #[ts(type = "number")]
+    pub fee_cents: i64,
     pub note: String,
     pub cash: bool,
     /// `open`, `draft`, `requested`, `paid`, `settled`.
@@ -276,6 +278,7 @@ pub fn row(r: &ServiceView) -> ServiceRow {
         venue: r.venue_name.clone(),
         payer: r.payer_short.clone(),
         fee: r.fee.to_string(),
+        fee_cents: r.fee.0,
         note: r.note.clone().unwrap_or_default(),
         cash: r.settlement == Settlement::Cash,
         status: r.status.as_str().to_owned(),
@@ -701,6 +704,45 @@ pub fn delete_service(state: State<'_, AppState>, id: String) -> ApiResult<Note>
         state.with_store(|store| {
             let number = store.transaction(|tx| -> Result<i64, ApiError> { Ok(entry::delete(tx, &id)?) })?;
             Ok(Note::new("info", format!("Dienst Nr. {number} gelöscht.")))
+        })
+    }))
+}
+
+/// Move several services to the trash at once (one change, one undo).
+#[tauri::command]
+pub fn delete_services(state: State<'_, AppState>, ids: Vec<String>) -> ApiResult<Note> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        if ids.is_empty() {
+            return Err(ApiError::new("Bitte mindestens einen Dienst auswählen."));
+        }
+        state.with_store(|store| {
+            let mut numbers = store.transaction(|tx| -> Result<Vec<i64>, ApiError> {
+                ids.iter().map(|id| Ok(entry::delete(tx, id)?)).collect()
+            })?;
+            numbers.sort_unstable();
+            let list: Vec<String> = numbers.iter().map(i64::to_string).collect();
+            Ok(Note::new(
+                "info",
+                format!("{} Dienst(e) gelöscht: Nr. {}.", numbers.len(), list.join(", ")),
+            ))
+        })
+    }))
+}
+
+/// Take several services out of the trash (undo of [`delete_services`]).
+#[tauri::command]
+pub fn restore_services(state: State<'_, AppState>, ids: Vec<String>) -> ApiResult<Note> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        state.with_store(|store| {
+            let count = store.transaction(|tx| -> Result<usize, ApiError> {
+                for id in &ids {
+                    entry::restore(tx, id)?;
+                }
+                Ok(ids.len())
+            })?;
+            Ok(Note::new("success", format!("{count} Dienst(e) wiederhergestellt.")))
         })
     }))
 }

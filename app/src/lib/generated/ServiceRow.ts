@@ -11,7 +11,7 @@ date: string,
 /**
  * "So 20.04.2025".
  */
-date_label: string, start_time: string, venue: string, payer: string, fee: string, note: string, cash: boolean, 
+date_label: string, start_time: string, venue: string, payer: string, fee: string, fee_cents: number, note: string, cash: boolean, 
 /**
  * `open`, `draft`, `requested`, `paid`, `settled`.
  */

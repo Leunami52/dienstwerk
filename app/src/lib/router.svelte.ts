@@ -38,6 +38,21 @@ export function takeFocusEntry(): boolean {
   return wanted;
 }
 
+let presetIds: string[] | null = null;
+
+/** Open the new-request or new-payment page with these services (ticked in the services list). */
+export function withServices(page: "request-new" | "payment-new", ids: string[]): void {
+  presetIds = ids;
+  navigate(page);
+}
+
+/** The services handed over by `withServices` (once; empty = none). */
+export function takeServiceIds(): string[] {
+  const ids = presetIds ?? [];
+  presetIds = null;
+  return ids;
+}
+
 let servicesPreset: Partial<ServiceFilter> | null = null;
 
 /** Show the services list with these filters (links from the overview). */

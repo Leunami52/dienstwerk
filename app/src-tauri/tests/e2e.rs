@@ -983,6 +983,69 @@ fn requests_and_payments() {
     assert!(list.contains("angefordert"), "{list}");
 }
 
+/// Several services ticked in the list: one request, one payment, deleted together (and back).
+#[test]
+fn several_services_at_once() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4660);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [
+        ("6.9.2026", "Erntedank"),
+        ("13.9.2026", "Jubiläum"),
+        ("20.9.2026", "Probe"),
+    ] {
+        w.type_and_leave("[data-testid=field-date]", date);
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+        w.wait_text("[data-testid=services]", note);
+    }
+    // Nr. 1 is paid already – it shows up as "kommt auf kein Formular"
+    for n in [1, 2, 3] {
+        w.click(&format!("[data-testid=service-{n}] [data-testid=pick]"));
+    }
+    w.wait_text("[data-testid=selection-bar]", "3 ausgewählt");
+    assert!(w.text("[data-testid=selection-bar]").contains("60,00"));
+    w.screenshot("g3-selection");
+    w.click("[data-testid=selection-request]");
+    w.wait_text("[data-testid=chosen-services]", "3 Dienste");
+    w.wait_text("[data-testid=excluded]", "bereits bezahlt");
+    let group = w.wait_text("[data-testid=select-group]", "Q3/2026");
+    assert!(group.contains("2 Dienste"), "{group}");
+    w.wait_text("[data-testid=preview]", "Vorschau (2 Dienste)");
+    w.screenshot("g3-request");
+    w.click("[data-testid=manual]");
+    w.wait_text("[data-testid=notes]", "2 Dienste als angefordert markiert");
+
+    // pay both from the list
+    w.click("[data-testid=nav-services]");
+    w.click("[data-testid=service-2] [data-testid=pick]");
+    w.click("[data-testid=service-3] [data-testid=pick]");
+    w.click("[data-testid=selection-payment]");
+    w.wait_text("[data-testid=save-payment]", "(2 Dienste)");
+    w.click("[data-testid=save-payment]");
+    w.wait_text("[data-testid=notes]", "Zahlung über 40,00 € für 2 Dienst(e) erfasst.");
+
+    // delete two together, then undo
+    w.click("[data-testid=nav-services]");
+    w.click("[data-testid=select-all]");
+    w.wait_text("[data-testid=selection-bar]", "4 ausgewählt");
+    w.click("[data-testid=select-all]");
+    w.click("[data-testid=service-4] [data-testid=pick]");
+    w.click("[data-testid=service-3] [data-testid=pick]");
+    w.click("[data-testid=selection-delete]");
+    w.wait_text("[data-testid=notes]", "2 Dienst(e) gelöscht: Nr. 3, 4.");
+    w.wait_text("[data-testid=totals]", "2 Dienste");
+    w.click("[data-testid=undo]");
+    w.wait_text("[data-testid=notes]", "2 Dienst(e) wiederhergestellt.");
+    w.wait_text("[data-testid=totals]", "4 Dienste");
+    w.close_window();
+}
+
 /// The menu as buttons, the keyboard shortcuts, full screen and the "paid" button.
 #[test]
 fn keyboard_and_menu() {

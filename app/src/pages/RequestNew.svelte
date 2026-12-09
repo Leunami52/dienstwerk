@@ -12,7 +12,7 @@
   import { reportError } from "../lib/errors.svelte";
   import { openFile, showInFolder } from "../lib/files";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate } from "../lib/router.svelte";
+  import { navigate, takeServiceIds } from "../lib/router.svelte";
   import DateInput from "../components/DateInput.svelte";
 
   interface Props {
@@ -27,6 +27,7 @@
   const [quarterKey = "", option] = (quarter ?? "").split(":");
   let query = $state<SelectionQuery>({
     emergency: false, advance: option === "advance", payer_id: "", year: "", quarter: quarterKey, mode: "auto",
+    service_ids: takeServiceIds(),
   });
   let sel = $state<Selection | null>(null);
   // request ids of the mail being written (one payer)
@@ -42,7 +43,7 @@
   async function load(): Promise<void> {
     sel = await api.requestSelection($state.snapshot(query));
     options = { ...sel.options };
-    checked = new Set(sel.groups.filter((g) => g.preselect).flatMap((g) => g.rows.map((r) => r.id)));
+    checked = new Set(sel.groups.filter((g) => g.preselect || query.service_ids.length > 0).flatMap((g) => g.rows.map((r) => r.id)));
   }
   onMount(() => { load().catch(reportError); });
 
@@ -130,6 +131,22 @@
     <div class="banner banner-warning" data-testid="profile-missing">Für das Formular fehlen noch persönliche Daten:
       {sel.missing.join(", ")}. Unter „Einstellungen“ eintragen (werden nur auf diesem Gerät gespeichert).</div>
   {/if}
+  {#if query.service_ids.length > 0}
+    <div class="banner banner-info" data-testid="chosen-services">Ausgewählt in der Dienstliste: {query.service_ids.length}
+      Dienst{query.service_ids.length === 1 ? "" : "e"}.
+      <button class="link" onclick={() => { query.service_ids = []; void load(); }}>Alle offenen Dienste anzeigen</button></div>
+  {/if}
+  {#if sel.excluded.length > 0}
+    <article class="select-group blocked-group" data-testid="excluded">
+      <header><strong>Kommt auf kein Formular</strong> <span class="muted">{sel.excluded.length} Dienst{sel.excluded.length === 1 ? "" : "e"}</span></header>
+      <table><tbody>
+        {#each sel.excluded as b (b.row.id)}
+          <tr><td class="num">{b.row.number}</td><td class="nowrap">{b.row.date_label}</td><td>{b.row.venue}</td>
+            <td class="num">{b.row.fee}</td><td class="muted">{b.reason}</td></tr>
+        {/each}
+      </tbody></table>
+    </article>
+  {/if}
   {#if sel.quarter_label}
     <div class="banner banner-info">Vorausgewählt: alle noch nicht angeforderten Dienste aus {sel.quarter_label}.
       <button class="link" onclick={() => { query.quarter = ""; void load(); }}>Alle Quartale anzeigen</button></div>
@@ -178,7 +195,7 @@
       </table>
     </article>
   {:else}
-    {#if sel.blocked.length === 0}<p class="muted" data-testid="nothing-open">Keine offenen Dienste – alles ist bereits angefordert.</p>{/if}
+    {#if sel.blocked.length === 0 && sel.excluded.length === 0}<p class="muted" data-testid="nothing-open">Keine offenen Dienste – alles ist bereits angefordert.</p>{/if}
   {/each}
 
   {#if sel.blocked.length > 0}

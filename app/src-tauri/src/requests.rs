@@ -15,7 +15,7 @@ use dienstwerk_core::domain::{entry, quarters, settings, stats};
 use dienstwerk_core::input::parse_date_input;
 use dienstwerk_core::model::ServiceView;
 use dienstwerk_core::profile;
-use dienstwerk_core::types::{Cents, Date, FormType, PaymentMethod, RequestStatus};
+use dienstwerk_core::types::{Cents, Date, FormType, PaymentMethod, RequestStatus, ServiceStatus, Settlement};
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -402,6 +402,8 @@ pub struct SelectionQuery {
     pub quarter: String,
     /// `auto`, `month`, `quarter`, `twoday`.
     pub mode: String,
+    /// Only these services (chosen in the services list); empty = all.
+    pub service_ids: Vec<String>,
 }
 
 fn mode_of(text: &str) -> Mode {
@@ -455,6 +457,38 @@ pub struct Selection {
     /// Personal data still missing for the form.
     pub missing: Vec<String>,
     pub quarter_label: Option<String>,
+    /// Chosen in the services list but not on a form at all (paid, cash, 0 €, already requested …).
+    pub excluded: Vec<BlockedService>,
+}
+
+/// Services chosen in the list that can't go on a form at all, with the reason.
+fn not_selectable(conn: &Connection, ids: &[String], selectable: &[ServiceView]) -> ApiResult<Vec<BlockedService>> {
+    let mut out = Vec::new();
+    for id in ids.iter().filter(|id| !selectable.iter().any(|r| &r.id == *id)) {
+        let found = conn
+            .query_row("SELECT * FROM v_service WHERE id = ?1", [id], ServiceView::from_row)
+            .optional()?;
+        let Some(s) = found else { continue };
+        let reason = if s.settlement == Settlement::Cash {
+            "wird bar ohne Formular bezahlt"
+        } else if s.fee == Cents::ZERO {
+            "Betrag 0 € – wird nicht angefordert"
+        } else {
+            match s.status {
+                ServiceStatus::Paid => "bereits bezahlt",
+                ServiceStatus::Requested => "bereits angefordert (für einen Ersatz: Notfall-Option)",
+                ServiceStatus::Draft => "bereits in einem Formularentwurf (für einen Ersatz: Notfall-Option)",
+                _ => "passt nicht zu den gewählten Filtern",
+            }
+        };
+        out.push(BlockedService {
+            row: row(&s),
+            reason: reason.to_owned(),
+            early: false,
+        });
+    }
+    out.sort_by_key(|b| (b.row.date.clone(), b.row.number));
+    Ok(out)
 }
 
 /// The selectable services by future form, and those that can't be requested (yet).
@@ -527,7 +561,14 @@ pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> A
             let conn = store.read()?;
             let quarter = quarters::parse_quarter_key(query.quarter.trim());
             let payer = Some(query.payer_id.trim()).filter(|s| !s.is_empty());
-            let rows = requests::selectable(&conn, query.emergency, payer, query.year.trim().parse().ok(), quarter)?;
+            let mut rows =
+                requests::selectable(&conn, query.emergency, payer, query.year.trim().parse().ok(), quarter)?;
+            let excluded = if query.service_ids.is_empty() {
+                Vec::new()
+            } else {
+                rows.retain(|r| query.service_ids.contains(&r.id));
+                not_selectable(&conn, &query.service_ids, &rows)?
+            };
             let (groups, blocked) = selection_groups(&conn, &rows, &query)?;
             let mut stmt =
                 conn.prepare("SELECT id, short_name FROM payer WHERE deleted_at IS NULL ORDER BY short_name")?;
@@ -552,6 +593,7 @@ pub fn request_selection(state: State<'_, AppState>, query: SelectionQuery) -> A
                 },
                 missing: p.missing_fields(Some(method)).into_iter().map(str::to_owned).collect(),
                 quarter_label: quarter.map(|(y, q)| quarters::quarter_label(y, q)),
+                excluded,
             })
         })
     }))

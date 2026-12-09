@@ -8,4 +8,8 @@ export type Selection = { groups: Array<SelectionGroup>, blocked: Array<BlockedS
 /**
  * Personal data still missing for the form.
  */
-missing: Array<string>, quarter_label: string | null, };
+missing: Array<string>, quarter_label: string | null, 
+/**
+ * Chosen in the services list but not on a form at all (paid, cash, 0 €, already requested …).
+ */
+excluded: Array<BlockedService>, };

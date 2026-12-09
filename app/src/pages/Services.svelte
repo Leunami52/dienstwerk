@@ -7,7 +7,8 @@
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate, takeFocusEntry, takeServicesPreset } from "../lib/router.svelte";
+  import { navigate, takeFocusEntry, takeServicesPreset, withServices } from "../lib/router.svelte";
+  import { euro } from "../lib/format";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
 
@@ -42,6 +43,39 @@
 
   async function loadList(): Promise<void> {
     list = await api.listServices($state.snapshot(filter));
+    // the selection keeps only services still shown
+    const shown = new Set(list.rows.map((r) => r.id));
+    selected = new Set([...selected].filter((id) => shown.has(id)));
+  }
+
+  // ---------------------------------------------------------------- several services at once
+  let selected = $state<Set<string>>(new Set());
+  const selectedRows = $derived(list ? list.rows.filter((r) => selected.has(r.id)) : []);
+  const allSelected = $derived(!!list && list.rows.length > 0 && list.rows.every((r) => selected.has(r.id)));
+  function toggle(id: string): void {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    selected = next;
+  }
+  function toggleAll(on: boolean): void {
+    selected = on && list ? new Set(list.rows.map((r) => r.id)) : new Set();
+  }
+  async function deleteSelected(): Promise<void> {
+    const ids = [...selected];
+    try {
+      const note = await api.deleteServices(ids);
+      clearNotes();
+      addNote("info", note.text, {
+        label: "Rückgängig",
+        run: async () => { addNotes([await api.restoreServices(ids)]); await loadList(); onchanged(); },
+      });
+      selected = new Set();
+      await loadList();
+      onchanged();
+    } catch (e) {
+      addNote("error", apiError(e).message);
+    }
   }
 
   onMount(() => {
@@ -177,12 +211,16 @@
     <div class="overflow-auto">
       <table class="striped services" data-testid="services">
         <thead>
-          <tr><th class="num" title={COUNT_HINT}>#</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th>
+          <tr><th class="pick"><input type="checkbox" checked={allSelected} aria-label="Alle angezeigten Dienste auswählen"
+              data-testid="select-all" onchange={(e) => toggleAll(e.currentTarget.checked)} /></th>
+            <th class="num" title={COUNT_HINT}>#</th><th>Datum</th><th>Beginn</th><th>Ort</th><th class="num">Betrag</th><th>Status</th>
             <th>angefordert</th><th>bezahlt</th><th>Notiz</th><th></th></tr>
         </thead>
         <tbody>
           {#each list.rows as r, i (r.id)}
-            <tr class:highlight={r.id === highlight} class:ahead={r.ahead} data-testid={`service-${r.number}`}>
+            <tr class:highlight={r.id === highlight} class:ahead={r.ahead} class:selected={selected.has(r.id)} data-testid={`service-${r.number}`}>
+              <td class="pick"><input type="checkbox" checked={selected.has(r.id)} aria-label={`Nr. ${r.number} auswählen`}
+                data-testid="pick" onchange={() => toggle(r.id)} /></td>
               <td class="num"><Count count={counts[i] ?? 0} number={r.number} onclick={() => navigate("service", r.id)} /></td>
               <td class="nowrap">{r.date_label}</td>
               <td>{r.start_time}</td>
@@ -201,17 +239,28 @@
               <td><button class="link" onclick={() => navigate("service", r.id)} aria-label={`Nr. ${r.number} bearbeiten`}>Bearbeiten</button></td>
             </tr>
           {:else}
-            <tr><td colspan="10" class="muted">{filterActive ? "Keine Dienste für diese Filter." : "Noch keine Dienste erfasst."}</td></tr>
+            <tr><td colspan="11" class="muted">{filterActive ? "Keine Dienste für diese Filter." : "Noch keine Dienste erfasst."}</td></tr>
           {/each}
         </tbody>
         <tfoot>
-          <tr><td colspan="10" data-testid="totals">
+          <tr><td colspan="11" data-testid="totals">
             <strong>{list.count} Dienste</strong> · Summe {list.sum} · offen {list.open} · angefordert {list.requested}
             · bezahlt {list.paid}
           </td></tr>
         </tfoot>
       </table>
     </div>
+    {#if selectedRows.length > 0}
+      {@const ids = selectedRows.map((r) => r.id)}
+      <div class="selection-bar" role="region" aria-label="Ausgewählte Dienste" data-testid="selection-bar">
+        <strong>{selectedRows.length} ausgewählt</strong>
+        <span class="muted">· {euro(selectedRows.reduce((sum, r) => sum + r.fee_cents, 0))}</span>
+        <button onclick={() => withServices("request-new", ids)} data-testid="selection-request">Anforderung erstellen …</button>
+        <button class="secondary" onclick={() => withServices("payment-new", ids)} data-testid="selection-payment">Zahlung erfassen …</button>
+        <button class="outline contrast" onclick={deleteSelected} data-testid="selection-delete">Löschen</button>
+        <button class="outline secondary" data-shortcut="cancel" onclick={() => toggleAll(false)}>Auswahl aufheben</button>
+      </div>
+    {/if}
     <p><button class="link" onclick={() => navigate("trash")} data-testid="nav-trash">Papierkorb</button></p>
   {/if}
 {/if}
