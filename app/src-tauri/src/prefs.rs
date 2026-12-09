@@ -1,5 +1,6 @@
 //! Settings of the desktop app on this device only (`desktop.toml` in the configuration folder, next to the
-//! 1.x `config.toml`, which stays untouched): the colour theme, and whether the hint about 1.x was dismissed.
+//! 1.x `config.toml`, which stays untouched): the colour theme, the window size, and whether the hint about 1.x
+//! was dismissed.
 
 use std::path::PathBuf;
 
@@ -56,6 +57,45 @@ pub fn legacy_hint_dismissed() -> bool {
 
 pub fn dismiss_legacy_hint() -> std::io::Result<()> {
     set("legacy_hint", "dismissed")
+}
+
+/// The window as it was closed last: maximised (also the first time) or its size (`1200x820`, logical pixels).
+fn saved_size() -> Option<(f64, f64)> {
+    let text = get("window")?;
+    let (w, h) = text.split_once('x')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Restore the window (maximised unless it was closed smaller) and show it.
+pub fn restore_window<R: Runtime>(app: &impl Manager<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Some((width, height)) = saved_size() {
+        let _ = window.unmaximize();
+        let _ = window.set_size(tauri::LogicalSize::new(width.max(760.0), height.max(520.0)));
+        let _ = window.center();
+    } else {
+        let _ = window.maximize();
+    }
+    if let Err(e) = window.show() {
+        log::error!("Fenster konnte nicht angezeigt werden: {e}");
+    }
+}
+
+/// Remember how the window is closed: maximised (or full screen), else its size.
+pub fn remember_window<R: Runtime>(window: &tauri::Window<R>) {
+    let big = window.is_maximized().unwrap_or(true) || window.is_fullscreen().unwrap_or(false);
+    let value = match (big, window.inner_size(), window.scale_factor()) {
+        (false, Ok(size), Ok(scale)) => {
+            let size = size.to_logical::<f64>(scale);
+            format!("{:.0}x{:.0}", size.width, size.height)
+        }
+        _ => "maximized".to_owned(),
+    };
+    if let Err(e) = set("window", &value) {
+        log::warn!("Fenstergröße konnte nicht gespeichert werden: {e}");
+    }
 }
 
 /// The window frame follows the chosen theme (`None` = the system's).

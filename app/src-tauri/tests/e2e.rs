@@ -348,6 +348,19 @@ impl Session<'_> {
         }
     }
 
+    /// Press a key in the window (as the keyboard does; `mods`: e.g. `{"altKey": true}`).
+    fn press(&self, key: &str, code: &str, mods: &Value) {
+        let script = "const o = Object.assign({ key: arguments[0], code: arguments[1], bubbles: true, cancelable: true }, arguments[2]); \
+                      (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', o)); return true;";
+        self.script(script, &[json!(key), json!(code), mods.clone()]);
+    }
+
+    /// The value an async script hands to its callback (the last argument), e.g. a Tauri command's answer.
+    fn eval_async(&self, script: &str) -> Value {
+        self.post("/execute/async", &json!({"script": script, "args": []}))
+            .unwrap_or(Value::Null)
+    }
+
     /// Set a field the way typing does and leave it (fires `input` and `change`).
     fn type_and_leave(&self, selector: &str, text: &str) {
         self.fill(selector, text);
@@ -968,6 +981,87 @@ fn requests_and_payments() {
 
     let list = home.cli_within(&["list", "--year", "2026"], Duration::from_secs(10));
     assert!(list.contains("angefordert"), "{list}");
+}
+
+/// The menu as buttons, the keyboard shortcuts, full screen and the "paid" button.
+#[test]
+fn keyboard_and_menu() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4650);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    let current = "return document.querySelector('header [aria-current=page]')?.dataset.testid ?? '';";
+    assert_eq!(w.eval(current), "nav-services");
+    // the paid button says what it does
+    w.wait_text("[data-testid=services]", "Beispielzeile");
+    assert_eq!(
+        w.eval("return document.querySelectorAll('[data-testid=paid-today]').length.toString();"),
+        "0"
+    );
+
+    // Alt+1: overview; Ctrl+N: back to a new service with the cursor in the date field
+    w.press("1", "Digit1", &json!({"altKey": true}));
+    w.wait_text("[data-testid=countdown]", "Quartal");
+    assert_eq!(w.eval(current), "nav-overview");
+    w.screenshot("g2-menu");
+    w.press("n", "KeyN", &json!({"ctrlKey": true}));
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    let focused = "return document.activeElement?.dataset.testid ?? '';";
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval(focused) != "field-date" && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(w.eval(focused), "field-date");
+
+    // Ctrl+S saves the form with the cursor in it; then an unpaid service has the button
+    w.fill("[data-testid=field-date]", "3.12.2026");
+    w.press("s", "KeyS", &json!({"ctrlKey": true}));
+    w.wait_text("[data-testid=notes]", "gespeichert");
+    let button = w.wait_text(
+        "[data-testid=service-2] [data-testid=paid-today]",
+        "Als bezahlt markieren",
+    );
+    assert_eq!(button, "Als bezahlt markieren");
+    w.screenshot("g2-services");
+
+    // F1: help for the page; Ctrl+Plus: larger text, Ctrl+0: normal again
+    w.press("F1", "F1", &json!({}));
+    w.wait_text("[data-testid=help-keys]", "Tastenkürzel");
+    let size = "return getComputedStyle(document.documentElement).getPropertyValue('--pico-font-size').trim();";
+    w.press("+", "BracketRight", &json!({"ctrlKey": true}));
+    assert_eq!(w.eval(size), "110%");
+    w.press("0", "Digit0", &json!({"ctrlKey": true}));
+    assert_eq!(w.eval(size), "100%");
+
+    // F11: full screen and back (the window may do it)
+    let fullscreen = "const done = arguments[arguments.length - 1]; \
+                      window.__TAURI_INTERNALS__.invoke('plugin:window|is_fullscreen', { label: 'main' }).then(done, e => done('error: ' + e));";
+    w.press("F11", "F11", &json!({}));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval_async(fullscreen) != json!(true) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(w.eval_async(fullscreen), json!(true));
+    w.press("F11", "F11", &json!({}));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while w.eval_async(fullscreen) != json!(false) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(w.eval_async(fullscreen), json!(false));
+    assert!(!w.content("main").contains("Fehler"), "{}", w.content("main"));
+    w.close_window();
+    // the window state is remembered for the next start
+    let file = home.path().join("config/desktop.toml");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut prefs = String::new();
+    while !prefs.contains("window = ") && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(200));
+        prefs = std::fs::read_to_string(&file).unwrap_or_default();
+    }
+    assert!(prefs.contains("window = "), "{prefs}");
 }
 
 /// Everything in advance (dates relative to today; recorded "on paper", so no form files are needed).

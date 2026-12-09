@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import { api, type AppInfo, type Status } from "./lib/api";
   import { dismissErrors, errors, reportError } from "./lib/errors.svelte";
-  import { navigate, route, type Page } from "./lib/router.svelte";
+  import { navigate, newService, route, type Page } from "./lib/router.svelte";
+  import { actionFor, applyZoom, helpSection, nextZoom, savedZoom, type Action } from "./lib/shortcuts";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import Wizard from "./components/Wizard.svelte";
   import Datasets from "./pages/Datasets.svelte";
   import ServiceEdit from "./pages/ServiceEdit.svelte";
@@ -42,6 +44,54 @@
     ["checkouts", "Check-outs"], ["import", "Import & Wiederherstellen"], ["settings", "Einstellungen"],
     ["profile", "Persönliche Daten"], ["sync", "Synchronisation"], ["help", "Hilfe"],
   ];
+  // ---------------------------------------------------------------- keyboard (Help → Tastenkürzel)
+  let zoom = savedZoom();
+  function inTextField(el: Element | null): boolean {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.isContentEditable || el instanceof HTMLTextAreaElement) return true;
+    return el instanceof HTMLInputElement && !["checkbox", "radio", "button", "submit"].includes(el.type);
+  }
+  async function toggleFullscreen(): Promise<void> {
+    const win = getCurrentWindow();
+    await win.setFullscreen(!(await win.isFullscreen()));
+  }
+  /** The form to save: the one with the cursor, else the page's first form. */
+  function saveForm(): void {
+    const active = document.activeElement;
+    const form = (active instanceof HTMLElement ? active.closest("form") : null) ?? document.querySelector("main form");
+    if (active instanceof HTMLElement) active.dispatchEvent(new Event("change", { bubbles: true }));
+    form?.requestSubmit();
+  }
+  function run(action: Action): boolean {
+    const ready = status?.state === "ready" && !wizard;
+    switch (action.kind) {
+      case "fullscreen": void toggleFullscreen().catch(reportError); return true;
+      case "zoom": zoom = nextZoom(zoom, action.step); applyZoom(zoom); return true;
+      case "help": navigate("help", helpSection(route.page)); return true;
+      case "cancel": {
+        if (moreOpen) { moreOpen = false; return true; }
+        const buttons = [...document.querySelectorAll<HTMLElement>("[data-shortcut=cancel]")];
+        buttons.at(-1)?.click();
+        return buttons.length > 0;
+      }
+      case "go": if (ready) navigate(action.page); return ready;
+      case "new-service": if (ready) newService(); return ready;
+      case "save": saveForm(); return true;
+      case "search": {
+        const field = document.querySelector<HTMLInputElement>("main input[type=search]");
+        field?.focus();
+        field?.select();
+        return true;
+      }
+      default: return false; // undo/redo: milestone G5
+    }
+  }
+  function onKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || (e.repeat && e.key !== "F11")) return;
+    const action = actionFor(e, inTextField(document.activeElement));
+    if (action && run(action)) e.preventDefault();
+  }
+
   function go(page: Page): void {
     moreOpen = false;
     navigate(page);
@@ -97,6 +147,8 @@
   });
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <header class="container" class:test-data={testData}>
   <nav>
     <ul>
@@ -107,19 +159,19 @@
     {#if !wizard && status && status.state !== "not_configured"}
       <ul>
         {#if status.state === "ready"}
-          <li><button class="link" aria-current={route.page === "overview" ? "page" : undefined}
+          <li><button class="nav-btn" aria-current={route.page === "overview" ? "page" : undefined}
             onclick={() => navigate("overview")} data-testid="nav-overview">Übersicht</button></li>
-          <li><button class="link" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
+          <li><button class="nav-btn" aria-current={route.page === "services" || route.page === "service" ? "page" : undefined}
             onclick={() => navigate("services")} data-testid="nav-services">Dienste</button></li>
-          <li><button class="link" aria-current={route.page.startsWith("request") ? "page" : undefined}
+          <li><button class="nav-btn" aria-current={route.page.startsWith("request") ? "page" : undefined}
             onclick={() => navigate("requests")} data-testid="nav-requests">Anforderungen</button></li>
-          <li><button class="link" aria-current={route.page.startsWith("payment") ? "page" : undefined}
+          <li><button class="nav-btn" aria-current={route.page.startsWith("payment") ? "page" : undefined}
             onclick={() => navigate("payments")} data-testid="nav-payments">Zahlungen</button></li>
-          <li><button class="link" aria-current={["catalog", "venue", "payer"].includes(route.page) ? "page" : undefined}
+          <li><button class="nav-btn" aria-current={["catalog", "venue", "payer"].includes(route.page) ? "page" : undefined}
             onclick={() => navigate("catalog")} data-testid="nav-catalog">Orte &amp; Zahler</button></li>
           <li>
             <details class="dropdown" bind:open={moreOpen}>
-              <summary data-testid="nav-more" aria-current={MORE.some(([p]) => p === route.page) || route.page === "checkout" ? "page" : undefined}>Mehr</summary>
+              <summary class="nav-btn" data-testid="nav-more" aria-current={MORE.some(([p]) => p === route.page) || route.page === "checkout" ? "page" : undefined}>Mehr</summary>
               <ul dir="rtl">
                 {#each MORE as [page, label] (page)}
                   <li><button class="link" dir="ltr" onclick={() => go(page)} data-testid={`nav-${page}`}>{label}</button></li>
@@ -129,7 +181,7 @@
           </li>
         {/if}
         <li>
-          <button class="link" aria-current={route.page === "datasets" ? "page" : undefined}
+          <button class="nav-btn" aria-current={route.page === "datasets" ? "page" : undefined}
             onclick={() => navigate("datasets")} data-testid="nav-datasets">
             Datenbestände ▾
           </button>

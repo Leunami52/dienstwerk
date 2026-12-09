@@ -38,7 +38,7 @@
 <dialog open data-testid="mail-dialog">
   <article>
     <header>
-      <button class="link close-x" aria-label="Schließen" onclick={onclose}>×</button>
+      <button class="link close-x" aria-label="Schließen" data-shortcut="cancel" onclick={onclose}>×</button>
       <strong>E-Mail an {draft?.payer_short ?? "den Zahler"}</strong>
     </header>
     {#if draft}

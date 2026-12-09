@@ -12,6 +12,24 @@ footer.container { padding-block: .5rem; }
 /* header: brand as a button, test data clearly marked */
 header .brand { color: inherit; text-decoration: none; margin: 0; }
 header button.link { margin: 0; }
+/* menu: real buttons, the open page filled */
+header nav li { padding-inline: .15rem; }
+header .nav-btn {
+  display: inline-block; width: auto; margin: 0; padding: .3rem .7rem; font-size: .9em; line-height: 1.4;
+  color: var(--pico-color); background: transparent; border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius); cursor: pointer; text-decoration: none;
+}
+header .nav-btn:hover, header .nav-btn:focus-visible { background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); border-color: var(--pico-secondary-background); }
+header .nav-btn[aria-current="page"] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); font-weight: 600; }
+header details.dropdown > summary.nav-btn:not([role]) {
+  height: auto; padding: .3rem .7rem; font-size: .9em; color: var(--pico-color); background: transparent;
+  border-color: var(--pico-muted-border-color); line-height: 1.4;
+}
+header details.dropdown > summary.nav-btn[aria-current="page"] { background: var(--pico-primary-background); color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); }
+header.test-data .nav-btn { color: #fff; border-color: rgba(255, 255, 255, .7); }
+header.test-data .nav-btn[aria-current="page"] { background: #fff; color: #9a3412; border-color: #fff; }
+/* small button inside a table row */
+.quick-btn { width: auto; margin: 0; padding: .1rem .5rem; font-size: .82em; white-space: nowrap; }
 /* the stripes reach the window edges while the content stays in the page column */
 header.test-data {
   border-image: repeating-linear-gradient(-45deg, #c2410c 0 14px, #ea580c 14px 28px) fill 0 / / 0 100vw;

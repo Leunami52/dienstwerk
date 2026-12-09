@@ -147,11 +147,13 @@ pub fn run() {
             let state = app.state::<AppState>();
             *state.lock() = Session::open_recent();
             prefs::apply_to_window(app, &prefs::theme());
+            prefs::restore_window(app);
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { .. } = event {
                 log::info!("Fenster wird geschlossen – Änderungen werden übertragen");
+                prefs::remember_window(window);
                 window.state::<AppState>().close();
             }
         })

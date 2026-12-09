@@ -1,13 +1,13 @@
 <script lang="ts">
   // Services: quick entry at the top, filters, list with sums (port of services.html).
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import Ahead from "../components/Ahead.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts, serviceKey } from "../lib/counts";
   import { api, apiError, type EntryContext, type LimitDialog as Limit, type ServiceFilter, type ServiceFormDto, type ServiceList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
-  import { navigate, takeServicesPreset } from "../lib/router.svelte";
+  import { navigate, takeFocusEntry, takeServicesPreset } from "../lib/router.svelte";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
 
@@ -45,7 +45,13 @@
   }
 
   onMount(() => {
-    Promise.all([loadEntry(), loadList()]).catch(reportError);
+    Promise.all([loadEntry(), loadList()])
+      .then(async () => {
+        if (!takeFocusEntry()) return;
+        await tick();
+        document.querySelector<HTMLInputElement>("[data-testid=entry] [data-testid=field-date]")?.focus();
+      })
+      .catch(reportError);
   });
 
   async function save(then: "next" | "list", action: string | null = null): Promise<void> {
@@ -187,8 +193,8 @@
               <td class="nowrap">
                 {#if r.status === "paid"}{r.paid_on || "ja"} {#if r.payment_ahead}<Ahead title="Die Zahlung kommt erst an diesem Tag." />{/if}
                 {:else if r.status === "open" || r.status === "draft" || r.status === "requested"}
-                  <button class="link quick" title="Heute als bezahlt markieren" data-testid="paid-today"
-                    onclick={() => paidToday(r.id)}>bezahlt ✓</button>
+                  <button class="outline quick-btn" title="Heute als bezahlt erfassen (eine eigene Zahlung)"
+                    data-testid="paid-today" onclick={() => paidToday(r.id)}>Als bezahlt markieren</button>
                 {/if}
               </td>
               <td class="note">{r.note}</td>
