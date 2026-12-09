@@ -262,6 +262,10 @@ pub struct ServiceRow {
     pub ahead: bool,
     /// Recorded as paid, but the payment is still to come.
     pub payment_ahead: bool,
+    /// Held today.
+    pub today: bool,
+    /// Entered on an earlier day than it was held.
+    pub entered_ahead: bool,
 }
 
 pub fn row(r: &ServiceView) -> ServiceRow {
@@ -269,6 +273,8 @@ pub fn row(r: &ServiceView) -> ServiceRow {
     let today = Date::today();
     ServiceRow {
         ahead: r.date > today,
+        today: r.date == today,
+        entered_ahead: dienstwerk_core::domain::today::entered_ahead(&r.created_at, r.date),
         payment_ahead: r.paid_on.is_some_and(|d| d > today),
         id: r.id.clone(),
         number: r.number,
@@ -545,6 +551,8 @@ pub struct RequestRef {
     pub amount: String,
     /// Made in advance: its time frame hasn't passed yet.
     pub ahead: bool,
+    /// Its time frame ends today.
+    pub today: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -557,11 +565,14 @@ pub struct PaymentRef {
     pub reference: String,
     /// Recorded in advance: the payment or one of its services is still to come.
     pub ahead: bool,
+    /// Received today, or for a service held today.
+    pub today: bool,
 }
 
 /// A service for the edit page.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct ServiceDetail {
     pub id: String,
     #[ts(type = "number")]
@@ -572,6 +583,10 @@ pub struct ServiceDetail {
     pub deleted: bool,
     /// Not held yet.
     pub ahead: bool,
+    /// Held today.
+    pub today: bool,
+    /// Entered on an earlier day than it is held.
+    pub entered_ahead: bool,
     pub date_label: String,
     pub venues: Vec<VenueOption>,
     pub payers: Vec<Choice>,
@@ -614,6 +629,8 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                 .unwrap_or(ServiceStatus::Open);
             let requests_ahead = dienstwerk_core::domain::requests::ahead(&conn, Date::today())?;
             let payments_ahead = payments::ahead(&conn, Date::today())?;
+            let requests_today = dienstwerk_core::domain::today::requests_today(&conn, Date::today())?;
+            let payments_today = dienstwerk_core::domain::today::payments_today(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT r.id, r.number, r.form_type, r.period, r.part, r.parts, r.seq, r.status, r.submitted_on, i.amount_cents \
                  FROM request_item i JOIN pay_request r ON r.id = i.request_id \
@@ -628,6 +645,7 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                     let id: String = q.get(0)?;
                     Ok(RequestRef {
                         ahead: requests_ahead.contains(&id),
+                        today: requests_today.contains(&id),
                         id,
                         number: q.get(1)?,
                         label: dienstwerk_core::domain::requests::period_label(form_type, &period, q.get(4)?, q.get(5)?, q.get(6)?),
@@ -652,6 +670,7 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                                 method: payments::method_label(method).to_owned(),
                                 reference: p.get::<_, Option<String>>(4)?.unwrap_or_default(),
                                 ahead: payments_ahead.contains(pid),
+                                today: payments_today.contains_key(pid),
                             })
                         },
                     )
@@ -675,6 +694,11 @@ pub fn get_service(state: State<'_, AppState>, id: String) -> ApiResult<ServiceD
                 status_label: status_label(status).to_owned(),
                 deleted: r.8.is_some(),
                 ahead: r.1 > Date::today(),
+                today: r.1 == Date::today(),
+                entered_ahead: dienstwerk_core::domain::today::entered_ahead(
+                    &conn.query_row("SELECT created_at FROM service WHERE id = ?1", [&id], |q| q.get(0))?,
+                    r.1,
+                ),
                 date_label: day_label(r.1),
                 venues: venue_options(&conn, Some(&r.3))?,
                 payers: payer_options(&conn, Some(&r.4))?,

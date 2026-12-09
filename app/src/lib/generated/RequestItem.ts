@@ -11,4 +11,8 @@ iso: string, start_time: string, venue: string, note: string, amount: string, de
 /**
  * Not held yet.
  */
-ahead: boolean, };
+ahead: boolean, 
+/**
+ * Held today.
+ */
+today: boolean, };

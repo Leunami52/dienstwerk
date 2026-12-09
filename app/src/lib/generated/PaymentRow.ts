@@ -12,4 +12,12 @@ mismatch: boolean,
 /**
  * Recorded in advance: the payment or one of its services is still to come.
  */
-ahead: boolean, };
+ahead: boolean, 
+/**
+ * Received today, or for a service held today.
+ */
+today: boolean, 
+/**
+ * … and entered on an earlier day.
+ */
+today_entered_ahead: boolean, };

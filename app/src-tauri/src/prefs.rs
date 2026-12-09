@@ -59,6 +59,23 @@ pub fn dismiss_legacy_hint() -> std::io::Result<()> {
     set("legacy_hint", "dismissed")
 }
 
+fn reviewed_key(dataset: &str) -> String {
+    let clean: String = dataset
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("reviewed_{clean}")
+}
+
+/// Until which day what was entered in advance has been checked on this device ("Alles geprüft").
+pub fn reviewed_until(dataset: &str) -> Option<dienstwerk_core::types::Date> {
+    get(&reviewed_key(dataset)).and_then(|d| dienstwerk_core::types::Date::parse_iso(&d))
+}
+
+pub fn set_reviewed_until(dataset: &str, day: dienstwerk_core::types::Date) -> std::io::Result<()> {
+    set(&reviewed_key(dataset), &day.iso())
+}
+
 /// The window as it was closed last: maximised (also the first time) or its size (`1200x820`, logical pixels).
 fn saved_size() -> Option<(f64, f64)> {
     let text = get("window")?;

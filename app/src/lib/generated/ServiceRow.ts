@@ -27,4 +27,12 @@ ahead: boolean,
 /**
  * Recorded as paid, but the payment is still to come.
  */
-payment_ahead: boolean, };
+payment_ahead: boolean, 
+/**
+ * Held today.
+ */
+today: boolean, 
+/**
+ * Entered on an earlier day than it was held.
+ */
+entered_ahead: boolean, };

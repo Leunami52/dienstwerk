@@ -10,4 +10,12 @@ export type PaymentDetail = { id: string, received_on: string, amount: string, a
 /**
  * Recorded in advance: the payment or one of its services is still to come.
  */
-ahead: boolean, add_groups: Array<CandidateGroup>, payers: Array<Choice>, years: Array<string>, };
+ahead: boolean, 
+/**
+ * Received today, or for a service held today.
+ */
+today: boolean, 
+/**
+ * … and entered on an earlier day.
+ */
+today_entered_ahead: boolean, add_groups: Array<CandidateGroup>, payers: Array<Choice>, years: Array<string>, };

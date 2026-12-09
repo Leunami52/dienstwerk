@@ -184,7 +184,7 @@
       <table>
         <tbody>
           {#each g.rows as r, i (r.id)}
-            <tr class:ahead={r.ahead}>
+            <tr class:ahead={r.ahead} class:today={r.today} class:was-ahead={r.today && r.entered_ahead}>
               <td><input type="checkbox" checked={checked.has(r.id)} onchange={() => toggle(r.id)} aria-label={`Nr. ${r.number}`} /></td>
               <td class="num"><Count count={groupCounts[i] ?? 0} number={r.number} /></td><td class="nowrap">{r.date_label}</td><td>{r.start_time}</td><td>{r.venue}</td>
               <td>{r.note}</td><td class="num">{r.fee}</td>

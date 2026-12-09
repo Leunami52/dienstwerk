@@ -3,7 +3,8 @@
   import { onMount } from "svelte";
   import { api, type LimitIssue, type Overview } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
-  import { addNote } from "../lib/notes.svelte";
+  import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
+  import type { ArrivedDto } from "../lib/generated/ArrivedDto";
   import { navigate, newRequests, showServices } from "../lib/router.svelte";
 
   interface Props { onchanged: () => void }
@@ -29,6 +30,30 @@
     try {
       addNote("success", (await api.resolveDayLimit(issue.dialog.date, issue.dialog.payer_id, action)).text);
       onchanged();
+      await load();
+    } catch (e) {
+      reportError(e);
+    }
+  }
+  // ---------------------------------------------------------------- entered in advance, now arrived
+  const PAGE = { service: "service", request: "request", payment: "payment" } as const;
+  async function cancelled(a: ArrivedDto): Promise<void> {
+    try {
+      const note = await api.deleteService(a.id);
+      clearNotes();
+      addNote("info", `${note.text} (fiel aus)`, {
+        label: "Rückgängig",
+        run: async () => { addNotes([await api.restoreService(a.id)]); onchanged(); await load(); },
+      });
+      onchanged();
+      await load();
+    } catch (e) {
+      reportError(e);
+    }
+  }
+  async function checked(): Promise<void> {
+    try {
+      await api.acknowledgeArrived();
       await load();
     } catch (e) {
       reportError(e);
@@ -67,6 +92,22 @@
       {/if}
     </div>
   </article>
+
+  {#if data.arrived.length}
+    <article class="banner-today arrived" data-testid="arrived">
+      <header><strong>Im Voraus Erfasstes ist eingetreten – stimmt alles?</strong>
+        <small>(seit {data.reviewed_until})</small></header>
+      <ul>
+        {#each data.arrived as a (a.kind + a.id)}
+          <li data-testid={`arrived-${a.kind}`}><span class="nowrap">{a.day}</span>: {a.text}
+            <button class="link" onclick={() => navigate(PAGE[a.kind as keyof typeof PAGE], a.id)}>Öffnen</button>
+            {#if a.kind === "service"}<button class="link" onclick={() => cancelled(a)} data-testid="arrived-cancelled">Fiel aus – löschen</button>{/if}
+          </li>
+        {/each}
+      </ul>
+      <button class="outline" onclick={checked} data-testid="arrived-ok">Alles geprüft</button>
+    </article>
+  {/if}
 
   <div class="tiles" data-testid="tiles">
     <article class="tile"><small>Dienste</small><strong>{data.totals.count}</strong>
@@ -219,6 +260,8 @@
   .page-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
   .page-head select { width: auto; }
   .ahead-link { margin-left: 0; }
+  .arrived header { background: transparent; }
+  .arrived button.outline { width: auto; color: inherit; border-color: currentColor; }
   .ahead-text { color: var(--db-ahead-fg); }
   .limit-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0 .8rem; }
   .limit-actions button { width: auto; padding: .3rem .8rem; font-size: .9rem; }

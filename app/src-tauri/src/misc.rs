@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use dienstwerk_core::db::get_meta;
-use dienstwerk_core::domain::{filenames, form_rules, mail, quarters, rules, settings, stats};
+use dienstwerk_core::domain::{filenames, form_rules, mail, quarters, rules, settings, stats, today};
 use dienstwerk_core::input::parse_amount_cents;
 use dienstwerk_core::types::{Cents, Date, FormType};
 use rusqlite::Connection;
@@ -17,6 +17,7 @@ use tauri::State;
 use ts_rs::TS;
 
 use crate::error::{ApiError, ApiResult, guarded};
+use crate::prefs;
 use crate::services::{LimitDialog, Note, amount_input, limit_dialog};
 use crate::session::AppState;
 
@@ -219,13 +220,80 @@ pub struct Overview {
     pub limit_issues: Vec<LimitIssue>,
     pub mismatches: Vec<Mismatch>,
     pub overlaps: Vec<OverlapDto>,
+    /// Entered in advance, its day has come since the last "Alles geprüft" on this device.
+    pub arrived: Vec<ArrivedDto>,
+    /// TT.MM.JJJJ: checked until then.
+    pub reviewed_until: String,
+}
+
+/// Something entered in advance whose day has come.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ArrivedDto {
+    /// `service`, `request`, `payment`.
+    pub kind: String,
+    pub id: String,
+    /// "Do 24.12.2026".
+    pub day: String,
+    /// ISO (for the running count).
+    pub iso: String,
+    pub text: String,
+}
+
+/// Since when to look for arrived items: the last check on this device – the first time today (nothing older).
+fn reviewed_until(key: Option<&str>) -> Date {
+    let today = Date::today();
+    let Some(key) = key else { return today };
+    prefs::reviewed_until(key).unwrap_or_else(|| {
+        if let Err(e) = prefs::set_reviewed_until(key, today) {
+            log::warn!("Prüfdatum konnte nicht gespeichert werden: {e}");
+        }
+        today
+    })
 }
 
 #[tauri::command]
 pub fn overview(state: State<'_, AppState>, year: String) -> ApiResult<Overview> {
     let state = state.inner();
     guarded(std::panic::AssertUnwindSafe(|| {
-        state.with_store(|store| overview_of(&store.read()?, &year))
+        let since = reviewed_until(state.key().as_deref());
+        state.with_store(|store| {
+            let conn = store.read()?;
+            let mut overview = overview_of(&conn, &year)?;
+            overview.reviewed_until = since.german();
+            overview.arrived = today::arrived(&conn, since, Date::today())?
+                .into_iter()
+                .map(|a| ArrivedDto {
+                    kind: match a.kind {
+                        today::Kind::Service => "service",
+                        today::Kind::Request => "request",
+                        today::Kind::Payment => "payment",
+                    }
+                    .to_owned(),
+                    day: format!(
+                        "{} {}",
+                        rules::weekday_name(a.day).chars().take(2).collect::<String>(),
+                        a.day.german()
+                    ),
+                    iso: a.day.iso(),
+                    id: a.id,
+                    text: a.text,
+                })
+                .collect();
+            Ok(overview)
+        })
+    }))
+}
+
+/// "Alles geprüft": what has arrived until today was looked at on this device.
+#[tauri::command]
+pub fn acknowledge_arrived(state: State<'_, AppState>) -> ApiResult<()> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        if let Some(key) = state.key() {
+            prefs::set_reviewed_until(&key, Date::today())?;
+        }
+        Ok(())
     }))
 }
 
@@ -256,6 +324,19 @@ fn default_year(years: &[String], today: Date) -> String {
         .or(years.first())
         .cloned()
         .unwrap_or_else(|| "alle".to_owned())
+}
+
+fn overlaps(conn: &Connection) -> ApiResult<Vec<OverlapDto>> {
+    Ok(form_rules::overlaps(conn)?
+        .into_iter()
+        .map(|o| OverlapDto {
+            text: o.text(),
+            a_id: o.a.request_id,
+            a_number: o.a.number,
+            b_id: o.b.request_id,
+            b_number: o.b.number,
+        })
+        .collect())
 }
 
 fn overview_of(conn: &Connection, wanted: &str) -> ApiResult<Overview> {
@@ -345,19 +426,12 @@ fn overview_of(conn: &Connection, wanted: &str) -> ApiResult<Overview> {
                 expected: m.expected.to_string(),
             })
             .collect(),
-        overlaps: form_rules::overlaps(conn)?
-            .into_iter()
-            .map(|o| OverlapDto {
-                text: o.text(),
-                a_id: o.a.request_id,
-                a_number: o.a.number,
-                b_id: o.b.request_id,
-                b_number: o.b.number,
-            })
-            .collect(),
+        overlaps: overlaps(conn)?,
         months,
         years,
         year,
+        arrived: Vec::new(),
+        reviewed_until: String::new(),
     })
 }
 

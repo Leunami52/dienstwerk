@@ -12,6 +12,8 @@
   --db-ok-fg: #165c16;
   --db-highlight: #fff8c4;
   --db-ahead-bg: #f1eafb;
+  --db-today-bg: #dcf3ef;
+  --db-today-fg: #0d5c52;
   --db-ahead-fg: #553098;
   --db-grid: rgba(0, 0, 0, 0.08);
   --pico-font-size: 100%;
@@ -29,6 +31,8 @@
     --db-ok-fg: #a8e6a8;
     --db-highlight: #3a3a1a;
     --db-ahead-bg: #2c2340;
+    --db-today-bg: #10332e;
+    --db-today-fg: #8ee3d6;
     --db-ahead-fg: #d3bdfa;
     --db-grid: rgba(255, 255, 255, 0.1);
   }
@@ -45,6 +49,8 @@
   --db-ok-fg: #a8e6a8;
   --db-highlight: #3a3a1a;
   --db-ahead-bg: #2c2340;
+  --db-today-bg: #10332e;
+  --db-today-fg: #8ee3d6;
   --db-ahead-fg: #d3bdfa;
   --db-grid: rgba(255, 255, 255, 0.1);
 }
@@ -83,6 +89,10 @@ article.banner-warning header { background: transparent; }
 .st-requested { background: var(--db-info-bg); color: var(--db-info-fg); border-color: transparent; }
 .st-paid { background: var(--db-ok-bg); color: var(--db-ok-fg); border-color: transparent; }
 .st-settled { color: var(--pico-muted-color); }
+/* today: one colour for all; entered in advance → dashed */
+.st-today { background: var(--db-today-bg); color: var(--db-today-fg); border: 1px solid currentColor; }
+.st-today.was-ahead { border-style: dashed; }
+.banner-today { background: var(--db-today-bg); color: var(--db-today-fg); border: 1px dashed currentColor; }
 /* in advance: badge, tinted rows with a dashed edge, banners */
 .st-ahead { background: var(--db-ahead-bg); color: var(--db-ahead-fg); border: 1px dashed currentColor; }
 .banner-ahead { background: var(--db-ahead-bg); color: var(--db-ahead-fg); border: 1px dashed currentColor; }
@@ -106,6 +116,9 @@ article.banner-warning header { background: transparent; }
 /* tables */
 table.services { font-size: .92em; }
 table.services td.note { max-width: 18rem; }
+tr.today td { background: var(--db-today-bg) !important; }
+tr.today td:first-child { border-left: 3px solid var(--db-today-fg); }
+tr.today.was-ahead td:first-child { border-left-style: dashed; }
 tr.ahead td { background: var(--db-ahead-bg) !important; }
 tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
 /* several services at once */

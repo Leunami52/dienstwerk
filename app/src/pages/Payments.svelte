@@ -2,6 +2,7 @@
   // Payments (port of payments.html).
   import { onMount } from "svelte";
   import Ahead from "../components/Ahead.svelte";
+  import Today from "../components/Today.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, type PaymentList } from "../lib/api";
@@ -26,11 +27,11 @@
     <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>erhalten</th><th class="num">Betrag</th><th>Art</th><th>Zahler</th><th>Referenz</th><th class="num">Dienste</th><th></th></tr></thead>
     <tbody>
       {#each list.rows as p, i (p.id)}
-        <tr class:ahead={p.ahead} data-testid="payment-row">
+        <tr class:ahead={p.ahead} class:today={p.today} class:was-ahead={p.today_entered_ahead} data-testid="payment-row">
           <td class="num"><Count count={counts[i] ?? 0} /></td>
           <td><button class="link" onclick={() => navigate("payment", p.id)} data-testid="open-payment">{p.received_on || "unbekannt"}</button></td>
           <td class="num">{p.amount}</td><td>{p.method}</td><td>{p.payer}</td><td>{p.reference}</td><td class="num">{p.count}</td>
-          <td>{#if p.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." /> {/if}{#if p.mismatch}<span class="badge st-draft" title={`Summe der Dienste: ${p.expected}`}>weicht ab</span>{/if}</td>
+          <td>{#if p.today}<Today ahead={p.today_entered_ahead} /> {/if}{#if p.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." /> {/if}{#if p.mismatch}<span class="badge st-draft" title={`Summe der Dienste: ${p.expected}`}>weicht ab</span>{/if}</td>
         </tr>
       {:else}
         <tr><td colspan="8" class="muted">Noch keine Zahlungen.</td></tr>

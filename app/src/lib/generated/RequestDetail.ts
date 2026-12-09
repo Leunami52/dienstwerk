@@ -5,7 +5,11 @@ export type RequestDetail = { id: string, number: number, payer: string, payer_n
 /**
  * Made in advance: its time frame hasn't passed yet.
  */
-ahead: boolean, manual: boolean, 
+ahead: boolean, 
+/**
+ * Its time frame ends today.
+ */
+today: boolean, manual: boolean, 
 /**
  * Relative file name in the data folder.
  */

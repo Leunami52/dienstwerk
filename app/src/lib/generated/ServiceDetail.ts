@@ -12,4 +12,12 @@ export type ServiceDetail = { id: string, number: number, form: ServiceFormDto, 
 /**
  * Not held yet.
  */
-ahead: boolean, date_label: string, venues: Array<VenueOption>, payers: Array<Choice>, requests: Array<RequestRef>, payment: PaymentRef | null, };
+ahead: boolean, 
+/**
+ * Held today.
+ */
+today: boolean, 
+/**
+ * Entered on an earlier day than it is held.
+ */
+entered_ahead: boolean, date_label: string, venues: Array<VenueOption>, payers: Array<Choice>, requests: Array<RequestRef>, payment: PaymentRef | null, };

@@ -82,6 +82,12 @@ impl Timestamp {
         &self.0
     }
 
+    /// The day of this moment on this computer's clock (`None` when the stored text is unreadable).
+    pub fn local_date(&self) -> Option<Date> {
+        let t: jiff::Timestamp = self.0.parse().ok()?;
+        Some(Date(t.to_zoned_datetime(jiff::tz::TimeZone::system()).date()))
+    }
+
     /// Wrap a stored value (no validation: older data may use other precisions).
     pub fn from_stored(text: impl Into<String>) -> Timestamp {
         Timestamp(text.into())

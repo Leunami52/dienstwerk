@@ -24,6 +24,7 @@ use crate::session::AppState;
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct PaymentRow {
     pub id: String,
     pub received_on: String,
@@ -39,6 +40,10 @@ pub struct PaymentRow {
     pub mismatch: bool,
     /// Recorded in advance: the payment or one of its services is still to come.
     pub ahead: bool,
+    /// Received today, or for a service held today.
+    pub today: bool,
+    /// … and entered on an earlier day.
+    pub today_entered_ahead: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -57,6 +62,7 @@ pub fn list_payments(state: State<'_, AppState>) -> ApiResult<PaymentList> {
         state.with_store(|store| {
             let conn = store.read()?;
             let ahead = payments::ahead(&conn, Date::today())?;
+            let today = dienstwerk_core::domain::today::payments_today(&conn, Date::today())?;
             let mut stmt = conn.prepare(
                 "SELECT pm.id, pm.received_on, pm.amount_cents, pm.method, p.short_name, pm.reference, \
                    (SELECT COUNT(*) FROM service s WHERE s.payment_id = pm.id AND s.deleted_at IS NULL), \
@@ -73,6 +79,8 @@ pub fn list_payments(state: State<'_, AppState>) -> ApiResult<PaymentList> {
                     let id: String = r.get(0)?;
                     Ok(PaymentRow {
                         ahead: ahead.contains(&id),
+                        today: today.contains_key(&id),
+                        today_entered_ahead: today.get(&id).copied().unwrap_or(false),
                         id,
                         received_on: received.map(|d| d.german()).unwrap_or_default(),
                         received_iso: received.map(|d| d.iso()).unwrap_or_default(),
@@ -345,6 +353,7 @@ pub fn create_payment(state: State<'_, AppState>, service_ids: Vec<String>, form
 /// A payment for the edit page.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
+#[allow(clippy::struct_excessive_bools)] // independent facts for the page, not a state
 pub struct PaymentDetail {
     pub id: String,
     pub received_on: String,
@@ -359,6 +368,10 @@ pub struct PaymentDetail {
     pub mismatch: bool,
     /// Recorded in advance: the payment or one of its services is still to come.
     pub ahead: bool,
+    /// Received today, or for a service held today.
+    pub today: bool,
+    /// … and entered on an earlier day.
+    pub today_entered_ahead: bool,
     pub add_groups: Vec<CandidateGroup>,
     pub payers: Vec<Choice>,
     pub years: Vec<String>,
@@ -401,6 +414,7 @@ pub fn payment_detail(state: State<'_, AppState>, id: String, filter: AddFilter)
                 )
                 .optional()?
                 .ok_or_else(|| ApiError::new("Diese Zahlung gibt es nicht."))?;
+            let today = dienstwerk_core::domain::today::payments_today(&conn, Date::today())?;
             let all = ServiceView::all(&conn)?;
             let mut services: Vec<&ServiceView> = all.iter().filter(|s| s.payment_id.as_deref() == Some(id.as_str())).collect();
             services.sort_by_key(|s| (s.date, s.start_time));
@@ -445,6 +459,8 @@ pub fn payment_detail(state: State<'_, AppState>, id: String, filter: AddFilter)
                 expected: expected.to_string(),
                 mismatch: p.1 != expected,
                 ahead: payments::ahead(&conn, Date::today())?.contains(&id),
+                today: today.contains_key(&id),
+                today_entered_ahead: today.get(&id).copied().unwrap_or(false),
                 add_groups,
                 payers: payer_choices(&conn)?,
                 years: stats::years(&conn)?,

@@ -17,6 +17,7 @@ pub mod rules;
 pub mod services;
 pub mod settings;
 pub mod stats;
+pub mod today;
 
 /// Errors of the business logic. `Invalid` carries a German message meant for the user.
 #[derive(Debug, thiserror::Error)]

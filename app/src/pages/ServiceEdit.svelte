@@ -2,6 +2,7 @@
   // Edit one service (port of service_edit.html): fields, its requests and payment, delete.
   import { onMount } from "svelte";
   import Ahead from "../components/Ahead.svelte";
+  import Today from "../components/Today.svelte";
   import Count from "../components/Count.svelte";
   import { COUNT_HINT, runningCounts } from "../lib/counts";
   import { api, apiError, type LimitDialog as Limit, type ServiceDetail } from "../lib/api";
@@ -75,7 +76,8 @@
 {:else if detail}
   <h2 data-testid="service-title">Dienst Nr. {detail.number} <small class="muted">{detail.date_label}</small>
     <span class={`badge st-${detail.status}`}>{detail.status_label}</span>
-    {#if detail.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}</h2>
+    {#if detail.ahead}<Ahead title="Der Dienst liegt noch in der Zukunft." />{/if}
+    {#if detail.today}<Today ahead={detail.entered_ahead} />{/if}</h2>
   {#if detail.deleted}
     <div class="banner banner-warning">Dieser Dienst ist im Papierkorb. Zum Ändern zuerst wiederherstellen.</div>
   {:else}
@@ -94,7 +96,7 @@
       <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Zeitraum</th><th>Status</th><th>eingereicht</th><th class="num">Betrag</th></tr></thead>
       <tbody>
         {#each detail.requests as r, i (r.id)}
-          <tr class:ahead={r.ahead}><td class="num"><Count count={requestCounts[i] ?? 0} number={r.number} /></td><td>{r.label}</td><td>{r.status} {#if r.ahead}<Ahead title="Der Zeitraum der Anforderung ist noch nicht vorbei." />{/if}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
+          <tr class:ahead={r.ahead} class:today={r.today} class:was-ahead={r.today}><td class="num"><Count count={requestCounts[i] ?? 0} number={r.number} /></td><td>{r.label}</td><td>{r.status} {#if r.ahead}<Ahead title="Der Zeitraum der Anforderung ist noch nicht vorbei." />{/if}{#if r.today}<Today ahead what="erstellt" />{/if}</td><td>{r.submitted_on}</td><td class="num">{r.amount}</td></tr>
         {/each}
       </tbody>
     </table>
@@ -103,6 +105,7 @@
     <h3>Zahlung</h3>
     <p>{detail.payment.received_on || "Datum unbekannt"} · {detail.payment.amount} · {detail.payment.method}
       {#if detail.payment.reference}· {detail.payment.reference}{/if}
-      {#if detail.payment.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." />{/if}</p>
+      {#if detail.payment.ahead}<Ahead title="Die Zahlung oder einer ihrer Dienste liegt noch in der Zukunft." />{/if}
+      {#if detail.payment.today}<Today />{/if}</p>
   {/if}
 {/if}
