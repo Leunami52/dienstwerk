@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ApiError } from "./generated/ApiError";
 import type { AppInfo } from "./generated/AppInfo";
+import type { UndoState } from "./generated/UndoState";
 import type { DatasetInfo } from "./generated/DatasetInfo";
 import type { RequestRow } from "./generated/RequestRow";
 import type { RequestList } from "./generated/RequestList";
@@ -150,6 +151,9 @@ export const api = {
   deleteServices: (ids: string[]) => invoke<Note>("delete_services", { ids }),
   restoreServices: (ids: string[]) => invoke<Note>("restore_services", { ids }),
   acknowledgeArrived: () => invoke<void>("acknowledge_arrived"),
+  undoState: () => invoke<UndoState>("undo_state"),
+  undo: () => invoke<Note>("undo"),
+  redo: () => invoke<Note>("redo"),
   listTrash: () => invoke<TrashRow[]>("list_trash"),
   markPaidToday: (id: string) => invoke<PaidToday>("mark_paid_today", { id }),
   deletePayment: (paymentId: string) => invoke<Note>("delete_payment", { paymentId }),

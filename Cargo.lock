@@ -1296,6 +1296,7 @@ dependencies = [
  "gethostname",
  "indexmap 2.14.2",
  "jiff 1.0.3",
+ "log",
  "pretty_assertions",
  "proptest",
  "regex",

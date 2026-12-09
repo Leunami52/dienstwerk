@@ -438,6 +438,17 @@ Per table, per row (matched by primary key), per column:
 A banner in the UI lists unacknowledged `merge_log` entries. With one person using one device at a time,
 merges should be rare. They exist so that nothing is ever lost silently.
 
+### 5.5 Undo and redo (2.2)
+
+`Store::transaction` keeps a copy of the working database from just before and just after each change (in the
+store's `tmp/` folder, at most 100 steps). **Undo** is `merge3` into the current working copy with *after* as
+the base and *before* as the other side; **redo** is the same with the roles swapped. So exactly that change is
+reverted, and later changes (including other devices' data merged in since) stay; the result is published like
+any change. A step's label is derived from the difference ("Dienst Nr. 12 angelegt", "2 Dienste gelöscht
+(Nr. 3, 4)"; `sync/undo.rs`). Form files of requests that disappear on undo are moved to `tmp/` when they still
+match their `file_sha256`, and put back on redo. Not covered: e-mails sent, check-out PDFs, the profile and
+device settings. The history lives as long as the store: closing the window or switching data sets ends it.
+
 ---
 
 ## 6. Personal data
@@ -519,7 +530,11 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
   request (and `open` ones behind a toggle). Ticking a request ticks all its services. Enter the received
   date (default **today**), amount (default **= sum of ticked services**), method, reference. Saving creates
   one `payment` linked to all ticked services, and **warns if the amount ≠ sum** (catches underpayment).
-- **Quick "paid" checkbox** in the list: creates a single-service payment dated today (undoable).
+- **Quick "paid" checkbox** in the list: creates a single-service payment dated today (undoable). Since 2.2 a
+  button "Als bezahlt markieren".
+- **Several services at once (2.2):** a checkbox column in the services list (the header ticks all shown) and a
+  bar for the ticked ones: one request for them (the request page shows only these and says why any can't go on
+  a form), one payment, or move them to the trash together (with undo).
 - **Correcting a payment afterwards** (payment page): remove services, or *add* services. Unpaid ones are
   offered by default, grouped by request. With the toggle "auch Dienste aus anderen Zahlungen", services of
   other payments can be **moved** here. Moving never happens without that explicit toggle (the server checks
@@ -811,6 +826,12 @@ page (services that can't be requested are listed separately with the reason) an
   request (not voided) whose time frame hasn't passed (`requests::ahead`), a payment received after today or
   covering a service after today (`payments::ahead`). The window marks them with the badge "im Voraus" and a
   tinted row; the overview shows how much of the totals is in advance.
+- **Today (2.2)** is derived the same way (`domain::today`): a service on today's date, a payment received today
+  or covering a service held today, a request whose time frame ends today. It is *entered in advance* when its row
+  was created on an earlier (local) day. Today's items get one colour and the badge "heute"; entered in advance,
+  the edge is dashed and the badge says "heute · im Voraus erfasst". The overview lists everything entered in
+  advance whose day lies after the last "Alles geprüft" on this device (`reviewed_<data set>` in
+  `desktop.toml`; the first time: today), with "Fiel aus – löschen" for services.
 - **Occupancy:** every request that isn't voided occupies the months of its time frame (quarter: 3 months,
   two-day form: the month(s) of its services) for every venue whose services are on it. Forms are still grouped
   per payer; only the overlap check is per venue.

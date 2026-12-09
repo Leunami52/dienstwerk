@@ -7,6 +7,7 @@ mod api;
 mod checkouts;
 mod datasets;
 mod error;
+mod history;
 mod legacy;
 mod mail;
 mod misc;
@@ -100,6 +101,9 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         payments::unlink_from_payment,
         misc::overview,
         misc::acknowledge_arrived,
+        history::undo_state,
+        history::undo,
+        history::redo,
         misc::get_settings,
         misc::save_settings,
         misc::sync_info,

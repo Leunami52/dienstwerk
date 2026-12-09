@@ -30,7 +30,8 @@
   import Notes from "./components/Notes.svelte";
   import QuarterBanners from "./components/QuarterBanners.svelte";
   import LegacyHint from "./components/LegacyHint.svelte";
-  import { addNote } from "./lib/notes.svelte";
+  import { addNote, clearNotes, notes } from "./lib/notes.svelte";
+  import type { UndoState } from "./lib/generated/UndoState";
 
   let info = $state<AppInfo | null>(null);
   let status = $state<Status | null>(null);
@@ -83,7 +84,39 @@
         field?.select();
         return true;
       }
-      default: return false; // undo/redo: milestone G5
+      case "undo": if (ready) void undoRedo(false); return ready;
+      case "redo": if (ready) void undoRedo(true); return ready;
+    }
+  }
+
+  // ---------------------------------------------------------------- undo / redo (this session's changes)
+  let history = $state<UndoState>({ undo: null, redo: null });
+  async function refreshHistory(): Promise<void> {
+    history = await api.undoState().catch(() => ({ undo: null, redo: null }));
+  }
+  // every change ends with a note (or a new page): then ask what could be undone now
+  $effect(() => {
+    void notes.list.length;
+    void route.page;
+    void route.version;
+    if (status?.state === "ready") void refreshHistory();
+  });
+  let busy = false;
+  async function undoRedo(redo: boolean): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      const note = await (redo ? api.redo() : api.undo());
+      clearNotes();
+      reload();
+      takeStatus(await api.status());
+      const again = note.kind === "info" ? { label: redo ? "Rückgängig" : "Wiederholen", run: () => undoRedo(!redo) } : undefined;
+      addNote(note.kind === "info" ? "info" : "warning", note.text, again);
+    } catch (e) {
+      reportError(e);
+    } finally {
+      busy = false;
+      await refreshHistory();
     }
   }
   function onKey(e: KeyboardEvent): void {
@@ -155,6 +188,14 @@
       <li><button class="link brand" onclick={() => navigate("services")}><strong>Dienstwerk</strong></button></li>
       {#if status?.dataset}<li class="muted dataset-name" data-testid="dataset-label">{status.dataset.label}</li>{/if}
       {#if testData}<li><span class="badge badge-test" data-testid="test-badge">Testdaten</span></li>{/if}
+      {#if !wizard && status?.state === "ready"}
+        <li class="undo-redo">
+          <button class="nav-btn icon" disabled={!history.undo} onclick={() => undoRedo(false)} data-testid="undo-btn"
+            aria-label="Rückgängig" title={history.undo ? `Rückgängig: ${history.undo} (Strg+Z)` : "Nichts rückgängig zu machen"}>↶</button>
+          <button class="nav-btn icon" disabled={!history.redo} onclick={() => undoRedo(true)} data-testid="redo-btn"
+            aria-label="Wiederherstellen" title={history.redo ? `Wiederherstellen: ${history.redo} (Strg+Y)` : "Nichts zu wiederholen"}>↷</button>
+        </li>
+      {/if}
     </ul>
     {#if !wizard && status && status.state !== "not_configured"}
       <ul>

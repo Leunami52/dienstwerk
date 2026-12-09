@@ -245,7 +245,7 @@
         </tbody>
         <tfoot>
           <tr><td colspan="11" data-testid="totals">
-            <strong>{list.count} Dienste</strong> · Summe {list.sum} · offen {list.open} · angefordert {list.requested}
+            <strong>{list.count} Dienst{list.count === 1 ? "" : "e"}</strong> · Summe {list.sum} · offen {list.open} · angefordert {list.requested}
             · bezahlt {list.paid}
           </td></tr>
         </tfoot>

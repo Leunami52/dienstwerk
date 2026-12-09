@@ -121,7 +121,8 @@ tr.today td:first-child { border-left: 3px solid var(--db-today-fg); }
 tr.today.was-ahead td:first-child { border-left-style: dashed; }
 tr.ahead td { background: var(--db-ahead-bg) !important; }
 tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
-/* several services at once */
+/* several services at once; rows scrolled into view stay above the bar */
+html:has(.selection-bar) { scroll-padding-bottom: 5rem; }
 th.pick, td.pick { width: 2rem; }
 td.pick input, th.pick input { margin: 0; }
 tr.selected td { background: var(--db-info-bg) !important; color: var(--db-info-fg); }
