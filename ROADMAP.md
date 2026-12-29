@@ -472,6 +472,13 @@ Requested by the owner on 2026-12-09 for the next version (all suggestions accep
 
 G2–G6 released as 2.2.0 (schema 6 unchanged, so 2.0, 2.1 and 2.2 can share a data set).
 
+Requested by the owner after using 2.2.0:
+
+- [x] **H1 Feedback on 2.2.0:** the menu buttons and calendar entries were white on white in light mode (a window
+      test now measures the contrast of all buttons on the main pages in both themes); a whole request can be marked as paid,
+      today or on a given day (DESIGN.md §7.3); the monthly chart switches between amount and number of services
+      and also stands above the services list, for the filtered services (DESIGN.md §7.4).
+
 ---
 
 ## 11. Working method (for Claude)

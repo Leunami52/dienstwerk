@@ -79,7 +79,7 @@
   .chip {
     display: block; width: 100%; margin: 0 0 .15rem; padding: .05rem .3rem; font-size: .72em; text-align: left;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: .3rem;
-    border: 1px solid var(--pico-muted-border-color); color: var(--pico-color); background: var(--pico-form-element-background-color);
+    border: 1px solid var(--pico-muted-border-color); color: var(--db-ink); background: var(--pico-form-element-background-color);
   }
   .chip.st-requested { background: var(--db-info-bg); color: var(--db-info-fg); }
   .chip.st-paid { background: var(--db-ok-bg); color: var(--db-ok-fg); }

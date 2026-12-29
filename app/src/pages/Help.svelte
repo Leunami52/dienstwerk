@@ -79,7 +79,9 @@
       Nach dem Abgeben die Anforderung als <em>eingereicht</em> markieren.</li>
     <li><strong>Zahlungen erfassen</strong> (<em>Zahlungen → Zahlung erfassen</em>): die bezahlten Dienste ankreuzen;
       eine Zahlung kann viele Dienste abdecken. Für einzelne Dienste geht es auch direkt in der Liste mit
-      <em>bezahlt ✓</em> (heute bezahlt).</li>
+      <em>Als bezahlt markieren</em> (heute bezahlt). Ist eine ganze Anforderung bezahlt worden: in der Liste der
+      Anforderungen oder auf ihrer Seite <em>Als bezahlt markieren …</em> – heute oder an einem anderen Tag. Erfasst wird
+      eine Zahlung für alle Dienste der Anforderung, die noch nicht bezahlt sind.</li>
     <li><strong>Check-outs</strong> (<em>Mehr → Check-outs</em>) von Zeit zu Zeit ausdrucken: ein Archiv auf Papier,
       aus dem sich alles wiederherstellen lässt – auch über die QR-Codes vom Ausdruck.</li>
   </ol>
@@ -182,6 +184,9 @@
       im Voraus erfasste, deren Tag inzwischen gekommen ist (zum Nachprüfen).</li>
     <li><strong>Kalender:</strong> „Kalender“ über der Liste zeigt einen Monat; ‹ und › blättern, ein Klick öffnet den
       Dienst. Die übrigen Filter gelten auch hier.</li>
+    <li><strong>Auswertung nach Monaten:</strong> das Diagramm über der Liste zählt genau die angezeigten Dienste – also
+      nach Ort, Zahler, Status, Suche … gefiltert. „Betrag“ und „Dienste“ schalten zwischen Betrag pro Monat und Anzahl
+      der Dienste pro Monat um (auch in der Übersicht); ein Klick auf „Auswertung nach Monaten“ klappt es zu.</li>
     <li><strong>CSV-Export:</strong> „Angezeigte Dienste als CSV exportieren“ speichert genau die gefilterte Liste –
       im selben Format wie der Import, also z. B. für LibreOffice Calc.</li>
   </ul>

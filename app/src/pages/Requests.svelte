@@ -8,6 +8,12 @@
   import { api, type RequestList } from "../lib/api";
   import { reportError } from "../lib/errors.svelte";
   import { navigate } from "../lib/router.svelte";
+  import PayRequest from "../components/PayRequest.svelte";
+
+  interface Props { onchanged: () => void }
+  let { onchanged }: Props = $props();
+  /** The request being marked as paid. */
+  let paying = $state<string | null>(null);
 
   let status = $state("");
   let list = $state<RequestList | null>(null);
@@ -31,7 +37,8 @@
         onclick={() => { status = key; void load(); }}>{label}</button>
     {/each}
   </nav>
-  <table class="striped" data-testid="requests">
+  <div class="overflow-auto">
+  <table class="striped requests" data-testid="requests">
     <thead><tr><th class="num" title={COUNT_HINT}>#</th><th>Zahler</th><th>Zeitraum</th><th>Formular</th><th>Status</th><th>eingereicht</th>
       <th class="num">Dienste</th><th class="num">Summe</th><th>bezahlt</th></tr></thead>
     <tbody>
@@ -42,13 +49,22 @@
           <td>{r.form_label}{#if r.manual} <small class="muted">(auf Papier)</small>{/if}</td>
           <td><span class={`badge req-${r.status}`}>{r.status_label}</span> {#if r.ahead}<Ahead title="Der Zeitraum ist noch nicht vorbei." />{/if}{#if r.today}<Today ahead what="erstellt" />{/if}</td>
           <td>{r.submitted_on}</td><td class="num">{r.count}</td><td class="num">{r.total}</td>
-          <td>{r.paid_count === r.count ? "ja" : r.paid_count > 0 ? `${r.paid_count} von ${r.count}` : ""}</td>
+          <td class="paid-cell">{r.paid_count > 0 ? (r.unpaid_count === 0 ? "ja" : `${r.paid_count} von ${r.count}`) : ""}
+            {#if r.unpaid_count > 0 && r.status !== "void" && paying !== r.id}
+              <button class="outline quick-btn" title={`Die ganze Anforderung als bezahlt erfassen (${r.unpaid_sum})`}
+                data-testid="mark-paid" onclick={() => (paying = r.id)}>Als bezahlt markieren …</button>
+            {/if}</td>
         </tr>
+        {#if paying === r.id}
+          <tr><td colspan="9"><PayRequest id={r.id} number={r.number} count={r.unpaid_count} sum={r.unpaid_sum}
+            oncancel={() => (paying = null)} onpaid={async () => { paying = null; await load(); onchanged(); }} /></td></tr>
+        {/if}
       {:else}
         <tr><td colspan="9" class="muted">Keine Anforderungen.</td></tr>
       {/each}
     </tbody>
   </table>
+  </div>
 {/if}
 
 <style>

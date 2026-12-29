@@ -11,7 +11,11 @@ period: string,
 /**
  * `draft`, `submitted`, `void`.
  */
-status: string, status_label: string, submitted_on: string, count: number, total: string, paid_count: number, has_file: boolean, manual: boolean, 
+status: string, status_label: string, submitted_on: string, count: number, total: string, paid_count: number, 
+/**
+ * Services that can still be paid (not deleted, not free of charge), and their sum.
+ */
+unpaid_count: number, unpaid_sum: string, has_file: boolean, manual: boolean, 
 /**
  * Made in advance: its time frame hasn't passed yet.
  */

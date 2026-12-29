@@ -1,5 +1,8 @@
 /* Dienstwerk – additions on top of Pico CSS. */
 :root {
+  /* the page's text colour for buttons without a fill: inside a <button> Pico redefines --pico-color as the
+     (white) text of filled buttons, so it must not be used there */
+  --db-ink: var(--pico-color);
   --db-series: #2a78d6;
   --db-good: #0ca30c;
   --db-warn-bg: #fff4d6;
@@ -115,6 +118,8 @@ article.banner-warning header { background: transparent; }
 
 /* tables */
 table.services { font-size: .92em; }
+table.requests { font-size: .92em; }
+table.requests :is(th, td) { padding-inline: .6rem; }
 table.services td.note { max-width: 18rem; }
 tr.today td { background: var(--db-today-bg) !important; }
 tr.today td:first-child { border-left: 3px solid var(--db-today-fg); }
@@ -129,6 +134,7 @@ tr.ahead td:first-child { border-left: 3px dashed var(--db-ahead-fg); }
 .series-row input { max-width: 9rem; }
 .view-switch { display: flex; gap: .3rem; margin: .4rem 0 .6rem; }
 .view-switch button { width: auto; margin: 0; padding: .3rem .9rem; }
+.list-chart > summary { font-size: .9em; }
 .list-links { display: flex; gap: 1.2rem; flex-wrap: wrap; }
 /* several services at once; rows scrolled into view stay above the bar */
 html:has(.selection-bar) { scroll-padding-bottom: 5rem; }
@@ -156,16 +162,19 @@ tfoot td { font-size: .95em; }
 .tile strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 
 /* monthly chart: single series, thin bars anchored to the baseline, rounded data end */
-.chart { display: flex; align-items: stretch; gap: 2px; height: 12rem; padding-top: .5rem; }
-.chart-col { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; outline: none; }
+.chart { display: flex; align-items: stretch; gap: 2px; height: 12rem; padding-top: 1.6rem; }
+.chart-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; outline: none; }
 .chart-plot { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--db-grid); }
-.chart-bar { width: min(60%, 2.2rem); background: var(--db-series); border-radius: 4px 4px 0 0; min-height: 2px; }
-.chart-label { font-size: .75em; color: var(--pico-muted-color); padding-top: .25rem; }
+.chart-bar { position: relative; width: min(60%, 2.2rem); background: var(--db-series); border-radius: 4px 4px 0 0; min-height: 2px; }
+.chart-label { font-size: .75em; line-height: 1.3; color: var(--pico-muted-color); padding-top: .25rem; white-space: nowrap; text-align: center; }
+.chart-value { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .75em; color: var(--pico-muted-color); }
 .chart-tip {
   position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 2;
   background: var(--pico-card-background-color); color: var(--pico-color); border: 1px solid var(--pico-muted-border-color);
   border-radius: var(--pico-border-radius); padding: .2rem .5rem; font-size: .8em; pointer-events: none; display: none;
 }
+.chart-tip.start { left: 0; transform: none; }
+.chart-tip.end { left: auto; right: 0; transform: none; }
 .chart-col:hover .chart-tip, .chart-col:focus .chart-tip { display: block; }
 .chart-col:hover .chart-plot, .chart-col:focus .chart-plot { background: var(--db-grid); }
 
@@ -179,7 +188,6 @@ tfoot td { font-size: .95em; }
 .merge-log.unread strong { color: var(--pico-primary); }
 .edit-layout { grid-template-columns: 3fr 2fr; align-items: start; }
 @media (max-width: 768px) { .edit-layout { grid-template-columns: 1fr; } }
-.chart + details { margin-top: 1rem; }
 
 /* M3: requests & payments */
 .rq-draft { border-style: dashed; }

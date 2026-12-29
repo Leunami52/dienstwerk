@@ -310,6 +310,75 @@ fn payments_in_advance() {
     );
 }
 
+#[test]
+fn a_request_is_paid_as_a_whole() {
+    let conn = db();
+    let (a, _) = venues(&conn);
+    let ids = svc(&conn, &a, &["2026-04-05", "2026-05-10", "2026-06-14", "2026-06-21"]);
+    requests::mark_manual(&conn, &ids, d(AFTER_Q2), NONE, AUTO, d(AFTER_Q2)).unwrap();
+    let request: String = conn.query_row("SELECT id FROM pay_request", [], |r| r.get(0)).unwrap();
+    let unpaid = || -> Vec<String> {
+        payments::unpaid_of_request(&conn, &request)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
+    };
+    assert_eq!(unpaid(), ids);
+    // one paid before, one deleted: the rest is paid together
+    let single = NewPayment {
+        received_on: Some(d("2026-07-10")),
+        amount: None,
+        method: PaymentMethod::Transfer,
+        reference: None,
+        note: None,
+    };
+    let before = payments::record(&conn, &ids[..1], &single).unwrap();
+    conn.execute(
+        "UPDATE service SET deleted_at = '2026-07-11T10:00:00.000Z' WHERE id = ?1",
+        [&ids[1]],
+    )
+    .unwrap();
+    assert_eq!(unpaid(), ids[2..]);
+    let payment = payments::record_request(&conn, &request, d("2026-07-20"), PaymentMethod::Transfer).unwrap();
+    let (amount, day): (Cents, Date) = conn
+        .query_row(
+            "SELECT amount_cents, received_on FROM payment WHERE id = ?1",
+            [&payment],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (amount, day),
+        (payments::expected(&conn, &payment).unwrap(), d("2026-07-20"))
+    );
+    let of = |id: &String| -> Option<String> {
+        conn.query_row("SELECT payment_id FROM service WHERE id = ?1", [id], |r| r.get(0))
+            .unwrap()
+    };
+    assert_eq!(of(&ids[0]), Some(before), "the earlier payment stays");
+    assert_eq!(of(&ids[1]), None, "deleted services aren't paid");
+    assert_eq!(
+        (of(&ids[2]), of(&ids[3])),
+        (Some(payment.clone()), Some(payment.clone()))
+    );
+
+    let again = |day: &str| {
+        error(payments::record_request(
+            &conn,
+            &request,
+            d(day),
+            PaymentMethod::Transfer,
+        ))
+    };
+    assert!(again("2026-07-21").contains("bereits bezahlt"));
+    // a deleted payment makes them payable again – but not on a void request
+    payments::delete(&conn, &payment).unwrap();
+    assert_eq!(unpaid(), ids[2..]);
+    requests::void(&conn, &request).unwrap();
+    assert!(again("2026-07-21").contains("verworfen"));
+}
+
 // ---------------------------------------------------------------- overlaps per venue
 
 #[test]

@@ -12,6 +12,7 @@
   import { navigate } from "../lib/router.svelte";
   import DateInput from "../components/DateInput.svelte";
   import MailDialog from "../components/MailDialog.svelte";
+  import PayRequest from "../components/PayRequest.svelte";
 
   interface Props {
     id: string;
@@ -22,6 +23,7 @@
   let submitDate = $state("");
   let confirmVoid = $state(false);
   let mailing = $state(false);
+  let paying = $state(false);
 
   async function load(): Promise<void> {
     d = await api.requestDetail(id);
@@ -88,6 +90,9 @@
     {:else if d.status === "submitted"}
       <button class="secondary" onclick={() => act(() => api.unsubmitRequest(id))} data-testid="unsubmit-request">Zurück zum Entwurf</button>
     {/if}
+    {#if d.status !== "void" && d.unpaid_count > 0 && !paying}
+      <button class={d.status === "submitted" ? "" : "secondary"} onclick={() => (paying = true)} data-testid="mark-paid">Als bezahlt markieren …</button>
+    {/if}
     {#if d.status !== "void"}
       {#if confirmVoid}
         <span>Verwerfen? Die Dienste werden wieder offen; die Datei bleibt.</span>
@@ -98,6 +103,11 @@
       {/if}
     {/if}
   </div>
+
+  {#if paying}
+    <article><PayRequest {id} number={d.number} count={d.unpaid_count} sum={d.unpaid_sum}
+      oncancel={() => (paying = false)} onpaid={async () => { paying = false; await load(); onchanged(); }} /></article>
+  {/if}
 
   <h3>Dienste</h3>
   <table data-testid="request-items">
