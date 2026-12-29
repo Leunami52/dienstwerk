@@ -303,7 +303,7 @@
       {:else if route.page === "payer" && route.id}
         <PayerEdit id={route.id} />
       {:else if route.page === "requests"}
-        <Requests />
+        <Requests onchanged={refresh} />
       {:else if route.page === "request" && route.id}
         <RequestDetail id={route.id} onchanged={refresh} />
       {:else if route.page === "request-new"}

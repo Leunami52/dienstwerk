@@ -34,6 +34,7 @@ import type { EntryContext } from "./generated/EntryContext";
 import type { LimitDialog } from "./generated/LimitDialog";
 import type { LimitService } from "./generated/LimitService";
 import type { Note } from "./generated/Note";
+import type { PaidRequest } from "./generated/PaidRequest";
 import type { PaidToday } from "./generated/PaidToday";
 import type { SaveResult } from "./generated/SaveResult";
 import type { ServiceDetail } from "./generated/ServiceDetail";
@@ -181,6 +182,7 @@ export const api = {
   listPayments: () => invoke<PaymentList>("list_payments"),
   paymentCandidates: (includeOpen: boolean, payerId: string) =>
     invoke<NewPaymentContext>("payment_candidates", { includeOpen, payerId }),
+  payRequest: (id: string, receivedOn: string) => invoke<PaidRequest>("pay_request", { id, receivedOn }),
   createPayment: (serviceIds: string[], form: PaymentForm) => invoke<Note[]>("create_payment", { serviceIds, form }),
   paymentDetail: (id: string, filter: AddFilter) => invoke<PaymentDetail>("payment_detail", { id, filter }),
   updatePayment: (id: string, form: PaymentForm) => invoke<Note[]>("update_payment", { id, form }),

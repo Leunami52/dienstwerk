@@ -99,6 +99,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         payments::list_payments,
         payments::payment_candidates,
         payments::create_payment,
+        payments::pay_request,
         payments::payment_detail,
         payments::update_payment,
         payments::add_to_payment,

@@ -29,6 +29,11 @@
     if (first) {
       form.received_on = ctx.received_on;
       form.method = ctx.method;
+      // a request still on draft is only offered together with the services not requested yet
+      if (requestId && !includeOpen && !ctx.groups.some((g) => g.key === `req:${requestId}`)) {
+        includeOpen = true;
+        ctx = await api.paymentCandidates(true, payerId);
+      }
       const group = ctx.groups.find((g) => g.key === `req:${requestId}`);
       if (group) checked = new Set(group.rows.map((r) => r.id));
       if (preset.length > 0) {

@@ -541,6 +541,11 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
   it too). The received amount stays as entered. If it no longer matches the sum of the services, a warning
   appears with a one-click "Betrag auf Summe setzen". Payments left without services are pointed out, but not
   deleted automatically. Each payment's payer is kept in line with its services (one payer, or "mehrere").
+- **Request paid as a whole** ("Als bezahlt markieren …" in the requests list and on the request's page; since H1):
+  asks only for the day (today is filled in) and records one payment over the sum of the request's services that
+  are not paid yet, not deleted and not free of charge (`payments::record_request`), with the payment method of
+  the profile. Drafts are allowed (with a hint), void requests are not. Another amount or only some of the
+  services: a link leads to the payment form with the request preselected.
 - **Generate request forms**: see §8.1.
 - **Mark requested manually**: for forms filled out by hand; creates a `manual` request, submitted today.
 
@@ -554,7 +559,9 @@ any date. Soft-deleted records appear in a "trash" view and can be restored.
   speichern" creates the service every 1–4 weeks up to a last day (at most 120) in one transaction – one undo
   step; the daily limit is reported afterwards, not asked about.
 - **Dashboard**: totals overall and per year. Earned vs. requested vs. paid vs. outstanding. Table per venue
-  and per payer (count, sum, last service). Monthly bar chart. Legal limits: yearly sum by service date and
+  and per payer (count, sum, last service). Monthly bar chart (`MonthChart.svelte`): amount or number of services,
+  one at a time, as they have different scales. The same chart stands above the services list and counts the
+  filtered services (`lib/months.ts`; over several years from the first to the last month, empty ones included). Legal limits: yearly sum by service date and
   by payment date against €1,000.
 - **Venue / payer detail**: all services there, plus statistics.
 - **Requests**, **Payments**, **Check-outs**: lists with links to the files and linked services.

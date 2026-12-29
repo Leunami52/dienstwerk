@@ -11,7 +11,7 @@ use std::path::Path;
 use dienstwerk_core::config;
 use dienstwerk_core::domain::form_rules::{self, Exceptions, Mode};
 use dienstwerk_core::domain::requests::{self, FormOptions, NameParts};
-use dienstwerk_core::domain::{entry, quarters, settings, stats};
+use dienstwerk_core::domain::{entry, payments, quarters, settings, stats};
 use dienstwerk_core::input::parse_date_input;
 use dienstwerk_core::model::ServiceView;
 use dienstwerk_core::profile;
@@ -45,6 +45,9 @@ pub struct RequestRow {
     pub count: u32,
     pub total: String,
     pub paid_count: u32,
+    /// Services that can still be paid (not deleted, not free of charge), and their sum.
+    pub unpaid_count: u32,
+    pub unpaid_sum: String,
     pub has_file: bool,
     pub manual: bool,
     /// Made in advance: its time frame hasn't passed yet.
@@ -59,6 +62,13 @@ pub struct RequestList {
     pub rows: Vec<RequestRow>,
     /// Services waiting for a request.
     pub open_count: u32,
+}
+
+/// How many services of a request can still be paid, and their sum.
+fn unpaid(conn: &Connection, id: &str) -> ApiResult<(u32, String)> {
+    let services = payments::unpaid_of_request(conn, id)?;
+    let sum = Cents(services.iter().map(|(_, fee)| fee.0).sum());
+    Ok((u32::try_from(services.len()).unwrap_or(u32::MAX), sum.to_string()))
 }
 
 fn status_of(text: &str) -> Option<RequestStatus> {
@@ -85,7 +95,7 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
                  FROM pay_request r JOIN payer p ON p.id = r.payer_id \
                  WHERE r.deleted_at IS NULL AND (?1 IS NULL OR r.status = ?1) ORDER BY r.number DESC",
             )?;
-            let rows = stmt
+            let mut rows = stmt
                 .query_map([filter.map(RequestStatus::as_str)], |r| {
                     let form_type: FormType = r.get(3)?;
                     let period: String = r.get(4)?;
@@ -109,11 +119,16 @@ pub fn list_requests(state: State<'_, AppState>, status: String) -> ApiResult<Re
                         count: r.get(12)?,
                         total: r.get::<_, Cents>(13)?.to_string(),
                         paid_count: r.get(14)?,
+                        unpaid_count: 0,
+                        unpaid_sum: String::new(),
                         has_file: file.is_some(),
                         manual: origin == "manual",
                     })
                 })?
-                .collect::<rusqlite::Result<_>>()?;
+                .collect::<rusqlite::Result<Vec<RequestRow>>>()?;
+            for row in &mut rows {
+                (row.unpaid_count, row.unpaid_sum) = unpaid(&conn, &row.id)?;
+            }
             let open_count = conn.query_row("SELECT COUNT(*) FROM v_service WHERE status = 'open'", [], |r| r.get(0))?;
             Ok(RequestList { rows, open_count })
         })
@@ -173,6 +188,9 @@ pub struct RequestDetail {
     pub items: Vec<RequestItem>,
     pub total: String,
     pub paid_count: u32,
+    /// Services that can still be paid (not deleted, not free of charge), and their sum.
+    pub unpaid_count: u32,
+    pub unpaid_sum: String,
     pub overlaps: Vec<String>,
 }
 
@@ -261,7 +279,10 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
         .filter(|o| o.a.request_id == id || o.b.request_id == id)
         .map(|o| o.text())
         .collect();
+    let (unpaid_count, unpaid_sum) = unpaid(conn, id)?;
     Ok(RequestDetail {
+        unpaid_count,
+        unpaid_sum,
         id: id.to_owned(),
         number: r.0,
         payer: r.1,
@@ -289,7 +310,7 @@ fn detail(conn: &Connection, data_dir: &Path, id: &str) -> ApiResult<RequestDeta
 }
 
 fn method_label(m: PaymentMethod) -> &'static str {
-    dienstwerk_core::domain::payments::method_label(m)
+    payments::method_label(m)
 }
 
 /// Mark a request as handed in (`date` empty = today).

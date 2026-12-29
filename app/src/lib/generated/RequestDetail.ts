@@ -17,4 +17,8 @@ file_name: string | null,
 /**
  * Absolute path, when the file exists.
  */
-file_path: string | null, activity: string, sign_date: string, payment_method: string, items: Array<RequestItem>, total: string, paid_count: number, overlaps: Array<string>, };
+file_path: string | null, activity: string, sign_date: string, payment_method: string, items: Array<RequestItem>, total: string, paid_count: number, 
+/**
+ * Services that can still be paid (not deleted, not free of charge), and their sum.
+ */
+unpaid_count: number, unpaid_sum: string, overlaps: Array<string>, };

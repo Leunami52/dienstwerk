@@ -11,6 +11,8 @@
   import { navigate, takeCopiedService, takeFocusEntry, takeServicesPreset, withServices } from "../lib/router.svelte";
   import { save as saveDialog } from "@tauri-apps/plugin-dialog";
   import MonthCalendar from "../components/MonthCalendar.svelte";
+  import MonthChart from "../components/MonthChart.svelte";
+  import { monthsOf } from "../lib/months";
   import { euro } from "../lib/format";
   import LimitDialog from "../components/LimitDialog.svelte";
   import ServiceFields from "../components/ServiceFields.svelte";
@@ -115,6 +117,11 @@
       reportError(e);
     }
   }
+  // the chart above the list counts the services shown; folded away or not is remembered
+  const months = $derived(monthsOf(list?.rows ?? []));
+  const CHART_KEY = "dienstwerk.services.chart";
+  let chartOpen = $state(localStorage.getItem(CHART_KEY) !== "closed");
+  $effect(() => localStorage.setItem(CHART_KEY, chartOpen ? "open" : "closed"));
   const VIEW_KEY = "dienstwerk.services.view";
   let view = $state<"list" | "calendar">(localStorage.getItem(VIEW_KEY) === "calendar" ? "calendar" : "list");
   const now = new Date();
@@ -309,6 +316,11 @@
     {#if view === "calendar"}
       <MonthCalendar rows={list.rows} year={Number(filter.year)} month={Number(filter.month)} {todayIso}
         onmove={moveMonth} onopen={(id) => navigate("service", id)} />
+    {:else if months.length}
+      <details class="list-chart" bind:open={chartOpen} data-testid="list-chart">
+        <summary>Auswertung nach Monaten</summary>
+        <MonthChart {months} note={`${list.count} Dienst${list.count === 1 ? "" : "e"}${filterActive ? " nach aktuellem Filter" : ""}`} />
+      </details>
     {/if}
     <div class="overflow-auto" hidden={view === "calendar"}>
       <table class="striped services" data-testid="services">

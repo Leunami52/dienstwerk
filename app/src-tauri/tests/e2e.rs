@@ -986,6 +986,226 @@ fn requests_and_payments() {
     assert!(list.contains("angefordert"), "{list}");
 }
 
+/// Buttons and badges whose text barely differs from what is behind it (contrast below 3:1), one per line.
+const UNREADABLE: &str = r"
+    const rgba = (c) => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
+    const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+    const behind = (el) => {
+      const layers = [];
+      for (let e = el; e; e = e.parentElement) layers.push(rgba(getComputedStyle(e).backgroundColor));
+      return layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+    };
+    const light = (c) => {
+      const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+    };
+    return [...document.querySelectorAll('button, summary, .badge')]
+      .filter((el) => el.offsetParent && !el.disabled && el.textContent.trim())
+      .map((el) => {
+        const bg = behind(el);
+        const [a, b] = [light(over(rgba(getComputedStyle(el).color), bg)), light(bg)].sort((x, y) => y - x);
+        return [(a + 0.05) / (b + 0.05), el.textContent.trim()];
+      })
+      .filter(([ratio]) => ratio < 3).map(([ratio, text]) => ratio.toFixed(1) + ' ' + text).join('\n');";
+
+/// Every page in light and dark mode: the text of buttons and badges can be read.
+#[test]
+fn buttons_are_readable_in_both_themes() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4700);
+    let w = driver.session();
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    for (date, note) in [(Date::today(), "Heute"), (Date::today().add_days(1).unwrap(), "Morgen")] {
+        w.type_and_leave("[data-testid=field-date]", &date.german());
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=services]", note);
+    }
+    // no colour transitions: measured right after switching
+    w.script(
+        "const s = document.createElement('style'); s.textContent = '* { transition: none !important; }'; \
+         document.head.append(s); return true;",
+        &[],
+    );
+    let mut bad = Vec::new();
+    for theme in ["light", "dark"] {
+        w.script(
+            "document.documentElement.dataset.theme = arguments[0]; return true;",
+            &[json!(theme)],
+        );
+        for page in ["overview", "requests", "payments", "catalog", "datasets", "services"] {
+            w.click(&format!("[data-testid=nav-{page}]"));
+            wait_for(|| w.eval("return document.querySelector('main h2, main article') ? 'da' : '';") == "da");
+            for line in w.eval(UNREADABLE).lines() {
+                bad.push(format!("{theme}, {page}: {line}"));
+            }
+            if page == "overview" || page == "services" {
+                w.screenshot(&format!("h1-{theme}-{page}"));
+            }
+        }
+        w.click("[data-testid=view-calendar]");
+        w.wait_text("[data-testid=calendar]", "Mo");
+        wait_for(|| w.eval("return document.querySelector('.chip') ? 'da' : '';") == "da");
+        for line in w.eval(UNREADABLE).lines() {
+            bad.push(format!("{theme}, calendar: {line}"));
+        }
+        w.screenshot(&format!("h1-{theme}-calendar"));
+        w.click("[data-testid=view-list]");
+    }
+    assert!(bad.is_empty(), "hard to read:\n{}", bad.join("\n"));
+    w.close_window();
+}
+
+/// Three services of Q3/2026 in the light theme.
+fn three_in_q3(w: &Session<'_>) {
+    w.wait_text("[data-testid=entry]", "Neuer Dienst");
+    w.script("document.documentElement.dataset.theme = 'light'; return true;", &[]);
+    for (date, note) in [
+        ("5.7.2026", "Juli"),
+        ("6.9.2026", "Erntedank"),
+        ("13.9.2026", "Jubiläum"),
+    ] {
+        w.type_and_leave("[data-testid=field-date]", date);
+        w.type_and_leave("[data-testid=field-note]", note);
+        w.click("[data-testid=save]");
+        w.wait_text("[data-testid=notes]", "gespeichert");
+        w.wait_text("[data-testid=services]", note);
+    }
+}
+
+/// The monthly chart above the services list and on the overview: amount or number of services.
+#[test]
+fn monthly_charts() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4710);
+    let w = driver.session();
+    three_in_q3(&w);
+
+    // the chart follows the filters: all (January 2025 to September 2026), then one year
+    w.wait_text(
+        "[data-testid=list-chart] [data-testid=chart-title]",
+        "Betrag pro Monat 2025–2026",
+    );
+    wait_content(&w, "[data-testid=month-2026-09]", "Sep 2026: 2 Dienste, 40,00 €");
+    w.script(
+        "document.querySelector('[data-testid=chart]').scrollIntoView({ block: 'center' }); return true;",
+        &[],
+    );
+    w.screenshot("h1-list-chart-years");
+    w.click("[data-testid=chart-count]");
+    w.wait_text("[data-testid=chart-title]", "Dienste pro Monat 2025–2026");
+    w.choose("select[aria-label=Jahr]", "2026");
+    w.wait_text("[data-testid=chart-title]", "Dienste pro Monat 2026");
+    w.wait_text("[data-testid=list-chart]", "3 Dienste nach aktuellem Filter");
+    wait_content(&w, "[data-testid=month-2026-12]", "0 Dienste");
+    w.fill("[data-testid=filter-search]", "Erntedank");
+    w.script(
+        "document.querySelector('[data-testid=filters]').requestSubmit(); return true;",
+        &[],
+    );
+    wait_content(&w, "[data-testid=month-2026-09]", "Sep 2026: 1 Dienst, 20,00 €");
+    w.screenshot("h1-list-chart");
+
+    // the overview has the same switch (and remembers the choice)
+    w.click("[data-testid=nav-overview]");
+    w.wait_text("[data-testid=chart-title]", "Dienste pro Monat 2026");
+    w.script(
+        "document.querySelector('[data-testid=chart]').scrollIntoView({ block: 'center' }); return true;",
+        &[],
+    );
+    w.screenshot("h1-overview-chart");
+    w.click("[data-testid=chart-amount]");
+    w.wait_text("[data-testid=chart-title]", "Betrag pro Monat 2026");
+
+    w.close_window();
+}
+
+/// A whole request marked as paid, from the list (on a given day) and from its page.
+#[test]
+fn request_paid_as_a_whole() {
+    if !enabled() {
+        return;
+    }
+    let home = home_with_data();
+    let driver = Driver::start(&home, 4720);
+    let w = driver.session();
+    three_in_q3(&w);
+
+    // one request for the three, on paper
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=new-request]");
+    w.wait_text("[data-testid=preview]", "Vorschau (3 Dienste)");
+    w.click("[data-testid=manual]");
+    w.wait_text("[data-testid=request-2]", "eingereicht");
+    assert_eq!(
+        w.eval("return document.querySelectorAll('[data-testid=mark-paid]').length.toString();"),
+        "1",
+        "not offered for the request paid already"
+    );
+
+    // paid on a given day, from the list
+    w.screenshot("h1-requests");
+    assert_eq!(
+        w.eval(
+            "const d = document.querySelector('[data-testid=requests]').parentElement; \
+             return d.scrollWidth <= d.clientWidth ? 'fits' : 'too wide';"
+        ),
+        "fits"
+    );
+    w.click("[data-testid=request-2] [data-testid=mark-paid]");
+    w.wait_text("[data-testid=pay-request]", "60,00 € für 3 Dienste");
+    assert_eq!(value(&w, "[data-testid=field-paid_on]"), Date::today().german());
+    w.screenshot("h1-pay-request");
+    w.type_and_leave("[data-testid=field-paid_on]", "Unsinn");
+    w.click("[data-testid=pay-request-save]");
+    w.wait_text("[data-testid=pay-request-error]", "Datum");
+    w.type_and_leave("[data-testid=field-paid_on]", "20.10.2026");
+    w.click("[data-testid=pay-request-save]");
+    w.wait_text(
+        "[data-testid=notes]",
+        "Anforderung Nr. 2 als bezahlt erfasst: 60,00 € für 3 Dienste, erhalten am 20.10.2026.",
+    );
+    wait_for(|| w.eval("return document.querySelector('[data-testid=mark-paid]') ? 'da' : 'weg';") == "weg");
+    wait_content(&w, "[data-testid=request-2] .paid-cell", "ja");
+    w.screenshot("h1-request-paid");
+    w.click("[data-testid=undo]");
+    w.wait_text(
+        "[data-testid=request-2] [data-testid=mark-paid]",
+        "Als bezahlt markieren",
+    );
+
+    // a draft too: the link leads to the payment form with its services ticked
+    w.click("[data-testid=request-2] button.count");
+    w.click("[data-testid=unsubmit-request]");
+    w.wait_text("[data-testid=request-title]", "Entwurf");
+    w.click("[data-testid=mark-paid]");
+    w.click("[data-testid=pay-request-more]");
+    w.wait_text("main", "Anforderung Nr. 2");
+    wait_for(|| w.eval("return document.querySelectorAll('main tbody input:checked').length.toString();") == "3");
+
+    // … and today, from its page
+    w.click("[data-testid=nav-requests]");
+    w.click("[data-testid=request-2] button.count");
+    w.click("[data-testid=mark-paid]");
+    w.screenshot("h1-pay-request-page");
+    w.click("[data-testid=pay-request-save]");
+    w.wait_text(
+        "[data-testid=notes]",
+        &format!("erhalten am {}", Date::today().german()),
+    );
+    w.wait_text("[data-testid=notes]", "noch ein Entwurf");
+    w.wait_text("[data-testid=request-items]", "3 von 3 bezahlt");
+    w.click("[data-testid=nav-payments]");
+    w.wait_text("[data-testid=payments]", &Date::today().german());
+    w.close_window();
+}
+
 /// Series, the time filter, the calendar, copying a service, the CSV export and the update setting.
 #[test]
 fn series_calendar_and_export() {
@@ -1504,7 +1724,7 @@ fn overview_settings_checkouts_restore() {
     w.click("[data-testid=per-venue] tbody button");
     let filters = w.wait_text("[data-testid=filters]", "Zurücksetzen");
     assert!(filters.contains("2026"), "{filters}");
-    let services = w.content("main table");
+    let services = w.content("[data-testid=services]");
     assert!(services.contains("Erntedank"), "{services}");
     // only 2026 shown: now it's the 1st
     assert_eq!(count(), "1|Nr. 2");

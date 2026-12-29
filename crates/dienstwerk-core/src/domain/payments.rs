@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{Result, invalid, repo};
-use crate::types::{Cents, Date, PaymentMethod, PaymentOrigin};
+use crate::types::{Cents, Date, PaymentMethod, PaymentOrigin, RequestStatus};
 use crate::values;
 
 pub fn method_label(method: PaymentMethod) -> &'static str {
@@ -121,6 +121,56 @@ pub fn record(conn: &Connection, service_ids: &[String], p: &NewPayment<'_>) -> 
         repo::update(conn, "service", &r.id, values![("payment_id", id.clone())])?;
     }
     Ok(id)
+}
+
+/// The services of a request that can still be paid, with their fees: neither deleted, free of charge nor
+/// already paid.
+pub fn unpaid_of_request(conn: &Connection, request_id: &str) -> Result<Vec<(String, Cents)>> {
+    let mut stmt = conn.prepare(
+        "SELECT s.id, s.fee_cents FROM request_item i JOIN service s ON s.id = i.service_id \
+         LEFT JOIN payment pm ON pm.id = s.payment_id AND pm.deleted_at IS NULL \
+         WHERE i.request_id = ?1 AND s.deleted_at IS NULL AND s.fee_cents > 0 AND pm.id IS NULL ORDER BY s.number",
+    )?;
+    let rows = stmt
+        .query_map([request_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// A request paid as a whole: one payment over the sum of all its services that aren't paid yet.
+pub fn record_request(conn: &Connection, request_id: &str, received_on: Date, method: PaymentMethod) -> Result<String> {
+    let status: Option<RequestStatus> = conn
+        .query_row(
+            "SELECT status FROM pay_request WHERE id = ?1 AND deleted_at IS NULL",
+            [request_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match status {
+        None => return invalid("Diese Anforderung gibt es nicht."),
+        Some(RequestStatus::Void) => {
+            return invalid("Diese Anforderung ist verworfen – ihre Dienste bitte einzeln als bezahlt erfassen.");
+        }
+        Some(_) => {}
+    }
+    let ids: Vec<String> = unpaid_of_request(conn, request_id)?
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    if ids.is_empty() {
+        return invalid("Alle Dienste dieser Anforderung sind bereits bezahlt.");
+    }
+    record(
+        conn,
+        &ids,
+        &NewPayment {
+            received_on: Some(received_on),
+            amount: None,
+            method,
+            reference: None,
+            note: None,
+        },
+    )
 }
 
 pub fn expected(conn: &Connection, payment_id: &str) -> Result<Cents> {

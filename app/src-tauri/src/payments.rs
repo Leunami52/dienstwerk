@@ -339,13 +339,73 @@ pub fn create_payment(state: State<'_, AppState>, service_ids: Vec<String>, form
                 format!("Zahlung über {amount} für {} Dienst(e) erfasst.", service_ids.len()),
             )];
             if ahead {
-                notes.push(Note::new(
-                    "info",
-                    "Im Voraus erfasst: Die Zahlung oder ein Dienst liegt noch in der Zukunft. Bis dahin ist sie als „im Voraus“ markiert.",
-                ));
+                notes.push(ahead_note());
             }
             notes.extend(mismatch_note(amount, expected, "Achtung: "));
             Ok(notes)
+        })
+    }))
+}
+
+fn ahead_note() -> Note {
+    Note::new(
+        "info",
+        "Im Voraus erfasst: Die Zahlung oder ein Dienst liegt noch in der Zukunft. Bis dahin ist sie als „im Voraus“ markiert.",
+    )
+}
+
+/// A request paid as a whole: what was recorded, and the payment (to undo it).
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct PaidRequest {
+    pub payment_id: String,
+    /// The first one says what was recorded.
+    pub notes: Vec<Note>,
+}
+
+/// Mark a whole request as paid on this day (TT.MM.JJJJ): one payment for all its services not paid yet.
+#[tauri::command]
+pub fn pay_request(state: State<'_, AppState>, id: String, received_on: String) -> ApiResult<PaidRequest> {
+    let state = state.inner();
+    guarded(std::panic::AssertUnwindSafe(|| {
+        let day = parse_date_input(&received_on, Date::today())
+            .map_err(|e| ApiError::fields([("received_on".to_owned(), e.to_string())].into()))?;
+        let method = dienstwerk_core::profile::load(&dienstwerk_core::config::profile_path()?)?.payment_method;
+        state.with_store(|store| {
+            let payment_id = store.transaction(|tx| -> Result<String, ApiError> {
+                Ok(payments::record_request(tx, &id, day, method)?)
+            })?;
+            let conn = store.read()?;
+            let (number, status): (i64, RequestStatus) =
+                conn.query_row("SELECT number, status FROM pay_request WHERE id = ?1", [&id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?;
+            let count: u32 = conn.query_row(
+                "SELECT COUNT(*) FROM service WHERE payment_id = ?1 AND deleted_at IS NULL",
+                [&payment_id],
+                |r| r.get(0),
+            )?;
+            let amount = payments::expected(&conn, &payment_id)?;
+            let mut notes = vec![Note::new(
+                "success",
+                format!(
+                    "Anforderung Nr. {number} als bezahlt erfasst: {amount} für {count} Dienst{}, erhalten am {}.",
+                    if count == 1 { "" } else { "e" },
+                    day.german()
+                ),
+            )];
+            if payments::ahead(&conn, Date::today())?.contains(&payment_id) {
+                notes.push(ahead_note());
+            }
+            if status == RequestStatus::Draft {
+                notes.push(Note::new(
+                    "info",
+                    format!(
+                        "Nr. {number} ist noch ein Entwurf – falls eingereicht, bitte auch als eingereicht markieren."
+                    ),
+                ));
+            }
+            Ok(PaidRequest { payment_id, notes })
         })
     }))
 }

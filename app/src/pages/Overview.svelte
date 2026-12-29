@@ -6,6 +6,8 @@
   import { addNote, addNotes, clearNotes } from "../lib/notes.svelte";
   import type { ArrivedDto } from "../lib/generated/ArrivedDto";
   import { navigate, newRequests, showServices } from "../lib/router.svelte";
+  import MonthChart from "../components/MonthChart.svelte";
+  import type { Month } from "../lib/months";
 
   interface Props { onchanged: () => void }
   let { onchanged }: Props = $props();
@@ -22,7 +24,11 @@
   }
   onMount(load);
 
-  const monthMax = $derived(Math.max(1, ...(data?.months ?? []).map((m) => m.sums.total_cents)));
+  const months = $derived((data?.months ?? []).map((m, i): Month => ({
+    key: `${data?.year}-${String(i + 1).padStart(2, "0")}`, label: m.label, year: data?.year ?? "",
+    count: m.sums.count, cents: m.sums.total_cents, total: m.sums.total,
+    paid: m.sums.paid, requested: m.sums.requested, open: m.sums.open,
+  })));
   const days = (n: number): string => (n === 1 ? "Tag" : "Tage");
   const ends = (n: number): string => (n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`);
 
@@ -154,35 +160,8 @@
     </article>
   {/if}
 
-  {#if data.months.length}
-    <article>
-      <header><strong>Betrag pro Monat {data.year}</strong></header>
-      <div class="chart" role="img" aria-label={`Säulendiagramm: Betrag pro Monat ${data.year}`}>
-        {#each data.months as m (m.label)}
-          <!-- focusable so the tooltip can be read with the keyboard (as in 1.x) -->
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <div class="chart-col" tabindex="0">
-            <div class="chart-plot">
-              {#if m.sums.total_cents}<div class="chart-bar" style:height={`${(100 * m.sums.total_cents) / monthMax}%`}></div>{/if}
-            </div>
-            <span class="chart-label">{m.label}</span>
-            <span class="chart-tip" role="tooltip">{m.label} {data.year}: {m.sums.count} Dienste, {m.sums.total}</span>
-          </div>
-        {/each}
-      </div>
-      <details>
-        <summary>Als Tabelle</summary>
-        <table>
-          <thead><tr><th>Monat</th><th class="num">Dienste</th><th class="num">Summe</th><th class="num">bezahlt</th><th class="num">angefordert</th><th class="num">offen</th></tr></thead>
-          <tbody>
-            {#each data.months as m (m.label)}
-              <tr><td>{m.label}</td><td class="num">{m.sums.count}</td><td class="num">{m.sums.total}</td><td class="num">{m.sums.paid}</td>
-                <td class="num">{m.sums.requested}</td><td class="num">{m.sums.open}</td></tr>
-            {/each}
-          </tbody>
-        </table>
-      </details>
-    </article>
+  {#if months.length}
+    <article data-testid="overview-chart"><MonthChart {months} /></article>
   {/if}
 
   <article>
