@@ -479,6 +479,8 @@ Requested by the owner after using 2.2.0:
       today or on a given day (DESIGN.md §7.3); the monthly chart switches between amount and number of services
       and also stands above the services list, for the filtered services (DESIGN.md §7.4).
 
+H1 released as 2.3.0 (schema 6 unchanged, so 2.0 to 2.3 can share a data set).
+
 ---
 
 ## 11. Working method (for Claude)
